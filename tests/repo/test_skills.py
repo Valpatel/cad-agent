@@ -135,6 +135,13 @@ def test_copyable_claim_ends_with_its_own_signature(relative):
         assert tag and last.startswith("Signed: ") and last.endswith(f", agent {tag[1]}")
 
 
+@pytest.mark.parametrize("bullet", ["The verdict", "When they run"])
+def test_contributor_gate_instructions_assign_dispatch_to_the_claim_holder(bullet):
+    guide = (ROOT / ".github" / "CONTRIBUTING.md").read_text()
+    instructions = guide.split(f"- **{bullet}.**", 1)[1].split("\n- ", 1)[0]
+    assert "claim holder dispatches" in " ".join(instructions.split())
+
+
 def test_there_are_skills():
     assert any(p.parent.name == "design-process" for p in SKILLS)
 

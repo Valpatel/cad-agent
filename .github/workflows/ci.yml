@@ -28,7 +28,9 @@ jobs:
   # (#151: every Pillow for 3.10 has critical advisories, and CadQuery 2.8 needs 3.11), so `full` runs on 3.12.
   core:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # Two suites on 3.10 have taken over seven minutes each (#898). Allow two bounded
+    # ten-minute runs plus two minutes for checkout, setup, the CLI smoke and teardown.
+    timeout-minutes: ${{ matrix.python == '3.10' && 22 || 15 }}
     strategy:
       matrix:
         python: ['3.10', '3.12']
@@ -38,10 +40,12 @@ jobs:
         with: {python-version: '${{ matrix.python }}'}
       - run: pip install -e ".[dev]"
       - run: python -m pytest -q
+        timeout-minutes: ${{ matrix.python == '3.10' && 10 || 15 }}
       - run: cad-agent --help
       # the lowest releases pyproject.toml allows for the required dependencies and pytest (#151); numpy 1.22 has
       # wheels only up to Python 3.10
       - if: matrix.python == '3.10'
+        timeout-minutes: 10
         run: pip install "numpy==1.22.0" "pyyaml==6.0" "pytest==9.0.3" && python -m pytest -q
 
   # Full: CAD, FEA, simulation, robot, site and explore extras, so the geometry, mesh, solver, simulator and optimiser

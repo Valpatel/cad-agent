@@ -9,6 +9,16 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.0 (2026-11-28)
+
+**New**
+- `cad-agent library build` generates a KiCad symbol library for the fuse holder, Kelvin shunt, M4/M6 stud lugs, bonding hole and non-plated slot. Place any of the six symbols with its footprint already assigned. `--project` prints both library table entries (#287).
+
+**Changed**
+- The website browser suite gives each part 25 minutes. If a part stalls, the suite names it in the failure and closes its browser contexts (#686).
+- Browser suite unit tests cover the configured concurrency limit, the order of reported findings, and the handling of queued and running checks after an error (#686).
+- The Toolkit browser check records the selected original STEP file and any matching browser response when the manifold viewer reports an import error (#889).
+
 ## v0.52.0 (2026-11-28)
 
 **Changed**

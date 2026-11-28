@@ -68,7 +68,7 @@
    "env": {"PYTHONPATH": "{root}/software"},
    "needs": {"python": {"version": "3.12", "modules": ["pytest", "yaml", "numpy", "packaging"]}},
    "cost": "slow",
-   "cost_note": "the whole suite; CI's core job allows 15 minutes",
+   "cost_note": "the whole suite; CI's Python 3.12 core job allows 15 minutes",
    "mirrors": [{"workflow": "ci.yml", "job": "core", "run": "python -m pytest -q"}]
   },
   {

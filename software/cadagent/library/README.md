@@ -1,9 +1,16 @@
 # cadagent.library
 
-The parts library: KiCad footprints and 3D bodies for real parts, drawn from their datasheets; the hardware tables
-the bodies are built from; and the checks that a board shows every part. It sits in the shared core, beside
-`geometry/` and `formulas/`, because boards and mechanical assemblies both use it (#287). Its place in the topic tree is
-electrical/circuit-boards/parts-library.
+Build KiCad symbols, footprints and STEP models for the Gyropup fuse-board parts. Each symbol
+uses an installed KiCad drawing and selects its matching footprint when placed.
+
+```mermaid
+flowchart TD
+    P["parts.py<br/>Part catalogue"] --> S["symbols.py<br/>Stock symbol IDs"]
+    P --> F["footprints.py<br/>Pads and drills"]
+    S --> DB[".kicad_dbl + .sqlite3<br/>Symbol library"]
+    F --> FP[".pretty<br/>Footprint library"]
+    DB & FP --> K["KiCad project"]
+```
 
 ## Build and register the library
 
@@ -31,6 +38,9 @@ build selected parts. Subsequent builds in the same folder update those parts an
    its generated files can move together when registered using the printed project-relative paths.
    Choose a path free of semicolons because the SQLite ODBC driver uses them to separate settings.
 
+<details>
+<summary>Stock symbols and pin assignments for the six parts</summary>
+
 The six parts use the same stock symbols and pin connections as the Gyropup fuse board.
 
 | Generated chooser key | Stock symbol | Numbered connections |
@@ -44,7 +54,11 @@ The six parts use the same stock symbols and pin connections as the Gyropup fuse
 [KiCad database libraries and ODBC setup](https://docs.kicad.org/9.0/en/eeschema/eeschema.html#database-libraries) ·
 [Gyropup fuse board schematic](https://github.com/Valpatel/gyropup/blob/41c5c266569d6141ecda28711188343b54ab43d8/hardware/fuse-board/fuse-board.kicad_sch)
 
-**What it adopts, and the licences** (the survey is on #287):
+</details>
+
+<details>
+<summary>Sources and licences (survey on #287)</summary>
+
 - KiCad's stock libraries for the parts they have (0603, 2512, TSSOP-10, JST GH), used by name and
   `${KICAD10_3DMODEL_DIR}`, never copied. Copying them would bring in CC-BY-SA 4.0 and its own LICENSE file.
 - The conventions of KiCad's generators (`kicad-library-tools`), but not their GPL code: millimetres, the origin at the
@@ -55,24 +69,19 @@ The six parts use the same stock symbols and pin connections as the Gyropup fuse
 
 Everything here is drawn from datasheet numbers, so it is MIT like the rest of cad-agent.
 
-Arrows follow the data:
+</details>
+
+## Footprints and 3D models
+
+`--fuse 5 10` also builds MINI blade fuse bodies for those ratings. The model audit checks that
+each populated footprint can find its assigned STEP file.
 
 ```mermaid
 flowchart TD
-    DS["datasheets<br/>Littelfuse · Bourns · ISO"] --> PA["parts.py<br/>golden vectors, sources"]
-    HW["hardware.py<br/>ISO tables, register()"] --> BO["bodies.py<br/>CadQuery envelopes"]
-    PA --> FP["footprints.py<br/>.kicad_mod writer"]
-    PA --> BO
-    PA --> SY["symbols.py<br/>stock symbol to generated footprint"]
-    FP & BO & SY --> B["cad-agent library build<br/>.kicad_dbl · .sqlite3 · .pretty · .3dshapes"]
-    B --> K["a KiCad project<br/>sym-lib-table · fp-lib-table"]
-    K --> AU["audit.py<br/>model audit, registration"]
-    classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
-    classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
-    classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
-    class PA,HW,FP,BO,AU,SY here
-    class DS,K near
-    class B out
+    P["parts.py<br/>Datasheet dimensions"] --> B["bodies.py<br/>STEP geometry"]
+    H["hardware.py<br/>ISO dimensions"] --> B
+    B --> M[".3dshapes<br/>STEP models"]
+    M --> A["audit.py<br/>Check footprint models"]
 ```
 
 | Module | What it does |
@@ -84,13 +93,6 @@ flowchart TD
 | `hardware.py` | Socket and button heads (ISO 4762, 7380-1), their bearing faces and cheese heads' (ISO 14580, 1207), ISO 7089, 7090 and 7093-1 washers, nyloc nuts and ring lugs by size, each with its source; `register()` for other families (#283's clinch hardware) |
 | `audit.py` | `model_audit`: every footprint of a board or library has a model that resolves, or a waiver with its reason. `registration`: a body sits on the board, its pins pass through their pads' holes and its terminals lie over their pads |
 | `sexp.py` | Reads and writes KiCad's S-expression files (standard library only) |
-
-**The parts so far** are the ones Gyropup's fuse board needed first:
-- the Littelfuse MINI FL1 holder 178.6764.0001, with MINI blade fuses by rating;
-- the Bourns CSS2H-3920 shunt on a Kelvin layout;
-- M4 and M6 lug studs;
-- an M5 bonding mounting hole;
-- a non-plated slot.
 
 <details>
 <summary>Adding a part</summary>

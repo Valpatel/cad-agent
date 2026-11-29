@@ -15,5 +15,6 @@ flowchart LR
 | [test_standard_eval.py](test_standard_eval.py) | Analytical jobs, independent graders and artifact ingestion. |
 | [test_standard_eval_runner.py](test_standard_eval_runner.py) | CLI collection, retained service settlement and observed metrics. |
 | [test_inspect_eval_runner.py](test_inspect_eval_runner.py) | Optional Inspect ownership, sealing, metadata probe and provider controls. |
+| [test_inspect_runtime_profile.py](test_inspect_runtime_profile.py) | Verify target dependency selection and preservation of frozen hash and marker records. |
 
 [Repository tests](../README.md)

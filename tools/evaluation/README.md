@@ -36,6 +36,25 @@ flowchart TD
     class W out
 ```
 
+## Frozen Inspect and OpenAI dependencies
+
+For CPython 3.12.14 on x86-64 GNU/Linux, generate the registry requirements from a completed
+phase-one metadata probe. Set `probe_dir` to the directory containing its isolated uv 0.13.4
+binary, pinned Inspect metadata and frozen exports.
+
+```sh
+python tools/evaluation/inspect_runtime_profile.py "$probe_dir" > runtime.requirements.txt
+sha256sum runtime.requirements.txt
+```
+
+The verified 150,412-byte profile has SHA-256 `437e136945ad8f64101fcf879fc38cf39a049efee9c44b3f2753214c62c5ee38`.
+The generator verifies the executable, both exports, the project metadata and the lock for Inspect
+revision `ff0acb3de3cb2fec0b1b35d0f46d40e234289dc8`. It reads uv's offline frozen tree for the
+target and copies matching requirements with their original hashes and markers. Inspect's base uses
+80 registry distributions. OpenAI 3.46.0 brings the total to 85 by adding the SDK, httpx2, httpcore2,
+jiter and truststore. The editable Inspect source and its build requirements need separate provisioning.
+This profile records dependency selection only. Installation and runtime qualification remain open.
+
 ## File ownership
 
 | File | Purpose |
@@ -43,6 +62,7 @@ flowchart TD
 | [standard_eval.py](standard_eval.py) | Validate the corpus, prepare subject inputs, independently grade artifacts and ingest run metadata. |
 | [runner.py](runner.py) | Collect fresh Codex or Claude CLI conversations; finalize outside the retained service only after its cgroup stops, then grade settled artifacts and transcript bytes. |
 | [inspect_runner.py](inspect_runner.py) | Read-only prerequisite diagnostics and draft optional inert Inspect collector/finalizer, bounded stopped-container snapshots and loopback-provider controls; requires the full retained negative-control suite before qualification. |
+| [inspect_runtime_profile.py](inspect_runtime_profile.py) | Generate the platform-specific Inspect and OpenAI registry requirements from verified phase-one artifacts. |
 | [inspect_runtime_probe.py](inspect_runtime_probe.py) | Hash-bound metadata-only setup probe with offline frozen exports; no environment installation or image operations. Execution remains subject to action review. |
 
 [Repository tools](../README.md)

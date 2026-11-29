@@ -56,7 +56,8 @@ cadagent = ["webkit/*", "webkit/model/*", "webkit/files/*", "webkit/ui/*", "webk
 # checkout's own docs/examples/starter-box comes first (cadagent.project.starter_dir); tests/cli/test_init.py keeps this list
 # the starter's files.
 [tool.setuptools.data-files]
-"share/cad-agent/research" = ["docs/research/process-profiles.yaml", "docs/research/references.yaml"]
+"share/cad-agent/research" = ["docs/research/process-profiles.yaml", "docs/research/references.yaml",
+                              "docs/research/sheet-hardware.yaml"]
 "share/cad-agent/research/references" = ["docs/research/references/*.yaml"]
 "share/cad-agent/starter-box" = ["docs/examples/starter-box/.gitignore", "docs/examples/starter-box/README.md",
                                  "docs/examples/starter-box/cad-agent.yaml"]

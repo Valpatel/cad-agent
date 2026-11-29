@@ -30,14 +30,14 @@
             "assembly/guide.js",
             "vendor/three/three.module.min.js"
           ],
-          "sha256": "42a17fd2a2384807233683f01b988e7e98ab52c438726f5eebc3baa7e6e41aec"
+          "sha256": "4916fbe257b19bd7d0f5205ff6f011e1c8f83cbcaa3741fde4b3ef54f358daf6"
         },
         "model/stage.js": {
           "requires": [
             "vendor/three/three.module.min.js",
             "vendor/three/addons/controls/OrbitControls.js"
           ],
-          "sha256": "f62b95e16a99e06686d32454397948fd50a67a973736ffc76a03b82f5e54b486"
+          "sha256": "ae62937d56c0acdbcfdce4c163276d835ff653f75d6263d579c24eb4fdf56af4"
         },
         "model/viewer.html": {
           "requires": [
@@ -48,7 +48,7 @@
             "vendor/three/three.module.min.js",
             "ui/appnav.js"
           ],
-          "sha256": "c6ac7505f61a3da42266031eb6ebe6494b7108edca6f7e92256b7c5759ba7a8b"
+          "sha256": "f2eeb46f5cf7f7f346cb98de8729d58388839a0d2ceff96611ae259e38970c7b"
         },
         "model/viewer.js": {
           "requires": [
@@ -61,7 +61,7 @@
             "files/file-geometry.js",
             "model/model.js"
           ],
-          "sha256": "7d16b34671951c0ffa69f202783419afaf5c0b0fada49ace55fe1c7062a7041b"
+          "sha256": "814bde1fd3c17a1f5e75a18d4aaa8356c46f202de4b3213b6c7ec816935e2a99"
         },
         "package.json": {
           "requires": [],
@@ -69,7 +69,7 @@
         },
         "ui/appnav.js": {
           "requires": [],
-          "sha256": "ab5bee7e0a0fdab55fd50a30eaf3e2a15a1deb40d0c944890b9f21f00ff701eb"
+          "sha256": "e1e7e01044097b2b84e039fd29a4f0fc45b9352c485aa22b76d4d8a0b0aa68cd"
         },
         "ui/hud.css": {
           "requires": [

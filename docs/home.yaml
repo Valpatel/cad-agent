@@ -164,8 +164,7 @@ stack:
     note: reports, renders, sites
     href: software/cadagent/publish/README.md
   - label: Involute gears
-    planned: 723
-    until: software/cadagent/mechanical/gears.py
+    href: docs/mechanical/gears.md
 - layer: Built on
   caption: Open source underneath
   blocks:
@@ -176,8 +175,6 @@ stack:
   - label: PyVista
     href: software/cadagent/simulation/README.md
   - label: text-to-cad (vendored)
-    href: software/vendor/README.md
-  - label: kicad-mcp-pro (vendored)
     href: software/vendor/README.md
   - label: Gmsh and scikit-fem
     href: docs/research/fea-and-process-tools.md

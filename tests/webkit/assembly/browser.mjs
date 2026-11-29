@@ -3,16 +3,10 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdir, writeFile, readFile, readdir } from 'node:fs/promises';
 import { chromium, webkit } from '../../site/npm-context.mjs';
+import { cube } from './box-fixture.mjs';
 import { serveWebkit } from '../webkit-server.mjs';
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 const encode = value => Buffer.from(JSON.stringify(value));
-function cube(origin, size) {
-  const vertices = Array.from({ length: 8 }, (_, i) => origin.map((n, axis) => n + (i & (1 << axis) ? size[axis] : 0)));
-  const faces = [[0, 2, 1], [1, 2, 3], [4, 5, 6], [5, 7, 6], [0, 1, 4], [1, 5, 4], [2, 6, 3], [3, 6, 7], [0, 4, 2], [2, 4, 6], [1, 3, 5], [3, 7, 5]];
-  const bytes = Buffer.alloc(84 + 50 * faces.length); bytes.writeUInt32LE(faces.length, 80);
-  faces.forEach((face, i) => face.forEach((vertex, j) => vertices[vertex].forEach((n, k) => bytes.writeFloatLE(n, 84 + 50 * i + 12 + j * 12 + k * 4))));
-  return { bytes, bounds: [...origin, ...origin.map((n, i) => n + size[i])] };
-}
 const routes = new Map([['/favicon.ico',(_,res)=>res.writeHead(204).end()]]), versions = ['v1', 'v2', 'wip'];
 for (const [index, version] of [...versions, 'proto'].entries()) {
   const shapes = [cube([0, 0, 0], [40 + index * 10, 30, 8]), cube([8, 8, 8], [5, 5, 20]), cube([28, 8, 8], [5, 5, 20])];
@@ -568,6 +562,37 @@ routes.set('/legacy/redirect.json', (_, res) => res.end(encode({ parts: [{ name:
   const touchPage = await touchContext.newPage(); touchPage.on('pageerror', error => errors.push(error.message));
   await touchPage.goto(`${site.url}/kit/model/viewer.html?guide=/v1/guide.json`);
   await touchPage.waitForFunction(() => document.body?.dataset.ready === '1', null, { timeout: 15000 });
+  // The reader has a mouse and a touch hint. On a phone the active hint fits between the real canvas and controls.
+  await touchPage.setViewportSize({ width:360, height:640 });
+  const hint = touchPage.locator('.hud-hint');
+  const gestureText = 'One finger to orbit · Two to pan and zoom';
+  assert.equal(await hint.innerText(), gestureText);
+  const oldHint = await touchPage.addStyleTag({
+    content:'.hud-hint .touch-hint{display:none}.hud-hint .mouse-hint{display:inline}',
+  });
+  assert.match(await hint.innerText(), /RIGHT-DRAG/);
+  await oldHint.evaluate(el => el.remove());
+  assert.equal(await hint.innerText(), gestureText);
+  for (const [width,height] of [[360,640], [640,360], [768,1024], [1100,800]]) {
+    await touchPage.setViewportSize({ width, height });
+    // The real renderer resizes its canvas in response to a ResizeObserver delivery.
+    await touchPage.waitForFunction(() => {
+      const app = document.querySelector('#app'), canvas = app.querySelector('canvas');
+      return Math.abs(app.getBoundingClientRect().height - canvas.getBoundingClientRect().height) <= 1;
+    });
+    const placement = await hint.evaluate(el => {
+      const range = document.createRange();
+      range.selectNodeContents(el.querySelector('.touch-hint'));
+      const lines = [...range.getClientRects()], text = range.getBoundingClientRect();
+      const panel = document.querySelector('#panel').getBoundingClientRect();
+      return { lines:lines.length, top:text.top, bottom:text.bottom, right:text.right,
+        canvasBottom:document.querySelector('#app canvas').getBoundingClientRect().bottom,
+        panelTop:panel.top, panelLeft:panel.left };
+    });
+    assert.equal(placement.lines, 1, JSON.stringify({ width,height,placement }));
+    assert.ok(placement.top >= placement.canvasBottom &&
+      (placement.bottom <= placement.panelTop || placement.right <= placement.panelLeft), JSON.stringify({ width,height,placement }));
+  }
   const touchPoint = await touchPage.evaluate(async () => {
     const loaded = window.__guide; loaded.dispose();
     const { createViewer } = await import('/kit/model/viewer.js'); window.__touchSelections = []; window.__touchHovers = [];

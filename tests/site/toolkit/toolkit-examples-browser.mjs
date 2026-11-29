@@ -1,3 +1,8 @@
+import {createHash} from 'node:crypto';
+import {readFileSync} from 'node:fs';
+import {bounded, navigate} from '../navigation.mjs';
+const fileHash=path=>createHash('sha256').update(readFileSync(new URL('../../../'+path,import.meta.url))).digest('hex');
+
 /** Real capability cards and their existing viewer/calculator consumers; reuse the suite's error recorder. */
 /** The featured build guide (#811) on step 11: Gyropup's turret under a real source revision, every part its packed
  * model binds, the barrel drawn back along its way in, earlier parts ghosted and the step's new parts solid. */
@@ -16,7 +21,125 @@ const featuredGuideProblems=page=>page.evaluate(async()=>{
   return problems;
 });
 
+// Reference values measured with occt-import-js 0.0.23 and the checked-in original STEP.
+export function manifoldGeometryMismatches({ format, triangles, bounds }) {
+  const expectedBounds = [114.300, 114.197, 83.185];
+  const differences = [];
+  if (format !== 'STEP') differences.push({ field: 'format', expected: 'STEP', actual: format ?? null });
+  if (triangles !== 9518) differences.push({ field: 'triangles', expected: 9518, actual: triangles ?? null });
+  if (!Array.isArray(bounds) || bounds.length !== 3 ||
+      !bounds.every((value, axis) => Number.isFinite(value) && Math.abs(value - expectedBounds[axis]) < 0.001)) {
+    differences.push({ field: 'boundsMm', expected: expectedBounds, actual: bounds ?? null });
+  }
+  return differences;
+}
+
+export async function checkManifoldSource(page, selectedFile, model, fail) {
+  let original = selectedFile;
+  let sha256 = null;
+  try {
+    original = await page.getByRole('link', { name: 'Download original', exact: true }).getAttribute('href');
+    const download = await page.request.get(new URL(original, page.url()).href);
+    sha256 = createHash('sha256').update(await download.body()).digest('hex');
+    if (!download.ok() || sha256 !== fileHash('software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step')) {
+      fail(`original STEP bytes changed: ${JSON.stringify({ original, status: download.status(), sha256 })}`);
+    }
+  } catch (error) {
+    fail(`original STEP download check failed for ${original}: ${error.message}`);
+  }
+
+  const differences = manifoldGeometryMismatches(model);
+  if (differences.length) {
+    fail(`unexpected manifold geometry: ${JSON.stringify({ original, sha256, differences })}`);
+  }
+}
+
+// Observe the viewer's own fetch. The separate download assertion issues a new request.
+function watchManifoldResponse(page, file) {
+  const selected = new URL(file, page.url());
+  let response, matchingResponses = 0;
+  const onResponse = incoming => {
+    if (incoming.url() !== selected.href) return;
+    const request = incoming.request();
+    if (request.method() !== 'GET' || request.resourceType() !== 'fetch') return;
+    try {
+      if (request.frame() !== page.mainFrame()) return;
+    } catch { return; } // Service worker requests can have no frame.
+    matchingResponses++;
+    response = incoming;
+  };
+  page.on('response', onResponse);
+  return {
+    stop: () => page.off('response', onResponse),
+    async evidence() {
+      page.off('response', onResponse); // Freeze the observations at the time the viewer reported its error.
+      const pageResponse = {};
+      if (matchingResponses === 1) {
+        try {
+          pageResponse.status = response.status();
+          const bytes = await bounded(() => response.body(), 1000, 'STEP response body');
+          pageResponse.bytes = bytes.length;
+          pageResponse.sha256 = createHash('sha256').update(bytes).digest('hex');
+        } catch { pageResponse.unavailable = 'Response body unavailable'; }
+      } else {
+        pageResponse.unavailable = matchingResponses ? 'Multiple matching main-frame fetch responses' : 'No matching main-frame fetch response';
+      }
+      return { selected: selected.pathname, matchingResponses, pageResponse };
+    },
+  };
+}
+
+/** Open the Toolkit's original STEP under the same headers as a Pages deployment. */
+export async function hostedStepCheck(open, fail) {
+  const where = 'Original STEP under the published site policy';
+  const { page, done } = await open('/toolkit', { width: 1366, color: 'light' });
+  let observed;
+  try {
+    const card = page.locator('#files');
+    const file = await card.getByRole('link', { name: 'Download STEP', exact: true }).getAttribute('href');
+    const viewer = new URL(await card.locator('[data-toolkit-launch]').getAttribute('href'), page.url());
+    viewer.searchParams.set('file', file);
+    observed = watchManifoldResponse(page, file);
+    const response = await navigate(page, viewer.href, undefined, { where });
+    const policy = await response.headerValue('content-security-policy') || '';
+    if (!policy.includes("'wasm-unsafe-eval'") || policy.includes("'unsafe-eval'")) fail(where, 'unexpected script policy');
+
+    await page.waitForFunction(() => ['ready', 'error'].includes(window.__fileViewer?.root.dataset.state));
+    const model = await page.evaluate(() => {
+      const viewer = window.__fileViewer;
+      return { state: viewer.root.dataset.state, message: viewer.root.querySelector('.file-status')?.innerText,
+        format: viewer.info?.format, bounds: viewer.info?.boundsMm, triangles: viewer.info?.triangles };
+    });
+    if (model.state !== 'ready') {
+      const evidence = await observed.evidence();
+      fail(where, `${model.message || 'STEP parser failed'}\nOriginal STEP evidence: ${JSON.stringify(evidence)}`);
+      return;
+    }
+    await checkManifoldSource(page, file, model, message => fail(where, message));
+    const picture = await page.evaluate(async () => {
+      const { model, stage } = window.__fileViewer;
+      const painted = () => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      await painted();
+      const shown = stage.renderer.info.render.triangles, wasVisible = model.visible;
+      let hidden;
+      try {
+        model.visible = false;
+        await painted();
+        hidden = stage.renderer.info.render.triangles;
+      } finally {
+        model.visible = wasVisible;
+        await painted();
+      }
+      return { shown, hidden, restored: stage.renderer.info.render.triangles };
+    });
+    if (picture.shown - picture.hidden !== model.triangles || picture.restored !== picture.shown) {
+      fail(where, `expected the manifold's ${model.triangles} triangles to disappear and return: ${JSON.stringify(picture)}`);
+    }
+  } finally { observed?.stop(); await done(); }
+}
+
 export async function toolkitExampleChecks({open,fail}) {
+  await hostedStepCheck(open, fail);
   const ids=['scada-elements','scada-simulations','models','robot-replay','files','assembly','mechanisms','calculators'];
   for(const width of [320,1366,1920,3440]) for(const color of ['light','dark']) for(const js of [true,false]) {
     const {page,done}=await open('/toolkit',{width,color,js,motion:'reduce'});
@@ -64,6 +187,13 @@ export async function toolkitExampleChecks({open,fail}) {
     try {
       const launch=page.locator(`[data-toolkit-capability="${id}"] [data-toolkit-launch]`),href=await launch.getAttribute('href');
       const destination=new URL(href,page.url());
+      if(id==='files') {
+        const source=page.locator('#files').getByRole('link',{name:'Download STEP',exact:true});
+        const download=await source.getAttribute('href');
+        const response=await page.request.get(new URL(download,page.url()).href);
+        if(!response.ok()||createHash('sha256').update(await response.body()).digest('hex')!==fileHash('software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step'))
+          fail(where,'STEP download differs from the original pump manifold');
+      }
       await launch.scrollIntoViewIfNeeded();await launch.focus();
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
       if(!await launch.evaluate(link=>link===document.activeElement))fail(where,'native launch could not receive keyboard focus');
@@ -101,8 +231,8 @@ export async function toolkitExampleChecks({open,fail}) {
         await page.waitForFunction(()=>window.__replay.playback.state().time>.1);
         await page.getByRole('button',{name:'Pause recording',exact:true}).click();
         await page.waitForFunction(()=>!window.__replay.playback.state().playing);
-        const paused=await page.evaluate(()=>({time:window.__replay.playback.state().time,frame:window.__replay.stage.renderer.info.render.frame}));
-        await page.waitForFunction(frame=>window.__replay.stage.renderer.info.render.frame>frame+1,paused.frame);
+        const paused=await page.evaluate(()=>({time:window.__replay.playback.state().time,frame:window.__replay.stage.frames}));
+        await page.waitForFunction(frame=>window.__replay.stage.frames>frame+1,paused.frame);
         if(await page.evaluate(()=>window.__replay.playback.state().time)!==paused.time)fail(where,'paused recording advanced while the stage rendered');
         await page.getByRole('combobox',{name:'Playback speed',exact:true}).selectOption('2');
         if(await page.evaluate(()=>window.__replay.playback.state().speed)!==2)fail(where,'speed control did not update the playback clock');
@@ -111,13 +241,13 @@ export async function toolkitExampleChecks({open,fail}) {
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
         if(!await slider.evaluate(input=>input===document.activeElement))fail(where,'recording time could not receive keyboard focus');
         await slider.press('Home');await page.waitForFunction(()=>window.__replay.playback.state().time===0);
-        const before=await page.evaluate(()=>({matrix:window.__replay.scene.groups.find(group=>group.name==='base').matrixWorld.toArray(),frame:window.__replay.stage.renderer.info.render.frame}));
-        await page.waitForFunction(frame=>window.__replay.stage.renderer.info.render.frame>frame+1,before.frame);
+        const before=await page.evaluate(()=>({matrix:window.__replay.scene.groups.find(group=>group.name==='base').matrixWorld.toArray(),frame:window.__replay.stage.frames}));
+        await page.waitForFunction(frame=>window.__replay.stage.frames>frame+1,before.frame);
         const canvas=page.locator('#replay canvas'),image=await canvas.screenshot();
         await slider.scrollIntoViewIfNeeded();await slider.focus();await slider.press('End');
         await page.waitForFunction(()=>window.__replay.playback.state().time===window.__replay.playback.state().duration);
-        const after=await page.evaluate(()=>({matrix:window.__replay.scene.groups.find(group=>group.name==='base').matrixWorld.toArray(),frame:window.__replay.stage.renderer.info.render.frame}));
-        await page.waitForFunction(frame=>window.__replay.stage.renderer.info.render.frame>frame+1,after.frame);
+        const after=await page.evaluate(()=>({matrix:window.__replay.scene.groups.find(group=>group.name==='base').matrixWorld.toArray(),frame:window.__replay.stage.frames}));
+        await page.waitForFunction(frame=>window.__replay.stage.frames>frame+1,after.frame);
         if(JSON.stringify(after.matrix)===JSON.stringify(before.matrix)||image.equals(await canvas.screenshot()))fail(where,'scrubbing changed time without changing the actual rendered robot');
         // Fonts can reflow the phone controls after mount; Fit is defined for the current viewport.
         await page.evaluate(()=>document.fonts.ready);
@@ -130,13 +260,18 @@ export async function toolkitExampleChecks({open,fail}) {
       } else if(id==='files') {
         await page.waitForFunction(()=>window.__fileViewer?.root.dataset.state==='ready'&&window.__fileViewer.stage.renderer.info.render.triangles>0);
         const before=await page.evaluate(()=>({camera:window.__fileViewer.stage.camera.position.toArray(),source:window.__fileViewer.info.sourceName}));
-        if(before.source!=='example.stl')fail(where,`wrong source loaded: ${before.source}`);
+        if(before.source!=='pump-manifold.stl')fail(where,`wrong source loaded: ${before.source}`);
         await page.getByRole('button',{name:'Front',exact:true}).click();
         await page.waitForFunction(before=>JSON.stringify(window.__fileViewer.stage.camera.position.toArray())!==JSON.stringify(before),before.camera);
         await page.getByRole('button',{name:'Fit',exact:true}).click();
         const target=await page.getByRole('link',{name:'Download original',exact:true}).getAttribute('href');
-        if(new URL(target,page.url()).pathname!=='/kit/host/example.stl')fail(where,'download is not the loaded original');
+        if(new URL(target,page.url()).pathname!=='/web/toolkit/pump-manifold.stl')fail(where,'download is not the loaded original');
         if(!await page.getByRole('combobox',{name:'STL units',exact:true}).isVisible())fail(where,'STL units control is missing');
+        const digest=await page.evaluate(async url=>{
+          const bytes=await (await fetch(url)).arrayBuffer();
+          return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('');
+        },target);
+        if(digest!==fileHash('tools/site/assets/toolkit/pump-manifold.stl'))fail(where,'viewer download differs from the displayed manifold STL');
       } else if(id==='assembly') {
         await page.waitForFunction(()=>document.body.dataset.ready==='1'&&window.__viewer?.stage.renderer.info.render.triangles>0);
         await page.getByRole('combobox',{name:'Instruction step',exact:true}).selectOption('step-11');

@@ -68,7 +68,7 @@
    "env": {"PYTHONPATH": "{root}/software"},
    "needs": {"python": {"version": "3.12", "modules": ["pytest", "yaml", "numpy", "packaging"]}},
    "cost": "slow",
-   "cost_note": "the whole suite; CI's core job allows 15 minutes",
+   "cost_note": "the whole suite; CI's Python 3.12 core job allows 15 minutes",
    "mirrors": [{"workflow": "ci.yml", "job": "core", "run": "python -m pytest -q"}]
   },
   {
@@ -95,7 +95,8 @@
   {
    "id": "wheel-smoke",
    "title": "The installed wheel's consumers outside the checkout",
-   "paths": ["software/**", "pyproject.toml", "tests/cli/test_init.py", "docs/examples/starter-box/**"],
+   "paths": ["software/**", "pyproject.toml", "tests/cli/test_init.py", "docs/examples/starter-box/**",
+             "docs/research/process-profiles.yaml", "docs/research/references.yaml", "docs/research/references/*.yaml"],
    "command": "python tests/cli/test_init.py --wheel-smoke",
    "needs": {"python": {"version": "3.12", "modules": ["pip"]}},
    "cost": "slow",
@@ -165,7 +166,7 @@
    "paths": ["**"],
    "command": "node tools/site/build-site.mjs --out \"{tmp}/site\" > \"{tmp}/site.log\" 2>&1; s=$?; cat \"{tmp}/site.log\"; exit $s",
    "provides_env": {"CAD_AGENT_SITE": "{tmp}/site"},
-   "needs": {"node_deps": ["tools/site"], "browser": "chromium"},
+   "needs": {"node_deps": ["tools/site"], "browser": "chromium", "chromium_executable": false},
    "cost": "slow",
    "cost_note": "the whole site with its folder maps; CI's browser job allows 45 minutes",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "node tools/site/build-site.mjs --out \"$RUNNER_TEMP/site\""}]
@@ -176,7 +177,7 @@
    "paths": ["**"],
    "command": "node --test --test-name-pattern='all owned folder diagrams' tests/site/website-repo-map.test.mjs",
    "env": {"CAD_AGENT_REPO_MAP_DIAGRAMS": "1"},
-   "needs": {"node_deps": ["tools/site"], "browser": "chromium"},
+   "needs": {"node_deps": ["tools/site"], "browser": "chromium", "chromium_executable": false},
    "cost": "slow",
    "cost_note": "draws every folder map in the repo",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "node --test --test-name-pattern='all owned folder diagrams' tests/site/website-repo-map.test.mjs"}]
@@ -209,7 +210,7 @@
    "paths": ["**"],
    "command": "node tests/site/website-browser.mjs",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site"], "after": ["site-build"]},
+   "needs": {"node_deps": ["tools/site"], "after": ["site-build"], "chromium_executable": false},
    "cost": "slow",
    "cost_note": "visits every applicable page, theme and width",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "node tests/site/website-browser.mjs"}]
@@ -220,7 +221,7 @@
    "paths": ["**"],
    "command": "node tests/site/toolkit/website-catalog-browser.mjs",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site"], "after": ["site-build"]},
+   "needs": {"node_deps": ["tools/site"], "after": ["site-build"], "chromium_executable": false},
    "cost": "slow",
    "cost_note": "needs the whole built site",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "node tests/site/toolkit/website-catalog-browser.mjs"}]
@@ -240,7 +241,7 @@
   {
    "id": "fea",
    "title": "FEA view in a browser",
-   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-fea-browser.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs"],
+   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-fea-browser.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs", "tests/site/navigation.mjs"],
    "exclude": ["software/cadagent/webkit/scada/**"],
    "command": "npm run test:fea",
    "cwd": "tools/site",
@@ -252,7 +253,7 @@
   {
    "id": "stage",
    "title": "Shared 3D stage pixels in a browser",
-   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-stage-browser.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs"],
+   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-stage-browser.mjs", "tests/webkit/webkit-stage-draw-browser.mjs", "tests/webkit/assembly/box-fixture.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs"],
    "exclude": ["software/cadagent/webkit/scada/**"],
    "command": "npm run test:stage",
    "cwd": "tools/site",
@@ -293,7 +294,7 @@
    "command": "npm run test:part-table",
    "cwd": "tools/site",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site"]},
+   "needs": {"node_deps": ["tools/site"], "chromium_executable": false},
    "cost": "fast",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "npm run test:part-table"}]
   },
@@ -310,6 +311,19 @@
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "npm run test:file-viewer"}]
   },
   {
+   "id": "served-bar",
+   "title": "The top bar under cad-agent site --serve in a browser (the Python server serves a fixture project)",
+   "paths": ["software/cadagent/webkit/ui/**", "software/cadagent/webkit/files/**", "software/cadagent/webkit/fea/**", "software/cadagent/webkit/host/**", "software/cadagent/publish/site.py", "tests/publish/served-browser.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/site/npm-context.mjs"],
+   "command": "npm run test:served-bar",
+   "cwd": "tools/site",
+   "engines": ["chromium", "webkit"],
+   "needs": {"node_deps": ["tools/site"], "python": {"version": "3.12", "modules": ["yaml", "numpy", "packaging", "markdown"]}, "chromium_executable": false},
+   "cost": "fast",
+   "subset": true,
+   "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "npm run test:assembly-release"}],
+   "env": {"PYTHONPATH": "{root}/software"}
+  },
+  {
    "id": "assembly-release",
    "title": "Assembly release page in a browser (Python writes the fixture)",
    "paths": ["software/cadagent/webkit/**", "tests/webkit/assembly/**", "tests/publish/assembly_release_fixture.py", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs", "software/cadagent/publish/**"],
@@ -317,7 +331,7 @@
    "command": "npm run test:assembly-release",
    "cwd": "tools/site",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site"], "python": {"version": "3.12", "modules": ["yaml", "numpy", "packaging", "markdown"]}},
+   "needs": {"node_deps": ["tools/site"], "python": {"version": "3.12", "modules": ["yaml", "numpy", "packaging", "markdown"]}, "chromium_executable": false},
    "cost": "fast",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "npm run test:assembly-release"}],
    "env": {"PYTHONPATH": "{root}/software"}
@@ -325,12 +339,12 @@
   {
    "id": "diagrams",
    "title": "Diagrams in the kit and in a generated site",
-   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-diagrams-browser.mjs", "tests/site/site-diagrams-browser.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs", "software/cadagent/publish/**", "tools/site/compiler/site-diagrams.mjs", "tools/mermaid/**"],
+   "paths": ["software/cadagent/webkit/**", "tests/webkit/webkit-diagrams-browser.mjs", "tests/site/site-diagrams-browser.mjs", "tests/site/built-site.mjs", "tests/site/navigation.mjs", "tools/site/preview-routes.mjs", "tools/site/package.json", "tools/site/package-lock.json", "tests/webkit/webkit-server.mjs", "tests/site/npm-context.mjs", "software/cadagent/publish/**", "tools/site/compiler/site-diagrams.mjs", "tools/mermaid/**"],
    "exclude": ["software/cadagent/webkit/scada/**"],
    "command": "npm run test:diagrams",
    "cwd": "tools/site",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site", "tools/mermaid"], "python": {"version": "3.12", "modules": ["yaml", "numpy", "packaging", "markdown"]}},
+   "needs": {"node_deps": ["tools/site", "tools/mermaid"], "python": {"version": "3.12", "modules": ["yaml", "numpy", "packaging", "markdown"]}, "chromium_executable": false},
    "cost": "fast",
    "mirrors": [{"workflow": "webkit.yml", "job": "browser", "run": "npm run test:diagrams"}],
    "env": {"PYTHONPATH": "{root}/software"}
@@ -341,7 +355,7 @@
    "paths": ["software/cadagent/webkit/scada/**", "tools/webkit/scada/**", "tests/webkit/scada/**", "software/cadagent/webkit/ui/**", "software/cadagent/webkit/vendor/fonts/**", "tests/fixtures/scada/**"],
    "command": "npm test",
    "cwd": "tools/webkit/scada",
-   "needs": {"node_deps": ["tools/webkit/scada"], "node_heap_mb": 4096, "node_heap_why": "tests/webkit/scada/ui/scada-components.test.mjs peaks near 3.2 GB; at a 2 GB heap it runs out of memory"},
+   "needs": {"node_deps": ["tools/webkit/scada"]},
    "cost": "fast",
    "mirrors": [{"workflow": "webkit.yml", "job": "scada", "run": "npm test"}]
   },
@@ -441,7 +455,7 @@
    "paths": ["software/cadagent/webkit/scada/**", "tools/webkit/scada/**", "tests/webkit/scada/**", "software/cadagent/webkit/ui/**", "software/cadagent/webkit/vendor/fonts/**", "tests/site/npm-context.mjs", "tests/webkit/webkit-server.mjs", "tests/fixtures/scada/**", "tools/site/package.json", "tools/site/package-lock.json"],
    "command": "node tests/webkit/scada/explorer/browser.mjs",
    "engines": ["chromium", "webkit"],
-   "needs": {"node_deps": ["tools/site"]},
+   "needs": {"node_deps": ["tools/site"], "chromium_executable": false},
    "cost": "fast",
    "mirrors": [{"workflow": "webkit.yml", "job": "scada", "run": "node tests/webkit/scada/explorer/browser.mjs"}]
   }

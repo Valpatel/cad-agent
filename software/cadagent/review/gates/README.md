@@ -37,6 +37,7 @@ flowchart LR
 | [assembly.py](assembly.py) | Declared sequence and insertion/tool access. |
 | [playback.py](playback.py) | Finite ordered guide paths, bound to captured mesh and BREP bytes. |
 | [subassembly.py](subassembly.py) | Internal scopes and rigid module insertion adapter. |
+| [symmetry.py](symmetry.py) | Measured rotational symmetry of a solid about a joint axis, to limits under the gate's own. |
 | [cache.py](cache.py) | Content-and-placement-keyed pairwise cache. |
 | [connectivity.py](connectivity.py) | Contact graph and declared connection evidence. |
 | [containment.py](containment.py) | Registered contents versus cavity geometry. |
@@ -44,7 +45,7 @@ flowchart LR
 | [motion.py](motion.py) | Sample declared joint ranges and interference. |
 | [relations.py](relations.py) | Assembly container and pairwise relation states. |
 | [run.py](run.py) | Plan and isolate the project gate runs. |
-| [verdict.py](verdict.py) | Shared pass/warn/fail record format. |
+| [verdict.py](verdict.py) | Shared pass/warn/fail record format; names the components declared not drawn. |
 | [wall.py](wall.py) | Mesh/B-rep inward-ray minimum-wall sampling. |
 
 [Parent map](../README.md)

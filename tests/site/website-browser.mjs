@@ -9,28 +9,22 @@ import {lowContrast} from './layout/outline.mjs';
  * move the page while it loads or need script to show (#132: the build draws them). Also the page tree's fold on
  * phones with nav.js loaded, late, blocked, failing or off, and outline jumps (foldProblems and jumpProblems, below). */
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
 import { mkdtemp, readdir, readFile, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit, expect } from './npm-context.mjs';
-import { builtSite } from './built-site.mjs';
+import { builtSite, generatedDocument, startPreview } from './built-site.mjs';
 import { configureNavigation, fetchThrough, inLanes, navigate, navigationFailure, ownContexts, partHandler, watchRoutes } from './navigation.mjs';
 import { folderMapPath } from '../../tools/site/publication.mjs';
 import { reducedHeroProblems, repositoryHeroProblems, homepageModelProblems, homepageViewerGateProblems, heroRecordingProblems, replayCardProblems, learningPictureProblems, homepageLateDrawProblems, resultImageMotionProblems } from './layout/motion.mjs';
-import { outlineEntryState, scrollOutline, sameSectionOutlineProblems, readerBoundaryProblems, readerOutlineClickProblems, readerOverflowProblems } from './layout/outline.mjs';
+import { outlineEntryState, scrollOutline, sameSectionOutlineProblems, readerBoundaryProblems, readerOutlineClickProblems, readerOverflowProblems, treeEdgeProblems } from './layout/outline.mjs';
 import { VIEWPORT, VISUAL, WALL_CLEARED, WALL_LIMIT, longestStretch, plantedScript, longCitationProblems } from './layout/walls.mjs';
 import { wideLayoutProblems } from './layout/wide.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const site = await builtSite('cad-agent-website-browser-', { stdio: 'inherit' });   // CAD_AGENT_SITE, or a fresh build of HEAD
 const dir = site.dir;
-// The IPC channel lets a failed diagram navigation ask the server for its own record of that request (#686); the
-// server's errors go to this log.
-const server = spawn(process.execPath, ['tools/site/preview-site.mjs', '--dir', dir, '--port', '0'], { cwd: root, stdio: ['pipe', 'pipe', 'inherit', 'ipc'] });
-server.channel?.unref();   // a pending evidence query holds its own timer; the channel alone never keeps this test alive
-let evidenceQueries = 0;
 // This process's event-loop lag (#686): a starved test process times out a navigation its browser and server
 // finished. Samples late by 20 ms or more, in a fixed ring; the interval never keeps the test alive. Declared here,
 // before the parts run under this module's top-level await.
@@ -43,10 +37,7 @@ const testLag = [];
     expected = now + 100;
   }, 100).unref();
 }
-const base = await new Promise((ok, fail) => {
-  server.stdout.on('data', d => { const m = String(d).match(/http:\/\/[\d.]+:\d+/); if (m) ok(m[0]); });
-  server.on('exit', c => fail(new Error(`preview server exited ${c}`)));
-});
+const { server, base, serverEvidence } = await startPreview(dir);
 const engine = process.env.PLAYWRIGHT_BROWSER === 'webkit' ? webkit : chromium;
 const launchOptions = engine === chromium ? { channel: process.env.PLAYWRIGHT_CHANNEL === 'chromium' ? undefined : 'chrome', headless: true } : { headless: true };
 const browser = await engine.launch(launchOptions);
@@ -54,7 +45,8 @@ const browser = await engine.launch(launchOptions);
 // the preview server's record, and becomes a finding of its part (runPart, in inLanes) instead of ending the run.
 ownContexts(browser);
 watchRoutes(browser);   // a failed navigation's receipt says which route handler, if any, its document went through
-configureNavigation({ serverEvidence: previewServerEvidence, testLag, fullEvidenceLimit: 5 });
+configureNavigation({ serverEvidence, generatedDocument: url => generatedDocument(dir, base, url),
+  testLag, fullEvidenceLimit: 5 });
 // A reference area page (#323): the one route with the records' charts, table and filters (a small area, so the
 // theme part's text walk stays short; the walls part measures every reference page).
 const REFS = '/references/laser-cutting';
@@ -118,6 +110,7 @@ try {
     ['cantilever', cantileverProblems],  // the snap-arm explorer on /docs/compliant (#137), below
     ['fold', foldProblems],              // the page tree's fold on phones, with and without nav.js (#134)
     ['outline visibility', () => sameSectionOutlineProblems(browser, base)],
+    ['tree edge', () => treeEdgeProblems(browser, base)],   // no half row above the tree's search; the rail from 1366 px (#807)
     ['reader scroll boundary', async () => [...await readerBoundaryProblems(browser, base),
       ...await readerOutlineClickProblems(browser, base), ...await readerOverflowProblems(browser, base)]],
     ['jump', jumpProblems],              // outline jumps: released by the reader's wheel, not by a stall
@@ -268,6 +261,8 @@ try {
           }));
           if (shift > 0.05) seen.push(`layout shifts while loading: ${shift.toFixed(3)}`);
           if (width >= 1100) {
+            // Exercise the tree's own outline at the last width before it moves to the right column.
+            await page.setViewportSize({ width: 1365, height: 800 });
             const outlineEvidence = await mkdtemp(path.join(tmpdir(), 'cad-agent-outline-'));
             // Bounded diagnostics only; mark/scroll readiness and assertions remain unchanged.
             await page.evaluate(() => {
@@ -335,6 +330,7 @@ try {
             await page.mouse.wheel(0, -back);
             await settle();
             if ((await middle.getAttribute('aria-current')) === 'location') seen.push(`"${await middle.textContent()}" stays marked after the reader scrolls back`);
+            await page.setViewportSize({ width, height: 800 });
             if (!(await nav.locator('.cad-nav-filter').isVisible())) seen.push('the filter is out of view');
             const filter = nav.locator('.cad-nav-filter');
             const beforeOpen=await nav.locator('details.cad-nav-group[open]').count();
@@ -561,7 +557,7 @@ try {
         await reduced.waitForFunction(src => document.querySelector(`cad-model[src="${src}"]`)?.dataset.state === 'ready', await model.getAttribute('src'), {timeout:20000})
           .catch(() => problems.push('reduced motion: a project viewer did not load'));
       }
-      const turning = await reduced.evaluate(() => [...document.querySelectorAll('cad-model .cad-model-ui button')].filter(b => !b.hidden && b.textContent === 'Pause').length);
+      const turning = await reduced.evaluate(() => [...document.querySelectorAll('cad-model .cad-model-ui button')].filter(b => !b.hidden && b.textContent === 'Pause turning').length);
       if (turning) problems.push('reduced motion: the 3D model turns by itself');
       await reduced.close();
       problems.push(...await reducedHeroProblems(browser, base));
@@ -741,8 +737,8 @@ try {
       if (atEnd.top < atEnd.stick - 1) problems.push(`2560px /docs/explore: at the page's end the page tree's panel slid up to ${Math.round(atEnd.top)}px, above where it sticks (${atEnd.stick}px)`);
       await big.close();
       // The same jumps through the tree's own outline, in a window tall enough that several sections cannot reach the
-      // reading line (review 3: at 1366x900 only the last one cannot, and the bottom rule marks it anyway).
-      const tall = await browser.newPage({ viewport: { width: 1366, height: 1600 } });
+      // reading line (review 3: at 1365x900 only the last one cannot, and the bottom rule marks it anyway).
+      const tall = await browser.newPage({ viewport: { width: 1365, height: 1600 } });
       await navigate(tall, base + '/docs/explore');
       await settled(tall);
       const unreachable = await tall.evaluate(() => {
@@ -750,7 +746,7 @@ try {
         return [...document.querySelectorAll('cad-nav .cad-nav-outline a')].map((a, i) => [i, document.getElementById(decodeURIComponent(a.hash.slice(1)))])
           .filter(([, h]) => h && h.getBoundingClientRect().top + scrollY - line > max).map(([i]) => i);
       });
-      if (unreachable.length < 2) problems.push(`1366x1600 /docs/explore: only ${unreachable.length} section(s) cannot reach the reading line; pick a page where several cannot`);
+      if (unreachable.length < 2) problems.push(`1365x1600 /docs/explore: only ${unreachable.length} section(s) cannot reach the reading line; pick a page where several cannot`);
       const outline = tall.locator('cad-nav .cad-nav-outline a');
       for (const i of unreachable) {
         await tall.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
@@ -768,12 +764,12 @@ try {
           tick(); setTimeout(done, 10000);
         }));
         if ((await outline.nth(i).getAttribute('aria-current')) !== 'location')
-          problems.push(`1366x1600 /docs/explore: following "${await outline.nth(i).textContent()}" (smooth scroll) does not mark it`);
+          problems.push(`1365x1600 /docs/explore: following "${await outline.nth(i).textContent()}" (smooth scroll) does not mark it`);
       }
       await tall.close();
       // A wheel over the page tree scrolls the page when the tree has nothing to scroll (review 3: the panel trapped it).
       // Every group is folded first, so the panel is still a scroll container but has nothing to scroll whatever the
-      // number of pages. The open Docs group alone outgrew 1080 px when the vision page arrived (#148); from 1500 px the
+      // number of pages. The open Docs group alone outgrew 1080 px when the vision page arrived (#148); from 1366 px the
       // tree leaves out the page's outline.
       const desk = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
       await navigate(desk, base + '/docs/toolkit');
@@ -856,6 +852,7 @@ async function installLinkProblems() {
       if ((await block(page, 'install-unix')).clear) problems.push('planted control: a 90 px scroll padding under the 97 px header was not caught, so the header check tests nothing');
     } finally { await page.close(); }
   }
+  problems.push(...await installBackProblems(), ...await installReloadProblems());
   const missing = await browser.newPage({ viewport: { width: 800, height: 600 } });
   try {
     await navigate(missing, base + '/no-such-page?x=1');
@@ -863,6 +860,147 @@ async function installLinkProblems() {
     const named = href && new URL(href).searchParams.get('page');
     if (named !== base + '/no-such-page?x=1') problems.push(`404 page: the feedback link names ${named}, not the missing address`);
   } finally { await missing.close(); }
+  return problems;
+}
+
+// The browser may animate its restore (the site scrolls smoothly): wait until 20 frames in a row hold still, and
+// past the 1.5 s hold.
+function settledPlace(page) {
+  return page.evaluate(() => new Promise(done => {
+    let last = -1, still = 0;
+    const start = performance.now();
+    const tick = () => { if (scrollY === last) { if (++still >= 20 && performance.now() - start > 1700) return done(scrollY); } else { still = 0; last = scrollY; } requestAnimationFrame(tick); };
+    tick(); setTimeout(() => done(scrollY), 5000);
+  }));
+}
+
+/** A reload requested as Page Down finishes should keep the settled reading position. */
+async function installReloadProblems() {
+  const problems = [];
+  const check = async planted => {
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, reducedMotion: 'reduce' });
+    try {
+      await navigate(page, base + '/docs/agent-workflow#install-unix');
+      const block = page.locator('#install-unix[open]');
+      await block.waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      const start = await settledPlace(page);
+      // Reload in the scrollend turn. Waiting for the test process here could give the
+      // old trailing 200 ms save time to run, even though the reader reloaded immediately.
+      await page.evaluate(({ start, planted }) => {
+        if (planted) addEventListener('pagehide', () => sessionStorage.removeItem('cad-agent:reader-reload'), { once: true });
+        document.addEventListener('scrollend', () => {
+          if (scrollY < start + 100) return;
+          sessionStorage.setItem('testInstallReloadY', String(scrollY));
+          location.reload();
+        });
+      }, { start, planted });
+      await Promise.all([page.waitForEvent('load'), page.keyboard.press('PageDown')]);
+      await block.waitFor();
+      const left = await page.evaluate(() => Number(sessionStorage.getItem('testInstallReloadY')));
+      if (left < start + 100) throw new Error(`Page Down did not move the reader before reload: ${start} → ${left}px`);
+      return { left, back: await settledPlace(page) };
+    } finally { await page.close(); }
+  };
+  const { left, back } = await check(false);
+  if (Math.abs(back - left) > 3) problems.push(`390px reload after Page Down: left at ${left}px, restored to ${back}px`);
+  // WebKit restored this sequence natively. Chromium reproduces the old history-only loss.
+  if (engine === chromium) {
+    const planted = await check(true);
+    if (Math.abs(planted.back - planted.left) <= 3) problems.push('Planted history-only control preserved the position, so the quick reload check tests nothing');
+  }
+  return problems;
+}
+
+/** Real Back trips must keep the reader's place within 3 px. Exercise restoration before
+ * the install handler separately by running both the current and old handlers in that order.
+ * A changed fragment during the hold must still take the reader to the new target. */
+async function installBackProblems() {
+  const problems = [];
+  const trip = async (id, delta, { variant = 'native', jump = null } = {}) => {
+    const restoreFirst = variant === 'restore-first' || variant === 'old-arrival';
+    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await navigate(page, `${base}/docs/agent-workflow#${id}`);
+      await page.locator(`#${id}[open]`).waitFor();
+      // Give the ordered controls a known starting block and a genuinely different departure
+      // position, even if the browser would still be smooth-scrolling to the initial fragment.
+      if (restoreFirst) await page.evaluate(async id => {
+        await document.fonts.ready;
+        document.documentElement.style.scrollBehavior = 'auto';
+        document.getElementById(id).scrollIntoView({ block: 'start', behavior: 'instant' });
+      }, id);
+      const start = await page.evaluate(d => {
+        const y = scrollY;
+        scrollBy({ top: d, behavior: 'instant' });
+        return y;
+      }, delta);
+      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
+      const left = await page.evaluate(() => scrollY);
+      if (restoreFirst && Math.abs(left - start - delta) > 3) {
+        throw new Error(`Install control (${variant}): expected to leave ${delta}px from ${start}px, got ${left}px`);
+      }
+      await navigate(page, base + '/toolkit');
+      if (variant !== 'native') await page.route(base + '/web/site.js', partHandler(async route => {
+        const response = await route.fetch();
+        let body = await response.text();
+        const replace = (from, to) => {
+          if (!body.includes(from)) throw new Error(`install control (${variant}): missing ${from}`);
+          body = body.replace(from, to);
+        };
+        if (restoreFirst) {
+          replace('\nopenTarget();', "\naddEventListener('pageshow', () => { window.__installArrival = openTarget; }, { once: true });");
+          if (variant === 'old-arrival') replace('history.state?.cadReaderY', 'undefined');
+        } else {
+          replace('location.hash !== at || ', '');
+        }
+        await route.fulfill({ response, body });
+      }));
+      await page.goBack({ waitUntil: 'load' });
+      let arrival;
+      if (restoreFirst) {
+        await page.waitForFunction(() => typeof window.__installArrival === 'function');
+        arrival = await page.evaluate(id => {
+          const target = document.getElementById(id), saved = history.state?.cadReaderY;
+          if (!Number.isFinite(saved) || target.open) throw new Error('Expected a saved place and a closed install block before arrival');
+          scrollTo({ top: saved, behavior: 'instant' });
+          const before = scrollY;
+          window.__installArrival();
+          return { before, after: scrollY, open: target.open };
+        }, id);
+      }
+      if (jump) await page.evaluate(to => { location.hash = to; }, jump);
+      const back = await settledPlace(page);
+      const open = await page.evaluate(id => document.getElementById(id)?.open, id);
+      const landed = jump ? await page.evaluate(to => {
+        const t = document.getElementById(to), s = (t?.matches('details') ? t.querySelector('summary') : t)?.getBoundingClientRect(), header = document.querySelector('.site-header').getBoundingClientRect().bottom;
+        return { top: s ? Math.round(s.top) : null, shown: !!s && s.top >= header - 0.5 && s.top < innerHeight - 60 };
+      }, jump) : null;
+      return { left, back, open, landed, arrival };
+    } finally { await page.close(); }
+  };
+  for (const id of ['install-unix', 'install-windows']) for (const delta of [300, -200]) {
+    const t = await trip(id, delta);
+    if (Math.abs(t.back - t.left) > 3) problems.push(`390px Back to #${id} (scrolled ${delta} px from arrival): back at ${t.back} px, left at ${t.left} px`);
+    if (!t.open) problems.push(`390px Back to #${id}: the block is closed again`);
+  }
+  for (const variant of ['restore-first', 'old-arrival']) {
+    const { left, back, arrival } = await trip('install-unix', 300, { variant });
+    if (Math.abs(arrival.before - left) > 3 || !arrival.open) {
+      problems.push(`390px Back (${variant}): did not open the block from the reader's restored place: ${JSON.stringify({ left, arrival })}`);
+    }
+    const heldAtArrival = Math.abs(arrival.after - left) <= 3, heldAfterSettling = Math.abs(back - left) <= 3;
+    const shouldHold = variant === 'restore-first';
+    if (heldAtArrival !== shouldHold || heldAfterSettling !== shouldHold) {
+      problems.push(`390px Back (${variant}): left at ${left}px, handler landed at ${arrival.after}px and settled at ${back}px`);
+    }
+  }
+  // A new # part right after Back (a link or a script, inside the 1.5 s hold) lands on its target; the hold lets go.
+  // #install is the section's heading, well above the place the reader left.
+  const jumped = await trip('install-unix', 300, { jump: 'install' });
+  if (!jumped.landed.shown) problems.push(`390px Back to #install-unix, then #install: the heading is at ${jumped.landed.top} px, not on the screen below the header (page at ${jumped.back} px)`);
+  const held = await trip('install-unix', 300, { variant: 'ignore-hash', jump: 'install' });
+  if (held.landed.shown) problems.push('planted control: a hold that ignores a new # part still let #install land, so the # check tests nothing');
   return problems;
 }
 
@@ -906,7 +1044,7 @@ async function phoneFirstScreenProblems() {
  * gets no bar. */
 async function demoWayBackProblems() {
   const problems = [];
-  const DEMOS = { 'build guide': ['/kit/model/viewer.html?guide=/web/toolkit/assembly/guide.json', '#hud'], 'file viewer': ['/kit/files/file-viewer.html?file=/kit/host/example.stl', '#file-viewer'],
+  const DEMOS = { 'build guide': ['/kit/model/viewer.html?guide=/web/toolkit/assembly/guide.json', '#hud'], 'file viewer': ['/kit/files/file-viewer.html?file=/web/toolkit/pump-manifold.stl', '#file-viewer'],
     // #798; its first element is the page header, so the header (not the stage below it) must clear the bar (#809).
     'robot replay': ['/kit/simulation/examples/gyropup-v2/viewer.html', '.replay-page-header'] };
   // #811: the cards link the featured turret guide; the rail bench keeps its published URL, unlinked, and still gets
@@ -954,7 +1092,8 @@ async function demoWayBackProblems() {
     const nav = document.querySelector('nav.appnav');
     if (!nav) return null;
     const r = nav.getBoundingClientRect(), v = document.querySelector(viewer)?.getBoundingClientRect();
-    return { bottom: r.bottom, viewerTop: v ? v.top : null, links: [...nav.querySelectorAll('a')].map(a => new URL(a.href).pathname) };
+    return { bottom: r.bottom, viewerTop: v ? v.top : null, links: [...nav.querySelectorAll('a')].map(a => new URL(a.href).pathname),
+      themed: nav.classList.contains('themed'), inner: nav.scrollWidth - nav.clientWidth };
   }, viewer);
   const underBar = bar => bar.viewerTop === null || bar.viewerTop < bar.bottom - 1;
   for (const [name, [demo, viewer]] of Object.entries(DEMOS)) {
@@ -968,6 +1107,9 @@ async function demoWayBackProblems() {
         const resolved = await Promise.all(bar.links.map(async p => { const r = await page.request.get(base + p); return new URL(r.url()).pathname; }));
         if (JSON.stringify(resolved) !== JSON.stringify(WANT)) problems.push(`${name} ${width}px: the bar leads to ${resolved.join(', ')}, not ${WANT.join(', ')}`);
         if (underBar(bar)) problems.push(`${name} ${width}px: the viewer starts at ${bar.viewerTop} px, under the ${bar.bottom} px bar`);
+        // #807: the kit's pages carry its theme, so the bar takes its colours; at 390 px its tabs fit without scrolling.
+        if (!bar.themed) problems.push(`${name} ${width}px: the bar keeps its dark colours, not the page's theme`);
+        if (bar.inner > 0) problems.push(`${name} ${width}px: the bar's tabs scroll ${bar.inner} px sideways inside it`);
         if (bad.length) problems.push(`${name} ${width}px: ${[...new Set(bad)].join('; ')}`);
         // Planted control (#809): the replay page with no body padding under the bar must be reported.
         if (name === 'robot replay' && width === 390) {
@@ -989,11 +1131,18 @@ async function demoWayBackProblems() {
     }
     // A host without nav.json, opted in: no bar (its one 404 is the host's).
     {
-      const { page, answered } = await open(route, 1366, { noNavFile: true });
+      const { page, answered, bad } = await open(route, 1366, { noNavFile: true });
       try {
         await ready(page);
         await answered; await page.evaluate(() => new Promise(done => setTimeout(done, 0)));
         if (await page.locator('nav.appnav').count()) problems.push(`${name} with nav=1 on a host without site/nav.json: a top bar shows`);
+        // The one 404 for nav.json, and its one console line, are all that went wrong (#807). The line may come after
+        // the answer: wait for it (2 s at most), then a moment more for any other.
+        for (const end = Date.now() + 2000; !bad.some(b => b.startsWith('console: ')) && Date.now() < end;) await page.waitForTimeout(50);
+        await page.waitForTimeout(200);
+        const logged = bad.filter(b => b.startsWith('console: ')), other = bad.filter(b => !b.startsWith('console: ') && b !== '404 /site/nav.json');
+        if (other.length || logged.length !== 1 || !/404/.test(logged[0] || ''))
+          problems.push(`${name} with nav=1 on a host without site/nav.json: wanted only the nav.json 404 and its one console error, got ${JSON.stringify(bad)}`);
       } finally { await page.close(); }
     }
   }
@@ -1343,6 +1492,9 @@ async function routeHopControls(context) {
   const neverURL = `${base}/docs/toolkit`;
   await never.route(neverURL, async route => { await gate; await route.abort('aborted').catch(() => {}); });
   const one = await failed('a handler that never answers', never, neverURL);
+  if (one && (one.evidence.generatedDocument?.file !== '/docs/toolkit.html' || !/^[0-9a-f]{64}$/.test(one.evidence.generatedDocument?.sha256) ||
+      !/^[0-9a-f]{40}$/.test(one.evidence.generatedDocument?.revision)))
+    say('the unserved Toolkit navigation lost its generated HTML or build revision');
   if (one && one.document.events?.response !== false) say(`a handler that never answers: the page saw a response: ${JSON.stringify(one.document.events)}`);
   if (one && (typeof one.route !== 'object' || one.route.handlers?.[0]?.outcome !== 'running' || one.route.calls?.length !== 0))
     say(`a handler that never answers: the receipt does not show a running handler with no calls: ${JSON.stringify(one.route).slice(0, 400)}`);
@@ -1399,6 +1551,8 @@ async function stallControlProblems(parts, found, finished) {
     const document = Array.isArray(evidence.documents) ? evidence.documents.find(d => d.url === stallControl.url) : null;
     if (!document || document.events?.response !== false || !/^no route on the page or its context/.test(document.route))
       out.push(`the receipt does not say the held document got no response and passed through no route handler: ${JSON.stringify(evidence.documents).slice(0, 400)}`);
+    if (evidence.generatedDocument?.unavailable !== 'requested URL belongs to another origin')
+      out.push('the preview build was attributed to the separate holding server');
     if (typeof evidence.server?.coversWindow !== 'boolean' || !evidence.server.window || !Array.isArray(evidence.server.matchingFirst) || !(evidence.server.lag?.maxMs >= 0))
       out.push(`the receipt lost the preview server's record: ${JSON.stringify(evidence.server).slice(0, 400)}`);
     if (!(evidence.testProcessLag?.maxMs >= 0) || evidence.engine?.name !== engine.name() || !evidence.engine.version || evidence.evidenceError)
@@ -2031,24 +2185,6 @@ async function withDiagramPage(options, action, open = options => browser.newCon
   }
 }
 
-/** Ask the preview server for its record of `pathname` since `since` (tools/site/preview-site.mjs). Bounded by
- * `limit`: a server that cannot answer in time is itself the evidence, and never turns a failure into a hang. */
-async function previewServerEvidence(pathname, since, limit = 2000) {
-  if (!server.connected) return { unavailable: 'the preview server has no IPC channel (exited or disconnected)' };
-  const id = ++evidenceQueries, asked = Date.now();
-  let timer, listener;
-  try {
-    return await new Promise(resolve => {
-      listener = message => { if (message?.id === id) resolve({ ...message, id: undefined, answeredInMs: Date.now() - asked }); };
-      server.on('message', listener);
-      timer = setTimeout(() => resolve({ unavailable: `the preview server did not answer in ${limit} ms` }), limit);
-      server.send({ type: 'preview-evidence', id, path: pathname, since }, error => {
-        if (error) resolve({ unavailable: `could not ask the preview server: ${error.message}` });
-      });
-    });
-  } finally { clearTimeout(timer); server.off('message', listener); }
-}
-
 /** A real stylesheet stays pending through a short fixture timeout; the ordinary checks keep their 30 seconds. The
  * shared navigation (tests/site/navigation.mjs) must keep the browser's and the server's record of it and rethrow
  * Playwright's own TimeoutError. */
@@ -2087,6 +2223,9 @@ async function diagramNavigationControl() {
         !evidence.server.keepAlive || evidence.server.coversWindow !== true || !evidence.server.coverage || !(evidence.server.openSockets >= 0) || !(evidence.testProcessLag?.maxMs >= 0)) {
       out.push(`diagram navigation control lost the preview server's record of the document: ${JSON.stringify(evidence?.server ?? null).slice(0, 400)}`);
     }
+    const generated = evidence?.generatedDocument;
+    if (!generated?.sha256 || generated.file !== '/docs/style-guide.html' || generated.sha256 !== doc?.responseBody?.sha256 ||
+        generated.bytes !== doc?.responseBody?.bytes) out.push('generated style guide bytes differ from the matching preview response');
     if (browser.contexts().includes(owned)) out.push('diagram navigation failure retained its owned context');
     if (await neighbor.evaluate(() => document.readyState) !== 'complete') out.push('diagram cleanup disrupted another context');
   } catch (error) { failed = true; failure = error; throw error; }

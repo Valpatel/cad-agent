@@ -550,17 +550,25 @@ def cmd_gates(project: CadProject, args: argparse.Namespace) -> int:
     except GatesConfigError as exc:
         raise _Unusable(str(exc)) from exc
     width = max([len(r.gate) for r in res.rows] + [8])
+    from cadagent.review.gates.verdict import not_drawn_summary
+    caveat = not_drawn_summary(res.not_drawn)
     if dry:
         for r in res.rows:
             _say(f"  {r.status.upper() if r.status != 'na' else 'N/A':<4} {r.gate:<{width}}  {r.message}")
+        if caveat:
+            _say(f"not in the model: {caveat}")
         return 0
     for r in res.rows:
         if r.status in ("na", "skip"):
             _say(f"  {'N/A' if r.status == 'na' else 'SKIP':<4} {r.gate:<{width}}  {r.message}")
     counts = {s: sum(1 for r in res.rows if r.status == s) for s in ("pass", "fail", "na", "skip")}
-    _say(f"gates: {counts['pass']} pass, {counts['fail']} fail, {counts['na']} not applicable, {counts['skip']} "
+    n = len(res.not_drawn)                      # in the counts line itself: "2 pass" is never read without it
+    covers = f" ({n} component{'s' if n != 1 else ''} not drawn)" if n else ""
+    _say(f"gates: {counts['pass']} pass{covers}, {counts['fail']} fail, {counts['na']} not applicable, {counts['skip']} "
          f"skipped in {res.seconds:.1f}s" + (f" ({res.record})" if res.record else "")
          + " · checks of the CAD model, physical fit not verified")
+    if caveat:
+        _say(f"not in the model: {caveat}. A pass above does not cover what is not drawn; quote it with this line")
     if res.rows and not res.passed:
         _say(f"verdicts: {project.exports_dir / 'gates'}")
     return 0 if res.passed else 1
@@ -1085,12 +1093,12 @@ def cmd_update(args: argparse.Namespace) -> int:
         agentkit.reinstall_pending(root, extras)
         if os.name == "nt" and cmd[1:3] == ["tool", "install"]:  # uv: this process holds cad-agent.exe, install.ps1 finishes
             _update_notes(root, moved["old"], args.project)
-            _say(f"update: {why}; finish with: " + " ".join(cmd) + ", then cad-agent update --reinstalled and "
-                 "cad-agent agents install (install.ps1 does this)")
+            _say(f"update: {why}; finish with: " + agentkit._shell_line(cmd, windows=True) + ", then cad-agent update "
+                 "--reinstalled and cad-agent agents install (install.ps1 does this)")
             return agentkit.REINSTALL_LATER
         _say(f"update: {why}: reinstalling with extras [{','.join(extras)}]")
         if subprocess.run(cmd).returncode:
-            _err("update: the reinstall failed (run update again to retry): " + " ".join(cmd))
+            _err("update: the reinstall failed (run update again to retry): " + agentkit._shell_line(cmd))
             return 1
         agentkit.reinstall_pending(root, clear=True)
     else:
@@ -1259,23 +1267,31 @@ def cmd_motion_trace(args: argparse.Namespace) -> int:
 
 
 def cmd_library(args: argparse.Namespace) -> int:
-    """``library build``: write the parts library (footprints and STEP bodies) for a KiCad project.
+    """``library build``: write the parts library (schematic symbols, footprints and STEP bodies) for a KiCad project.
     ``library audit``: every footprint of a board or library has a 3D model that resolves, or a waiver with its
     reason (cadagent.library); exit 1 on a finding."""
     from cadagent.library import audit, parts
     if args.action == "build":
         out = Path(args.out)
-        if args.model_dir:
-            model_dir = args.model_dir
-        elif args.project:
-            rel = os.path.relpath(out.resolve() / f"{parts.LIBRARY}.3dshapes", Path(args.project).resolve())
-            model_dir = "${KIPRJMOD}/" + Path(rel).as_posix()
-        else:
-            model_dir = None
+        library_dir = "${KIPRJMOD}"
+        if args.project:
+            try:
+                rel = os.path.relpath(out.resolve(), Path(args.project).resolve())
+                if rel != ".":
+                    library_dir += "/" + Path(rel).as_posix()
+            except ValueError:  # Windows paths on different drives have no relative form.
+                library_dir = out.resolve().as_posix()
+        model_dir = args.model_dir or f"{library_dir}/{parts.LIBRARY}.3dshapes"
         written = parts.build(out, model_dir=model_dir, keys=args.parts or None, models=not args.no_models,
-                              fuses=args.fuse or ())
+                              fuses=args.fuse or (), odbc_driver=args.odbc_driver)
         _say(f"{len(written['footprints'])} footprints in {out / (parts.LIBRARY + '.pretty')}, "
-             f"{len(written['models'])} models in {out / (parts.LIBRARY + '.3dshapes')}")
+             f"{len(written['models'])} models in {out / (parts.LIBRARY + '.3dshapes')}, "
+             f"{len(written['symbols'])} symbols in {out / (parts.LIBRARY + '.kicad_dbl')}")
+        if args.project:
+            _say("sym-lib-table entry")
+            _say(parts.sym_lib_table_entry(uri=f"{library_dir}/{parts.LIBRARY}.kicad_dbl"))
+            _say("fp-lib-table entry")
+            _say(parts.fp_lib_table_entry(uri=f"{library_dir}/{parts.LIBRARY}.pretty"))
         return 0
     waivers: Dict[str, str] = {}
     if args.waivers:
@@ -1591,16 +1607,17 @@ def build_parser() -> argparse.ArgumentParser:
                       help="print the reinstall command as JSON and change nothing (install.ps1 runs it on Windows)")
     up_p.add_argument("--reinstalled", action="store_true",
                       help="record that the reinstall printed by --reinstall-command has run (install.ps1)")
-    lib_p = sub.add_parser("library", help="Write the parts library (KiCad footprints and STEP bodies) for a project, "
+    lib_p = sub.add_parser("library", help="Write the parts library (KiCad symbols, footprints and STEP bodies) for a project, "
                                            "or audit a board for footprints with no 3D model (software/cadagent/library)")
     lib_actions = lib_p.add_subparsers(dest="action", required=True)
-    lb = lib_actions.add_parser("build", help="write <out>/cad-agent.pretty and <out>/cad-agent.3dshapes")
+    lb = lib_actions.add_parser("build", help="write the symbol and footprint libraries and 3D models")
     lb.add_argument("out", help="folder to write the library into")
-    lb.add_argument("--project", help="the KiCad project's folder: model paths become ${KIPRJMOD}/<path to out>")
+    lb.add_argument("--project", help="KiCad project folder for relative model paths and library table entries")
     lb.add_argument("--model-dir", help="model folder as the footprints should name it (overrides --project)")
+    lb.add_argument("--odbc-driver", help="SQLite ODBC driver registered with KiCad (new libraries default to SQLite3)")
     lb.add_argument("--parts", nargs="+", help="only these parts (default: all; cadagent.library.parts.PARTS)")
     lb.add_argument("--fuse", nargs="+", type=float, help="also write a MINI blade fuse body per rating (A)")
-    lb.add_argument("--no-models", action="store_true", help="footprints only (no CadQuery needed)")
+    lb.add_argument("--no-models", action="store_true", help="generate symbols and footprints without STEP models (no CadQuery needed)")
     la = lib_actions.add_parser("audit", help="every footprint carries a 3D model that resolves, or a waiver")
     la.add_argument("path", help="a .kicad_pcb, a .kicad_mod or a .pretty folder")
     la.add_argument("--waive", action="append", metavar="PATTERN=REASON",

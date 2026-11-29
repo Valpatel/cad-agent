@@ -4,37 +4,45 @@ The viewer fetches no runtime CDN resources. `file-viewer-sources.json` records 
 versions, upstream revisions, npm package integrity and SHA-256 hashes of the
 vendored files. No project-specific CAD models are bundled here.
 
-## STEP: occt-import-js 0.0.23 and Open CASCADE Technology
+## STEP
 
-- Importer source and build instructions: https://github.com/kovacsv/occt-import-js/tree/c2148e54b456b571238d35cac037d304053d64b2
-- Exact importer source archive: https://github.com/kovacsv/occt-import-js/archive/c2148e54b456b571238d35cac037d304053d64b2.tar.gz
-- npm distribution: https://registry.npmjs.org/occt-import-js/-/occt-import-js-0.0.23.tgz
-- Its OCCT submodule is revision `d2abb6d844231cb8f29be6894440874a4700e4a5`:
-  https://github.com/Open-Cascade-SAS/OCCT/tree/d2abb6d844231cb8f29be6894440874a4700e4a5
-- Exact OCCT source archive: https://github.com/Open-Cascade-SAS/OCCT/archive/d2abb6d844231cb8f29be6894440874a4700e4a5.tar.gz
+The viewer uses `@sunbox/occt-import-js` 0.0.29 and Open CASCADE Technology (OCCT) 8.0.0. A dedicated worker imports
+the ES module, loads its WebAssembly file from the same directory and tessellates the requested STEP bytes.
 
-`occt-import-js/occt-import-js.js` and `.wasm` are unmodified npm distribution
-binaries. The importer is licensed under LGPL 2.1. OCCT is licensed under LGPL 2.1
-with its additional exception. Full texts are beside the binaries:
-`license.occt-import-js.txt`, `license.occt.txt`, `LICENSE_LGPL_21.txt`, and
-`OCCT_LGPL_EXCEPTION.txt`. Importer C++ sources, CMake configuration, submodule
-reference (`SUBMODULES.gitconfig`, a visible copy of upstream `.gitmodules`) and upstream build scripts are also supplied in `occt-import-js/source/`.
-The complete corresponding OCCT source is available from the exact archive above;
-it is not a runtime dependency and is not embedded into the static site's assets.
+- Importer release 0.0.29 and its build. [Release](https://github.com/SunboX/occt-import-js/releases/tag/0.0.29) · [Upstream build](https://github.com/SunboX/occt-import-js/actions/runs/36069746500)
+- Importer source, commit `ba1decadb3d19e4585d2c54deb2c4325f64b9ae9`. [Source archive](https://github.com/SunboX/occt-import-js/archive/ba1decadb3d19e4585d2c54deb2c4325f64b9ae9.tar.gz)
+- OCCT submodule, commit `d3056ef80c9668f395da40f5fd7be186cae4501f`, also tagged `V8_0_0` by Open CASCADE. [Submodule](https://github.com/SunboX/OCCT/tree/d3056ef80c9668f395da40f5fd7be186cae4501f) · [Complete source archive](https://github.com/Open-Cascade-SAS/OCCT/archive/d3056ef80c9668f395da40f5fd7be186cae4501f.tar.gz)
 
-The library runs in a separate, dedicated classic worker. Users may inspect,
-modify and replace it: rebuild the exact source using its documented Emscripten
-and CMake setup, then replace the adjacent `occt-import-js.js` and
-`occt-import-js.wasm` files together. Preserve the `occtimportjs` factory and
-`ReadStepFile` interface, or adapt `file-step-worker.js` to the replacement's API.
-No application relink, account, remote service or proprietary decoder is required.
-Serve the replacement with JavaScript and `application/wasm` MIME types and clear
-or change the deployment cache version. The worker locates the WASM beside the JS.
-The runtime WASM is 7,604,031 bytes, below Cloudflare's 25 MB per-asset limit.
+The importer is licensed under LGPL 2.1 (`license.occt-import-js.txt`). OCCT is licensed under LGPL 2.1
+(`LICENSE_LGPL_21.txt`, also distributed as `license.occt.txt`) with the Open CASCADE exception
+(`OCCT_LGPL_EXCEPTION.txt`). These texts accompany the reader. The wheel includes the importer's C++ sources,
+CMake configuration and build scripts under `occt-import-js/source/`.
+`SUBMODULES.gitconfig` is the visible copy of upstream's `.gitmodules`.
 
-The application does not restrict debugging or reverse engineering needed to
-modify these libraries. These source and replacement details apply to this pinned
-build; an upgraded binary requires a fresh provenance and license review.
+### Build the browser reader
+
+Copy `occt-import-js/source/` into a build workspace and extract the exact OCCT source above into its `occt/` subdirectory.
+Activate Emscripten 3.1.69 with emsdk commit `a36df02dc438e8b02f91122a4c62eeecb6784272`. The recorded
+Linux build uses CMake 3.31.6 and GNU Make 4.4.1. From the copied source root run
+
+```sh
+source_dir="$(pwd -P)"
+emcmake cmake -S "$source_dir" -B build -G "Unix Makefiles" -DCMAKE_BUILD_TYPE=Release \
+  "-DCMAKE_C_FLAGS=-ffile-prefix-map=\"$source_dir\"=." \
+  "-DCMAKE_CXX_FLAGS=-ffile-prefix-map=\"$source_dir\"=." \
+  -DCMAKE_EXE_LINKER_FLAGS=-sDYNAMIC_EXECUTION=0
+cmake --build build --target OcctImportJS
+```
+
+Both `build/Release/occt-import-js.js` and `build/Release/occt-import-js.wasm` come from this link step. Static bindings
+let the worker import the module under the site's script policy. `file-viewer-sources.json` records the hashes of both
+distributed files and the inputs used for this build. The public npm archive and the GitHub release for 0.0.29 contain
+different WASM bytes. The receipt records the original hashes for each pair separately. A second link from the same
+compiled objects produced identical JavaScript and WebAssembly in another output directory.
+
+To replace the reader, serve the two files together as JavaScript and `application/wasm` and update the deployment
+cache. The worker uses the module's default factory and its `ReadStepFile` interface. Users may modify, debug,
+reverse-engineer and replace the library independently of the application.
 
 ## STL and 3MF: Three.js r160
 

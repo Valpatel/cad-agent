@@ -9,6 +9,154 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.1 (2026-11-28)
+
+**Fixed**
+- The October 2026 agent-toolkit survey now links directly to the text-to-cad v0.8.4 source lines for the migration rules, plugin version pin and telemetry settings (#499).
+- The required Python 3.10 CI check gives the ordinary and minimum-dependency suites ten minutes each, with time for runner setup and cleanup (#898).
+
+## v0.53.0 (2026-11-28)
+
+**New**
+- `cad-agent library build` generates a KiCad symbol library for the fuse holder, Kelvin shunt, M4/M6 stud lugs, bonding hole and non-plated slot. Place any of the six symbols with its footprint already assigned. `--project` prints both library table entries (#287).
+
+**Changed**
+- The website browser suite gives each part 25 minutes. If a part stalls, the suite names it in the failure and closes its browser contexts (#686).
+- Browser suite unit tests cover the configured concurrency limit, the order of reported findings, and the handling of queued and running checks after an error (#686).
+- The Toolkit browser check records the selected original STEP file and any matching browser response when the manifold viewer reports an import error (#889).
+
+## v0.52.0 (2026-11-28)
+
+**Changed**
+- The hosted catalogue and generated-diagram browser checks now save a receipt when opening a page fails. The receipt identifies the requested HTML and records the browser events. Catalogue receipts also include the local preview server’s request history (#686).
+
+**Fixed**
+- The Toolkit browser check for reopening a SCADA pump after a catalogue error now lets the renderer finish loading and verifies that its Running control changes the displayed pump (#863).
+- The Toolkit reader browser check verifies that Escape restores each topic the reader left open, including a topic opened by hand (#886).
+
+**Projects must change**
+- Disable any agent configuration that starts KiCad MCP Pro 4.4.0. Four published advisories affect the historical MIT snapshot. Use KiCad’s own CLI for board exports (#498).
+
+## v0.51.3 (2026-11-28)
+
+**New**
+- The mould-design references now include a supplier guide to specifying how polypropylene parts are supported, conditioned and measured when comparing shrinkage or warpage (#881).
+
+**Changed**
+- A failed website navigation now records the generated HTML digest and build revision even when the preview receives no request. Matching server responses retain their own byte counts and HTML digests (#686).
+
+**Fixed**
+- The thin-shell FEA regression now captures a stack if the test takes 15 seconds and fails if its worker exceeds 60 seconds. The deadline applies only to this test (#877).
+
+## v0.51.2 (2026-11-28)
+
+**Fixed**
+- Eight manufacturing and measurement references now open their publishers’ current pages directly and keep their previous URLs as mirrors. Three source records now point to the cited MIT actuator thesis, McMaster-Carr installation guide and Eurocircuits PCB design guidelines (#499).
+- Restored bold headings and controls in the SCADA gallery’s viewer and popover thumbnails (#786).
+
+## v0.51.1 (2026-11-28)
+
+**Fixed**
+- `tools/ci/preflight.py`: a relative `--workdir` is made absolute (on Python 3.10 and 3.11 checks could run on another Python than the report named), and the empty folders it created are removed after a passing run. A malformed mirror, a `dists` pin without `==`, a wrongly typed top-level key (`ci_node_major` as a number) and a `cwd` outside the checkout are setup errors (exit 2) before anything runs. A placeholder in quotes is refused however it is written (`"{d:}"`, `"{d!s}"`, after `\"`) (#767).
+- `tools/ci/preflight.py`: a `chromium` on PATH is flagged as differing from CI even when the pinned build is installed (the capture scripts take it first), and a preset `CHROMIUM_EXECUTABLE` is flagged only on the suites that read it. Interpreter and Node probes run in their own process group, so a timeout or Ctrl-C stops their children too (#767).
+- `tools/ci/preflight.py` signals: the first signal decides and a second one cannot leave the running check unreported; a signal after the last check still prints the full report; checks never reached are listed as `not reached`, not as "cannot run here". A failure under a load above the CPU count notes that a timing assertion may be the cause (#767).
+- `tests/repo/ci/test_ci_checks.py`: a step counts as manual-only, and a `ci_only` step as after-a-failure, only when `github.event_name == 'workflow_dispatch'` or `failure()` is a required `&&` term of its `if:`; a command substitution in setup (`pip install $(make test)`) and a command after a lone `&` are audited (#767).
+- The file-viewer browser check measures the two-second Cancel deadline from the user's pointer input to both the cancelled state and worker termination, so a slow test runner can still verify a responsive viewer (#802).
+- `cad-agent update` reinstalls a uv tool's added packages only from uv receipt rows of the shape uv writes: a row whose version specifier, extras or marker is not PEP 508, whose Git URL uses a scheme other than https, http, ssh, git or file (never `ext::`), or that holds a control character is left out and named on stderr, as an unreadable row is (#808).
+- A package added with `--with 'name @ https://user:token@host/…'` is not carried over by the reinstall and its URL is not printed: uv writes such credentials into its receipt, and the update's hint, `update --reinstall-command` and error messages would have shown them. It is named on stderr, without the URL, to add again yourself. A token inside a URL's path (not its user part) cannot be told from a file name and is not detected (#808).
+- The PowerShell lines `cad-agent` prints double the typographic single quotes (U+2018, U+2019, U+201A, U+201B) as well as `'`, since PowerShell ends a quoted string at any of them; and the update's Windows "finish with" line and its reinstall-failure message are quoted for the shell like its other hints. A rebuilt receipt row with `"` anywhere, non-ASCII in a URL, specifier or marker, or a Git host, ref or subfolder starting with `-` is left out (#808).
+- On Python 3.10 the receipt reader reads `requirements` only from the receipt's `[tool]` table, and refuses a receipt with two `[tool]` tables, two `requirements` keys or a multi-line string before the list (#808).
+- `tools/site/pin_installers.py --check` documents and tests that, in a shallow clone without the pinned commit, it reports "not checked" and exits 0, and says how to run the full check (#808).
+
+## v0.51.0 (2026-11-21)
+
+**New**
+- `cadagent.review.dossier.not_drawn(name, reason=..., near=...)`: a build script declares a component that is part of the design and has no shape in the build (a gear that is only numbers in an analysis script). The geometry record lists it under `not_drawn`, and every verdict made for that build names it: `not_drawn`, an assumption, and a "Not in the model" section in `<gate>.md`. `cad-agent gates` prints `WARN` for a passing gate that carries the warning, ends each row "N not drawn, not seen: ...", counts `2 pass (2 components not drawn)` and adds a "not in the model" line. The review site shows a banner on every review page and lists the warning on every section page; every section's review packet has it in its findings. The dossier lint lists each component as a `not-drawn` warning (#722).
+- `cadagent.review.gates.verdict.note_not_drawn(data, record)` applies the statement to a verdict. A gate given a build (`<gate>_from_build(result, ..., out=...)`, `Assembly.from_build(result)`) applies it before it returns or writes, and `bind_inputs` applies it to whatever it binds, so a project's own gate gets it. A gate called on a hand-built `Assembly` is the one exception (#722).
+- Lessons on printing in several colours (inlay pockets, the wipe tower's place, sealed voids and their bridge notes), on using the toolkit already on the computer and on scoring panels (#824).
+
+**Changed**
+- With a `not_drawn` declaration, the verdicts of the connectivity, containment, fasteners, motion and assembly gates (and of a project's own gate bound with `bind_inputs`) get a `<gate>:not-drawn` check with status `warn`, so their `status` is `warn` where it was `pass`. `pass` stays true and no exit code changes; `cad-agent check` and the report still print `PASS` for the row, with the components named in it. A project check with the same ID keeps its findings and the toolkit numbers its warning. A verdict that does not name the components its record declares is stale (#722).
+- A reviewer record lists the components declared not drawn near its section's parts (`not_drawn`). One declared after a review voids it (`review-stale`), and a record that leaves it out is refused at submission (`stale-not-drawn`) (#722).
+- A project that declares nothing gets the same record, the same verdicts and the same output as before (#722).
+- The FEA browser check records fixture requests and setup progress in CI and reports a failed viewer initialization before attempting its diagnostic screenshot (#845).
+- The box copied by `cad-agent init` runs integrity gates on its lid seat and thickness. The gates guide demonstrates a measured failure and repair on the starter (#800).
+- Wheel installs include the manufacturing profiles and their reference registry so the starter can build its insert geometry.
+- The FEA browser check records when it finishes receiving the case data and when the viewer sets its ready flag. These milestones help locate a stall even when the next animation frame or diagnostic screenshot never arrives (#845).
+- Website: docs pages show “On this page” beside the article from 1366 px, keeping the topic tree available alongside it. At 1366 px the article keeps its previous reading width, and at 1400 px the navigation columns widen. Other pages retain the 1240 px shell until 1500 px, and articles without an outline use the available columns (#807).
+- Web kit `ui/appnav.js`: on a page that loads the kit's theme (`ui/theme.css`), the top bar takes its colours and follows the page's light or dark theme; other pages keep the dark bar (#807).
+- `design-process` skill: its description now matches a plain request to 3D print something for a named printer, it tells an agent to find the toolkit's owner before writing an export, slicing or rendering tool, and it routes a part printed in several colours on a tool changer to `prusa3mf.write_project`, the PrusaSlicer slice and `cad-agent prusa-view` (#824).
+- The original-file viewer reads STEP files with Open CASCADE 8.0.0 in its browser worker. The wheel includes the updated reader, license texts and rebuild instructions (#848).
+
+**Fixed**
+- The FEA browser check recognizes viewer initialization even when animation frames stop. It requires a fresh surface draw after fitting the top view and reports which stage missed its 30-second deadline (#845).
+- Removing an inline 3D model viewer releases its renderer, observers, and event handlers. Reattaching it restores the controls and adjusts touch gestures to its new scroll container (#771).
+- Web kit `documents/nav.css`: no half-cut tree row shows above a `<cad-nav>` panel's sticky controls (#807).
+- Website: Back, Forward or a reload to an install address (`/docs/agent-workflow#install-…`) keeps the reader's place instead of jumping back to the block (#807).
+- `cad-agent site --serve`: the kit's file viewer starts right under the injected top bar (it was a bar's height lower), `nav=0` in an address keeps the injected bar off, and the bar in the site's own pages gets the same 44 px phone targets as `ui/appnav.js` (#807).
+- `cadagent.publish.guides`: a packed model whose part is not an object is refused with `CadConfigError`, like every other fault, not an `AttributeError` (#807).
+- If the Toolkit SCADA preview's renderer or one of its dependencies fails to download, reopening a component reloads the library and restores that selection on the same filtered page (#863).
+
+**Projects must change**
+- Projects that load the vendored `occt-import-js.js` directly must import its default ES-module factory. The shared file viewer handles this import for applications that embed it.
+
+## v0.50.3 (2026-11-20)
+
+**Fixed**
+- The SCADA thumbnail recapture job preserves its existing empty output directory if publishing the staged artifact fails (#762).
+- The SCADA Explorer keeps an open equipment panel in place during live updates without rewriting its position on every tick (#785).
+- The offline archive-pointer tool now accepts only calendar dates in YYYY-MM-DD form, reports unsafe core-file insertions without interrupting independent shard updates, and lists distinct manifest URLs sharing the same SHA-256 for review (#796).
+- The Toolkit browser test reports the original STEP file, its SHA-256, and the expected and measured values when the pump manifold's geometry differs.
+
+## v0.50.2 (2026-11-20)
+
+**Fixed**
+- The inline model viewer names its pause and resume actions and keeps phone controls clear of the model. The assembly reader shows touch gestures below the canvas on phones (#806).
+
+## v0.50.1 (2026-11-20)
+
+**Fixed**
+- The Explore gallery finishes revealing filtered results immediately, so the filter chip stays under the pointer when the reader changes the sort.
+- The SCADA component tests now check each equipment state without creating a browser window for every case. Contributors can run the suite with a smaller Node.js heap (#787).
+- When keyboard focus starts a homepage 3D viewer, focus moves to its first control and the viewer stops adding an extra tab stop. An explicit tabindex on the viewer is preserved (#794).
+
+## v0.50.0 (2026-11-20)
+
+**New**
+- `cadagent.formulas` has gears (`gears.py`): involute spur gears and straight bevel gears on 90 degree shafts, as a static or low-speed first check. The module is in metres, like every length in `cadagent.formulas` (a 2 mm module is `0.002`), not in the millimetres the CAD geometry uses. No AGMA factors, pitting, wear or fatigue, and no allowable stress for printed plastic gears: see `docs/formulas.md`, "Gears" (#721).
+- Gear geometry: `gear_pitch_diameter`, `gear_centre_distance`, `gear_tip_diameter`, `gear_root_diameter`, `gear_base_diameter`, `gear_contact_ratio`, `gear_min_teeth`, `gear_max_mate_teeth`, `module_from_diametral_pitch`, `diametral_pitch_from_module`; for bevels `bevel_pitch_angles`, `bevel_cone_distance`, `bevel_mean_radius`, `bevel_face_width_limits`, `bevel_virtual_teeth`. `gear_contact_ratio` cuts the path of contact off at the interference points, so a pair that interferes is not overstated; `bevel_face_width_limits` is Shigley's 0.3 of the cone distance and ten modules (#721).
+- Tooth forces: `gear_tangential_force`, `spur_gear_forces`, `bevel_gear_forces` (#721).
+- Lewis bending: `lewis_form_factor` (Shigley's Table 14-2 and Boston Gear's Table I, 14.5 and 20 degree full-depth teeth), `gear_velocity_factor`, `lewis_bending_stress`, `bevel_cone_factor`, `lewis_bevel_bending_stress`, and from a torque `spur_tooth_bending` and `bevel_tooth_bending`, which keeps the large-end force, the mean-radius force, the virtual tooth number and the cone factor apart (#721).
+
+**Changed**
+- The web kit's shared 3D stage (file, assembly, FEA, host and replay viewers) draws only when the picture would change, not on every animation frame. An idle viewer now costs almost no CPU, and on a machine without a GPU the page stops dropping to a few frames a second; the pictures are the same (#822).
+- `createStage` returns `invalidate()` to request a draw for changes outside the scene signature, plus `draws` and `frames` counters. After repainting a canvas texture, set `texture.needsUpdate = true` so three.js uploads the pixels and the stage redraws. Off-screen stages draw nothing until they come back into view (#822).
+
+**Fixed**
+- The hosted file viewer opens original STEP files under the published site security policy. The pinned OCCT reader now uses static JavaScript bindings. The original download and the reader’s tessellation settings are preserved (#828).
+- Reopening a Toolkit SCADA component preview immediately after closing another keeps the new component and its controls visible (#834).
+
+## v0.49.0 (2026-11-20)
+
+**New**
+- `cadagent.mechanical.gears`: gear solids a build script can place, check and export. `spur_gear` and `external_ring_gear` make external involute gears from module in mm (25.4 / P for an inch gear of diametral pitch P), tooth count, face width and pressure angle (20° by default, 14.5° works), with optional bore, backlash allowance, clearance, root fillet and profile shift; `bevel_gear` makes a straight bevel gear for 90° shafts by Tredgold's approximation. Teeth are drawn as the basic rack cuts them: true involute flanks, the trochoid root fillet, and undercut on low tooth counts drawn and reported (`undercut`, a `UserWarning`). `spur_gear_dimensions`, `gear_pair_dimensions` and `bevel_gear_dimensions` return the diameters, tooth thickness, centre distance, contact ratio and mesh rotation to place a pair by. Lengths are in mm, where `cadagent.formulas` is in SI. Geometry only: no helical or internal gears, no tip relief, no strength check, and printed gears need their backlash and clearance tuned to the printer (`docs/mechanical/gears.md`, #723).
+
+**Changed**
+- `cadagent.review.gates.motion`: a revolute joint that carries no other joint, and whose moving parts each measure as a body of revolution or an N-fold pattern about the joint axis, has each distinct pose queried once: one pose for a shaft, one period for a lugged wheel. The symmetry is measured from the solids (`cadagent.review.gates.symmetry.measure_symmetry`) and held tighter than anything the gate reports: between two poses treated as one, each solid's boundary (every vertex, points inside every edge and every face) moves by no more than `touch_mm / 20` and no more than `overlap_mm3 / 4` of its volume changes place, so a pair's gap differs by no more than `touch_mm / 10` and its shared volume by no more than `overlap_mm3 / 2` even when both of its parts are symmetric bodies. A body is measured after the broad phase and only when a pair comes near it in poses that could be one pose, so a wheel nothing comes near costs nothing. A part that is not symmetric, or that cannot be measured that closely (a free-form face, a large sphere or torus, more than 20000 boundary points), is queried at every sample as before, and a refusal is named in the verdict. A two-joint example at `max_step_deg=2` went from 700 kernel queries to 32 (#724).
+- The motion verdict gains `density[].symmetry`, `density[].symmetry_not_measured`, `stats.symmetric_joints`, `stats.symmetry_not_measured`, `stats.symmetry_queries`, `stats.symmetry_seconds`, `limits.symmetry` and, where a joint's poses were queried once, one assumption line; `symmetry=False` (`cad: gates: motion: {symmetry: false}`) restores the old behaviour (#724).
+- Replay viewer: Fit frames the points the robot's bodies reach rather than the corners of one box around the whole run, so the subject fills more of an oblique view. It projects at most 20,000 corners (a long recording merges consecutive frames): about 30 ms per Fit at 30,001 frames × 6 bodies in Chromium, against under 1 ms before, and none for a followed recording; the two-link arm's thumbnail and the Gyropup cards are recaptured (#809).
+- Gyropup replay: the camera follows the robot in every run that travels more than 0.1 m from its start, so the push run now follows its base like the kerb runs and the robot fills a phone's view in all four scenarios; the landing stays framed whole (#809).
+- The Toolkit file viewer opens the pump manifold’s STL and offers the original STEP for download (#826).
+
+**Fixed**
+- Printed-part checks verify a declared `stl_sha256` against the current STL and fail with a rebuild action when it cannot be verified. `export_print_stl` records the digest after any mesh rewrite; legacy records keep their status with an explicit freshness-not-recorded note (#746). This checks byte drift, not geometry correctness or physical print quality.
+- Replay viewer: the Play/Pause button is rewritten only when the playing state changes (and the custom speed option only when the speed does). It was rewritten every frame, and in WebKit (the engine Safari uses) a press that spans a frame then did not pause, most likely because WebKit drops a click whose pressed text node is replaced before the release. A proof run with the rewrite put back failed a 150 ms press in WebKit and passed it in Chromium (#809, #820).
+- Gyropup replay: the landing scenario shows its recorded largest fore-aft lean, 0.04°, instead of "0.0°". Every lean is shown to the two decimals Gyropup's summary records and labelled fore-aft (the pitch of the axle-to-centre-of-mass line, not sideways tilt); a run whose summary has none shows none. The receipt states how each shown figure is taken from the summary (#809).
+- The homepage workshop illustration follows the content width on wide displays and when zooming out (#826).
+
+**Projects must change**
+- Nothing is required. A project that shortened a full-turn range by hand to one period because the motion gate was slow can declare the real range again: the gate now measures the symmetry itself and says so in the verdict (#724).
+
 ## v0.48.0 (2026-11-17)
 
 **New**

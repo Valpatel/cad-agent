@@ -1,5 +1,5 @@
-/** The one navigation function of the site browser suite (tests/site/website-browser.mjs and the layout/ helpers it
- * runs), and the per-part boundary that turns a failed navigation into a finding of its own part (#686).
+/** Shared navigation diagnostics for the website, catalogue and Python-generated diagram browser suites.
+ * The website suite also uses a per-part boundary that turns a failed navigation into a finding of its own part (#686).
  *
  * `navigate(page, url, options)` calls `page.goto(url, options)` with exactly the arguments given. On success it only
  * watched the page's own events: it writes nothing and asks the preview server nothing. On failure it keeps, within
@@ -21,22 +21,24 @@
  * which keeps the original message, and its own browser contexts are closed; any other error propagates as before.
  * Nothing here retries a navigation, changes its timeout or turns a failure into a pass: the finding fails the run.
  * The receipt says what each side recorded; it does not say why a navigation stalled. */
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
 const parts = new AsyncLocalStorage();
 const failures = new WeakMap();   // the original error -> { error, evidence, receipt }
-let sources = {};                 // { serverEvidence(pathname, since), testLag: [{ at, lateMs }], fullEvidenceLimit }
+let sources = {};                 // { serverEvidence(pathname, since), generatedDocument(url), testLag: [{ at, lateMs }], fullEvidenceLimit }
 let fullEvidenceKept = 0;
 
 /** The preview server's record and this process's lag, which only the suite's entry point can reach, and how many
  * failures in a run keep full evidence (DOM, screenshot and receipt): after that, only the evidence line, with the
  * browser's and the server's record. A part that goes on after each failed navigation (wide layouts catches each of
  * its 40) cannot then keep 40 screenshots. Planted controls and probes that bring their own folder do not count. */
-export function configureNavigation({ serverEvidence, testLag, fullEvidenceLimit = Infinity } = {}) {
-  sources = { serverEvidence, testLag, fullEvidenceLimit };
+export function configureNavigation({ serverEvidence, generatedDocument, testLag, fullEvidenceLimit = Infinity } = {}) {
+  sources = { serverEvidence, generatedDocument, testLag, fullEvidenceLimit };
   fullEvidenceKept = 0;
 }
 
@@ -49,12 +51,16 @@ export const cleanURL = value => {
 /** Text as the receipts keep it: every URL in it cleaned, at most 300 characters. */
 export const cleanText = value => String(value).replace(/https?:\/\/[^\s"'<>]+/g, cleanURL).slice(0, 300);
 
-/** At most `ms` for one piece of evidence; the timer never outlives it. */
-const bounded = async (action, ms, what) => {
+/** Bound a browser action from Node; clear the timer when the action finishes. */
+export const bounded = async (action, ms, what, onTimeout) => {
   let timer;
   try {
     return await Promise.race([Promise.resolve().then(action), new Promise((_, reject) => {
-      timer = setTimeout(() => reject(new Error(`${what} exceeded ${ms} ms`)), ms);
+      timer = setTimeout(() => {
+        const error = new Error(`${what} exceeded ${ms} ms`);
+        onTimeout?.(error);
+        reject(error);
+      }, ms);
     })]);
   } finally { clearTimeout(timer); }
 };
@@ -170,16 +176,20 @@ async function keepEvidence(error, kept, { page, url, options, diag, began, pend
     const server = sources.serverEvidence
       ? bounded(() => sources.serverEvidence(new URL(url).pathname, began - 1000), 2500, 'server record')
       : Promise.resolve({ unavailable: 'no preview server record configured' });
+    const generated = sources.generatedDocument
+      ? bounded(() => sources.generatedDocument(url), 2000, 'generated HTML inspection')
+      : Promise.resolve({ unavailable: 'no generated site configured' });
     const skipped = Promise.reject(new Error('not taken: full evidence skipped'));
     skipped.catch(() => {});
     const hops = routeHopsOf(page, began);
-    const [dom, png, record, , planted] = await Promise.allSettled([
+    const [dom, png, record, artifact, , planted] = await Promise.allSettled([
       full ? bounded(() => page.evaluate(domSnapshot), 1000, 'diagnostic capture') : skipped,
       full ? bounded(() => page.screenshot({ type: 'png', fullPage: false, timeout: 1000 }), 1000, 'diagnostic capture') : skipped,
-      server,
+      server, generated,
       bounded(() => hopBodySizes(hops), 1000, 'route fetch body sizes'),
       // a planted control's action at the moment the navigation has failed (a late fulfil), before the record is read
       diag.planted && diag.afterFailure ? bounded(diag.afterFailure, 1000, 'planted after-failure action') : Promise.resolve()]);
+    evidence.generatedDocument = artifact.status === 'fulfilled' ? artifact.value : { unavailable: 'generated HTML inspection failed or exceeded its deadline' };
     if (planted.status === 'rejected') evidence.captureErrors.push('planted after-failure action: ' + cleanText(planted.reason?.message));
     if (!full) { /* the DOM and screenshot were not taken */ }
     else if (dom.status === 'fulfilled') {
@@ -220,15 +230,15 @@ async function keepEvidence(error, kept, { page, url, options, diag, began, pend
 /** One line for the log: enough to tell which side stalled without opening the receipt. */
 function evidenceLine(e) {
   const s = e.server ?? {}, at = r => ({ id: r.id, receivedMs: r.receivedAt - e.began, status: r.status ?? null,
-    headersMs: r.headersAt ? r.headersAt - r.receivedAt : null, finishedMs: r.finishedAt ? r.finishedAt - r.receivedAt : null, socket: r.socket?.id ?? r.socket });
+    responseBody: r.responseBody, headersMs: r.headersAt ? r.headersAt - r.receivedAt : null, finishedMs: r.finishedAt ? r.finishedAt - r.receivedAt : null, socket: r.socket?.id ?? r.socket });
   return { part: e.part, where: e.where, url: e.url, error: e.error.message.split('\n')[0], waitUntil: e.waitUntil, elapsedMs: e.elapsedMs, engine: e.engine,
-    currentURL: e.currentURL, committed: e.committed, pendingCount: e.pendingCount,
+    currentURL: e.currentURL, generatedDocument: e.generatedDocument, committed: e.committed, pendingCount: e.pendingCount,
     pendingDocuments: e.pending.filter(r => r.type === 'document').map(r => ({ url: r.url, ageMs: r.ageMs, status: r.status ?? null })),
     routing: e.routing, documents: Array.isArray(e.documents) ? e.documents.map(documentLine) : e.documents,
     routeHops: e.routeHops?.length ? e.routeHops : undefined,
     failed: e.events.failed.length, testLagMaxMs: e.testProcessLag?.maxMs ?? null,
     server: s.unavailable ? { unavailable: s.unavailable } : { coversWindow: s.coversWindow, openSockets: s.openSockets,
-      matchingFirst: s.matchingFirst?.map(at), matchingLast: s.matching?.slice(-3).map(at), requests: s.window?.requests,
+      matchingCount: s.matchingCount, matchingBasis: s.matchingBasis, matchingFirst: s.matchingFirst?.map(at), matchingLast: s.matching?.slice(-3).map(at), requests: s.window?.requests,
       unanswered: s.window?.unanswered?.length, unfinished: s.window?.unfinished,
       socketsWithoutRequest: s.window?.socketsWithoutRequest?.length, lagMaxMs: s.lag?.maxMs },
     evidenceError: e.evidenceError, captureErrors: e.captureErrors.length ? e.captureErrors : undefined, fullEvidence: e.fullEvidence, receipt: e.receipt };
@@ -246,6 +256,33 @@ export function navigationFailure(error, seen = new Set()) {
   return null;
 }
 
+/** Read the artifact from a planted standalone navigation. The caller checks the evidence specific to its server. */
+export async function checkNavigationReceipt(attempt, { url, waitUntil, where, dir, file }) {
+  let receipt;
+  await assert.rejects(attempt, error => {
+    const failure = navigationFailure(error);
+    assert.equal(failure?.error, error, 'the original page.goto error must reach the suite');
+    assert.match(error.message, /page\.goto:/);
+    receipt = failure.receipt;
+    assert.ok(receipt, 'the failed navigation must retain an artifact');
+    return true;
+  });
+  assert.equal(path.dirname(receipt), tmpdir());
+  assert.match(path.basename(receipt), /^cad-agent-navigation-/);
+  const json = await readFile(path.join(receipt, 'navigation-failure.json'), 'utf8');
+  assert.doesNotMatch(json, /private-navigation-control/);
+  const record = JSON.parse(json);
+  assert.equal(record.url, url);
+  assert.equal(record.waitUntil, waitUntil);
+  assert.equal(record.where, where);
+  assert.equal(record.documents.find(doc => doc.url === url)?.events.requestfailed, true);
+  const html = await readFile(path.join(dir, file));
+  assert.equal(record.generatedDocument.file, file);
+  assert.equal(record.generatedDocument.bytes, html.length);
+  assert.equal(record.generatedDocument.sha256, createHash('sha256').update(html).digest('hex'));
+  return record;
+}
+
 /** Count each browser context a part opens (browser.newPage opens one too) as that part's, so a part stopped by a
  * failed navigation can have exactly its own closed, never the other lane's. A context opened from a Playwright event
  * listener (page.on) or from a route handler not wrapped with partHandler runs outside any part: it belongs to no
@@ -253,8 +290,16 @@ export function navigationFailure(error, seen = new Set()) {
 export function ownContexts(browser) {
   const newContext = browser.newContext.bind(browser);
   browser.newContext = async (...args) => {
+    const scope = parts.getStore();
+    if (scope?.deadline) throw scope.deadline;
     const context = await newContext(...args);
-    parts.getStore()?.contexts.add(context);
+    // The browser may finish opening a context after its part's deadline and cleanup.
+    if (scope?.deadline) {
+      try { await closeContext(context); }
+      catch (error) { console.error(`Closing a late browser context failed: ${cleanText(error.message)}`); }
+      throw scope.deadline;
+    }
+    scope?.contexts.add(context);
     return context;
   };
 }
@@ -498,26 +543,51 @@ function failureFinding(name, error, failure, stopped) {
     `\n  ${failure.kind === 'fetch' ? 'fetch' : 'navigation'} evidence: ${failure.receipt ?? `no receipt (${failure.evidenceError ? `evidence collection failed: ${failure.evidenceError.split('\n')[0]}` : failure.evidence?.fullEvidence ? `full evidence ${failure.evidence.fullEvidence}; see the evidence line above` : 'see the evidence line above'})`}`;
 }
 
+function closeContext(context) {
+  return bounded(() => context.close(), 10000, 'closing a context');
+}
+
+async function closePartContexts(scope) {
+  const left = [...scope.contexts].filter(context => { try { return context.browser()?.contexts().includes(context) ?? true; } catch { return true; } });
+  const closed = await Promise.allSettled(left.map(closeContext));
+  const cleanup = closed.filter(result => result.status === 'rejected').map(result => cleanText(result.reason?.message));
+  return (left.length ? `\n  closed ${left.length - cleanup.length} of ${left.length} browser context(s) the part left open` : '') +
+    (cleanup.length ? `; cleanup failed: ${cleanup.join('; ')}` : '');
+}
+
 /** Run one part: its findings, plus one for each test-side fetch that failed in it (fetchThrough). A part that ends on
  * a failed navigation, or that throws after one of its fetches failed, reports that as its finding, keeping the
  * original message (and the error it was raised as, if a caller wrapped it), after closing the contexts the part left
  * open. Cleanup is bounded and its faults are added to the finding; they never replace it. Any other error
- * propagates. */
-export async function runPart(name, action) {
+ * propagates. The per-part deadline fails a stalled action even when it has no pending browser call.
+ * A deadline covers asynchronous work while Node can run timers. */
+export async function runPart(name, action, { timeoutMs = 25 * 60_000, onTimeout } = {}) {
   const scope = { name, contexts: new Set(), failures: [] };
   const fetched = () => scope.failures.map(error => failureFinding(name, error, navigationFailure(error), false));
-  try { return [...await parts.run(scope, action), ...fetched()]; }
+  try {
+    const result = await bounded(() => parts.run(scope, action), timeoutMs, `browser part "${name}"`, error => {
+      scope.deadline = error;
+      onTimeout?.(error);  // stop dispatch immediately, including while this part's cleanup is running
+    });
+    return [...result, ...fetched()];
+  }
   catch (error) {
     const failure = navigationFailure(error);
-    if (!failure && !scope.failures.length) throw error;
-    const left = [...scope.contexts].filter(context => { try { return context.browser()?.contexts().includes(context) ?? true; } catch { return true; } });
-    const closed = await Promise.allSettled(left.map(context => bounded(() => context.close(), 10000, 'closing a context')));
-    const cleanup = closed.filter(result => result.status === 'rejected').map(result => cleanText(result.reason?.message));
+    const deadline = scope.deadline && error === scope.deadline;
+    if (!deadline && !failure && !scope.failures.length) throw error;
+    // Closing the context can settle route handlers and produce additional fetch receipts.
+    const cleanup = await closePartContexts(scope);
+    if (deadline) {
+      const recorded = fetched();
+      if (recorded.length) error.message += '\n' + recorded.join('\n');
+      error.message += cleanup;
+      console.log(error.message);  // retain the deadline even if another lane threw the first error
+      throw error;
+    }
     const findings = scope.failures.filter(fetchError => fetchError !== failure?.error).map(fetchError => failureFinding(name, fetchError, navigationFailure(fetchError), false));
     findings.push(failure ? failureFinding(name, error, failure, true)
       : `${name}: after a test-side fetch failed, this part stopped on: ${String(error?.stack || error).slice(0, 2000)}`);
-    findings[findings.length - 1] += (left.length ? `\n  closed ${left.length - cleanup.length} of ${left.length} browser context(s) the part left open` : '') +
-      (cleanup.length ? `; cleanup failed: ${cleanup.join('; ')}` : '');
+    findings[findings.length - 1] += cleanup;
     return findings;
   }
 }
@@ -528,14 +598,18 @@ export async function runPart(name, action) {
  * else fails the run once the parts already started have finished, so no page is closed under a part still using
  * it. Before that error is thrown, the findings gathered so far are printed: a stall in one part must not vanish
  * behind another part's error. */
-export async function inLanes(parts, { lanes = 2, label = 'browser' } = {}) {
+export async function inLanes(parts, { lanes = 2, label = 'browser', timeoutMs } = {}) {
   const found = parts.map(() => []), took = parts.map(() => 0), finished = parts.map(() => false), errors = [], start = Date.now();
+  const stop = error => { if (!errors.includes(error)) errors.push(error); };
   let next = 0;
   const lane = async () => {
     while (next < parts.length && !errors.length) {
       const i = next++, t = Date.now();
       console.log(`${label}: starting ${parts[i][0]}`);
-      try { found[i] = await runPart(parts[i][0], parts[i][1]); finished[i] = true; } catch (e) { errors.push(e); }
+      try {
+        found[i] = await runPart(parts[i][0], parts[i][1], { timeoutMs, onTimeout: stop });
+        finished[i] = true;
+      } catch (error) { stop(error); }
       took[i] = Math.round((Date.now() - t) / 1000);
       console.log(`${label}: finished ${parts[i][0]} in ${took[i]} s; ${found[i].length} findings, ${errors.length} errors so far`);
     }

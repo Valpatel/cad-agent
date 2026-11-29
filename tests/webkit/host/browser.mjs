@@ -47,7 +47,7 @@ const launch = engine === chromium
 const out = process.env.TEST_OUTPUT || '/tmp/cad-agent-contained-viewers';
 await mkdir(out,{recursive:true});
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
-const runtimeFiles = ['host/viewer-host.js','host/adapters.js','host/stage-controls.js','host/viewer-host.css',
+const runtimeFiles = ['host/example.js','host/viewer-host.js','host/adapters.js','host/stage-controls.js','host/viewer-host.css',
   'model/viewer.js','files/file-viewer.js','files/file-loader.js','model/stage.js'];
 const provenance = {
   sourceRevision:process.env.TEST_SOURCE_REVISION || 'unrecorded',
@@ -78,6 +78,36 @@ try {
   });
   page = await context.newPage();
   page.on('pageerror',error=>errors.push(error.message));
+
+  // Exercise the shipped example's listener directly across two cache entries and a final exit.
+  await page.goto(site.url+'/kit/host/example.html');
+  const readyHosts = page.locator('.cad-viewer-host[data-state="ready"]');
+  await page.waitForFunction(()=>document.querySelectorAll('.cad-viewer-host[data-state="ready"]').length===2);
+  const assembly = page.locator('#assembly'), original = page.locator('#original');
+  const inspector = slot => slot.getByRole('button',{name:'Inspector',exact:true});
+  await inspector(assembly).click();
+  await inspector(original).click();
+  const part = assembly.getByLabel('Part selection'), mesh = original.getByLabel('Mesh selection');
+  await part.selectOption('fixture_block');
+  await mesh.selectOption('mesh:0');
+  for (let cycle=0; cycle<2; cycle++) {
+    await page.evaluate(()=>{
+      dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+      dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+    });
+    assert.equal(await readyHosts.count(),2);
+    assert.ok(await part.isVisible() && await mesh.isVisible());
+    assert.equal(await part.inputValue(),'fixture_block');
+    assert.equal(await mesh.inputValue(),'mesh:0');
+  }
+  await mesh.selectOption('');
+  assert.equal(await original.locator('.cad-viewer-selection').textContent(),'No selection');
+  assert.equal(await assembly.locator('.cad-viewer-selection').textContent(),'Selected: fixture_block');
+  await page.evaluate(()=>dispatchEvent(new PageTransitionEvent('pagehide',{persisted:false})));
+  assert.equal(await page.locator('.cad-viewer-host').count(),0);
+  await page.waitForFunction(()=>resourceCounts.contexts>=2 && resourceCounts.lost===resourceCounts.contexts);
+  cases.push({name:'example retains both selections through synthetic cache transitions and releases both renderers on exit'});
+
   const open = async () => {
     await page.goto(site.url+'/');
     await page.waitForFunction(()=>window.left?.root.dataset.state==='ready' && window.right?.root.dataset.state==='ready');

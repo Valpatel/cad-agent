@@ -9,6 +9,11 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.2 (2026-11-29)
+
+**Fixed**
+- The two-viewer CAD example keeps both views and their Inspector selections when Back or Forward restores the page from the browser cache (#903).
+
 ## v0.53.1 (2026-11-28)
 
 **Fixed**

@@ -1,11 +1,14 @@
 """Optional Inspect boundary controls; default tests never create containers."""
+from http.server import BaseHTTPRequestHandler, HTTPServer
 import io
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tarfile
+from threading import Thread
 
 import pytest
 
@@ -130,6 +133,54 @@ class FakeDocker:
 
     def inspect(self, container):
         return dict(self.state)
+
+
+def test_docker_inspect_formats_ownership_labels(tmp_path):
+    executable = shutil.which('docker')
+    if not executable:
+        pytest.skip('requires the Docker CLI formatter')
+    work, data = attempt(tmp_path)
+    expected = FakeDocker(work, data).state
+    label_keys = {'nonce': adapter.LABEL, 'project': 'com.docker.compose.project',
+                  'config': 'com.docker.compose.project.config_files'}
+    labels = {label: expected[field] for field, label in label_keys.items()}
+    record = {'Id': expected['id'], 'Image': data['image'], 'Config': {'Labels': labels}, 'Mounts': [],
+              'State': {'Running': False, 'Pid': 0, 'OOMKilled': False, 'ExitCode': 0,
+                        'Restarting': False, 'Dead': False},
+              'HostConfig': {'NetworkMode': 'none', 'Privileged': False, 'Memory': 268435456,
+                             'NanoCpus': 1000000000, 'PidsLimit': 64, 'AutoRemove': False}}
+
+    class InspectResponse(BaseHTTPRequestHandler):
+        def do_GET(self):
+            if self.path != '/v1.47/containers/' + expected['id'] + '/json':
+                self.send_error(404)
+                return
+            body = json.dumps(record).encode()
+            self.send_response(200)
+            self.send_header('Content-Type', 'application/json')
+            self.send_header('Content-Length', str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *args):
+            pass
+
+    # The real CLI formats this synthetic Engine API response on loopback.
+    with HTTPServer(('127.0.0.1', 0), InspectResponse) as server:
+        worker = Thread(target=server.serve_forever)
+        worker.start()
+        try:
+            docker = object.__new__(adapter.Docker)
+            docker.prefix = [executable, '--host', f'tcp://127.0.0.1:{server.server_port}']
+            docker.env = {'HOME': str(tmp_path), 'DOCKER_API_VERSION': '1.47'}
+            assert docker.inspect(expected['id']) == expected
+            for field, label in label_keys.items():
+                del labels[label]
+                assert docker.inspect(expected['id']) == {**expected, field: None}
+                labels[label] = expected[field]
+        finally:
+            server.shutdown()
+            worker.join()
 
 
 @pytest.mark.parametrize('change', [{'nonce': 'wrong'}, {'image': 'sha256:' + 'd' * 64},

@@ -177,7 +177,7 @@ class Docker:
                   'pids': '.HostConfig.PidsLimit', 'auto_remove': '.HostConfig.AutoRemove'}
         for key, label in (('nonce', LABEL), ('project', 'com.docker.compose.project'),
                            ('config', 'com.docker.compose.project.config_files')):
-            fields[key] = f'index .Config.Labels "{label}"'
+            fields[key] = f'(index .Config.Labels "{label}")'
         template = '{' + ','.join(json.dumps(k) + ':{{json ' + v + '}}' for k, v in fields.items()) + '}'
         return json.loads(self.call('inspect', container, '--format', template))
 

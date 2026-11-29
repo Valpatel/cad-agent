@@ -450,6 +450,28 @@ def test_phase1_redirect_scope_allows_only_bounded_https_release_assets():
         probe.ReleaseRedirects(False).redirect_request(request, None, 302, '', {}, good)
 
 
+def test_wire_verifier_requires_identical_repeat_and_linked_serialized_tool_ids():
+    def request(prompt):
+        return {'model': 'inert', 'max_tokens': 32, 'tools': [{'function': {'name': 'bash'}}],
+                'messages': [{'role': 'user', 'content': prompt}]}
+
+    first, followup, malformed, repeated, failing = map(
+        request, ['inert', 'inert', 'malformed', 'inert', 'server-error'])
+    call = {'type': 'function', 'id': 'wire-1', 'function': {'name': 'bash', 'arguments': '{"command":"true"}'}}
+    followup['messages'].extend([{'role': 'assistant', 'tool_calls': [call]},
+                                 {'role': 'tool', 'tool_call_id': 'wire-1', 'content': 'done'}])
+    requests = [first, followup, malformed, repeated, failing]
+    adapter.verify_wire_requests(requests)
+
+    repeated['messages'][0]['content'] = 'other'
+    with pytest.raises(ValueError, match='repeated provider request differs'):
+        adapter.verify_wire_requests(requests)
+    repeated['messages'][0]['content'] = 'inert'
+    call['id'] = 'wire-X'
+    with pytest.raises(ValueError, match='serialized tool call and reply'):
+        adapter.verify_wire_requests(requests)
+
+
 @pytest.mark.skipif(os.environ.get('CAD_EVAL_INSPECT_WIRE') != '1',
                     reason='optional pinned Inspect/OpenAI SDK environment; enable explicitly after setup review')
 def test_actual_compatible_provider_missing_usage_and_request_counts():

@@ -577,6 +577,31 @@ def qualify(work, source):
                 real_model_called=False, native_cad_qualified=False)
 
 
+def verify_wire_requests(requests):
+    first, followup, malformed, repeated, failing = requests
+    if repeated != first:
+        raise ValueError('repeated provider request differs from the original request')
+    for request, prompt in ((first, 'inert'), (malformed, 'malformed'), (failing, 'server-error')):
+        if request.get('messages') != [{'role': 'user', 'content': prompt}]:
+            raise ValueError('provider request lost the scripted user input')
+    tools = first.get('tools') or []
+    if (first.get('model') != 'inert' or first.get('max_tokens') != 32 or len(tools) != 1
+            or tools[0].get('function', {}).get('name') != 'bash'):
+        raise ValueError('actual wire serialization does not match the fixture contract')
+
+    messages = followup.get('messages') or []
+    if [message.get('role') for message in messages] != ['user', 'assistant', 'tool']:
+        raise ValueError('provider follow-up lost the tool call or reply')
+    user, assistant, reply = messages
+    calls = assistant.get('tool_calls') or []
+    if (user != first['messages'][0] or len(calls) != 1 or calls[0].get('id') != 'wire-1'
+            or calls[0].get('type') != 'function' or calls[0].get('function', {}).get('name') != 'bash'
+            or reply.get('tool_call_id') != calls[0]['id'] or reply.get('content') != 'done'):
+        raise ValueError('serialized tool call and reply do not match the scripted exchange')
+    if json.loads(calls[0]['function'].get('arguments', 'null')) != {'command': 'true'}:
+        raise ValueError('provider follow-up changed the tool arguments')
+
+
 def wire_qualification():
     """Real compatible-provider serialization against bounded host-only HTTP.
 
@@ -698,11 +723,7 @@ def wire_qualification():
         thread.join(timeout=5)
     if thread.is_alive() or failures or len(requests) != 5:
         raise ValueError('wire fixture did not settle with exactly five requests')
-    first, second = requests[:2]
-    if (first.get('model') != 'inert' or first.get('max_tokens') != 32
-            or first.get('tools', [{}])[0].get('function', {}).get('name') != 'bash'
-            or not any(m.get('role') == 'tool' and m.get('tool_call_id') == 'wire-1' for m in second.get('messages', []))):
-        raise ValueError('actual wire serialization does not match the fixture contract')
+    verify_wire_requests(requests)
     return dict(passed=True, requests=5, missing_usage=None, real_model_called=False)
 
 

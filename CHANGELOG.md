@@ -9,6 +9,12 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.1 (2026-11-28)
+
+**Fixed**
+- The October 2026 agent-toolkit survey now links directly to the text-to-cad v0.8.4 source lines for the migration rules, plugin version pin and telemetry settings (#499).
+- The required Python 3.10 CI check gives the ordinary and minimum-dependency suites ten minutes each, with time for runner setup and cleanup (#898).
+
 ## v0.53.0 (2026-11-28)
 
 **New**

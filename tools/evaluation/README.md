@@ -6,9 +6,8 @@ Its whole-checkout kit access is legacy smoke-test behavior. New controlled CAD 
 [planned subject boundary and qualification tests](../../docs/practice/standard-evaluation.md#planned-cad-design-evaluations);
 the optional adapter implementation is tracked in
 [#647](https://github.com/Valpatel/cad-agent/issues/647). Runtime qualification is not established yet.
-The implementation remains a draft: no pinned Inspect environment, sandbox image or real qualification suite
-has been accepted. The metadata probe requires a separately reviewed action packet before execution; it does
-not install an environment or qualify an image. Existing v1 commands remain unchanged.
+The draft has a verified Python installation and a loopback provider check. The sandbox image and
+retained-service trials remain open. The metadata probe requires a separately reviewed action packet before execution.
 
 Before optional runtime provisioning, run `python tools/evaluation/inspect_runner.py preflight`.
 This read-only command checks Python, Linux/cgroup v2, the user service manager, the explicitly local
@@ -53,7 +52,21 @@ revision `ff0acb3de3cb2fec0b1b35d0f46d40e234289dc8`. It reads uv's offline froze
 target and copies matching requirements with their original hashes and markers. Inspect's base uses
 80 registry distributions. OpenAI 3.46.0 brings the total to 85 by adding the SDK, httpx2, httpcore2,
 jiter and truststore. The editable Inspect source and its build requirements need separate provisioning.
-This profile records dependency selection only. Installation and runtime qualification remain open.
+The [installation receipt](https://github.com/Valpatel/cad-agent/issues/647#issuecomment-7250273531)
+records the editable source and the offline installation of this profile.
+
+With that environment active, set `inspect_source` to the pinned editable checkout and `work_dir`
+to a scratch directory. Run the compatible-provider check in a process with proxy variables unset.
+
+```sh
+env -u HTTP_PROXY -u HTTPS_PROXY -u ALL_PROXY -u http_proxy -u https_proxy -u all_proxy \
+  python tools/evaluation/inspect_runner.py wire --inspect-source "$inspect_source" --work "$work_dir"
+```
+
+The installed SDK sends exactly five requests to a local scripted server. The final HTTP 500 must
+reach the caller with its original error. Both Inspect and the OpenAI client have retries disabled.
+The result also checks that omitted usage stays unknown, the repeated input reaches the server and
+the tool call and its reply keep the same ID.
 
 ## File ownership
 

@@ -460,6 +460,20 @@ def test_actual_compatible_provider_missing_usage_and_request_counts():
     assert result == dict(passed=True, requests=5, missing_usage=None, real_model_called=False)
 
 
+@pytest.mark.skipif(os.environ.get('CAD_EVAL_INSPECT_WIRE') != '1',
+                    reason='optional pinned Inspect/OpenAI SDK environment')
+def test_actual_compatible_provider_rejects_a_different_server_error(monkeypatch):
+    adapter.runtime(os.environ['CAD_EVAL_INSPECT_SOURCE'])
+    send_response = adapter.BaseHTTPRequestHandler.send_response
+
+    def change_error_status(handler, code, message=None):
+        send_response(handler, 503 if code == 500 else code, message)
+
+    monkeypatch.setattr(adapter.BaseHTTPRequestHandler, 'send_response', change_error_status)
+    with pytest.raises(ValueError, match='different error from the scripted HTTP 500'):
+        adapter.wire_qualification()
+
+
 def test_metadata_hash_failure_preserves_timeout_and_settlement(tmp_path, monkeypatch):
     monkeypatch.setattr(probe, 'SOURCE_HASHES', {})
     real_digest = probe.digest

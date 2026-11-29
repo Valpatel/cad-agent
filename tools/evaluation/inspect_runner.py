@@ -587,6 +587,8 @@ def wire_qualification():
         raise ValueError('wire qualification requires proxy variables unset; loopback only')
     from inspect_ai.model import ChatMessageTool, ChatMessageUser, GenerateConfig, get_model
     from inspect_ai.tool import ToolInfo
+    from openai import InternalServerError
+    from tenacity import RetryError
 
     requests, failures = [], []
 
@@ -644,9 +646,11 @@ def wire_qualification():
 
     async def exercise():
         config = GenerateConfig(max_retries=0, timeout=3, max_tokens=32, cache=False)
+        # Inspect and its underlying OpenAI client can each retry a failed request.
         model = get_model('openai-api/qualification/inert',
                           base_url=f'http://127.0.0.1:{server.server_port}/v1',
-                          api_key='inert-synthetic-key', stream=False, responses_api=False, config=config)
+                          api_key='inert-synthetic-key', stream=False, responses_api=False,
+                          config=config, max_retries=0)
         models.append(model)
         tools = [ToolInfo(name='bash', description='Inert schema only', parameters={
             'type': 'object', 'properties': {'command': {'type': 'string'}}, 'required': ['command'],
@@ -671,8 +675,11 @@ def wire_qualification():
             raise ValueError('unexpected cached result for repeated request')
         try:
             await model.generate([ChatMessageUser(content='server-error')], tools=tools)
-        except Exception:
-            pass
+        except RetryError as exc:
+            cause = exc.last_attempt.exception()
+            if (not isinstance(cause, InternalServerError) or cause.status_code != 500
+                    or cause.body != {'message': 'scripted failure', 'type': 'server_error'}):
+                raise ValueError('provider returned a different error from the scripted HTTP 500') from exc
         else:
             raise ValueError('scripted provider failure was accepted')
 

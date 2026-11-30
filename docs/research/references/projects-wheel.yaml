@@ -1104,7 +1104,7 @@ sources:
   authors: []
   org: hackaday.io
   year: null
-  url: https://hackaday.io/project/185729
+  url: https://hackaday.io/project/185729-upkie-wheeled-biped-robots
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1134,6 +1134,8 @@ sources:
     redistribute: false
   used_for: []
   imported: ea916c85e2f874a9
+  mirrors:
+  - https://hackaday.io/project/185729
 - id: fosdem-lessons-from-upkie-wheeled-bipeds
   kind: video
   category: design-guides
@@ -1173,7 +1175,7 @@ sources:
   authors: []
   org: ncbi.nlm.nih.gov
   year: null
-  url: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12431389/
+  url: https://pmc.ncbi.nlm.nih.gov:443/articles/PMC12431389/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1203,6 +1205,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 2dd3e77f7c664f72
+  mirrors:
+  - https://www.ncbi.nlm.nih.gov/pmc/articles/PMC12431389/
 - id: wheel-legged-robot-with-lqr-and-adrc
   kind: paper
   category: design-guides
@@ -1210,7 +1214,7 @@ sources:
   authors: []
   org: ncbi.nlm.nih.gov
   year: null
-  url: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10499820/
+  url: https://pmc.ncbi.nlm.nih.gov:443/articles/PMC10499820/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1240,6 +1244,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 5a347eaa8b3ea19c
+  mirrors:
+  - https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10499820/
 - id: ctu-thesis-two-legged-wheeled-robot
   kind: paper
   category: design-guides

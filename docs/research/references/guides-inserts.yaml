@@ -56,7 +56,7 @@ sources:
   authors: []
   org: Stanley Engineered Fastening
   year: null
-  url: https://stanleyengineeredfastening.com:443/en/brands/POP/POP%20Rivet%20Design%20Guidelines
+  url: https://www.stanleyengineeredfastening.com/en/brands/POP/POP-Rivet-Design-Guidelines
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -88,6 +88,8 @@ sources:
     URL contains spaces and port as shown.'
   used_for: []
   imported: 180c7c9c3ed3bd24
+  mirrors:
+  - https://stanleyengineeredfastening.com:443/en/brands/POP/POP%20Rivet%20Design%20Guidelines
 - id: machine-design-best-practices-for-using-blind-rivets
   kind: guide
   category: manufacturing-guides
@@ -696,7 +698,7 @@ sources:
   authors: []
   org: Stanley Engineered Fastening
   year: null
-  url: https://www.stanleyengineeredfastening.com:443/en/brands/POP/POP%20Rivet%20Selection%20Factors
+  url: https://www.stanleyengineeredfastening.com/en/brands/POP/POP-Rivet-Selection-Factors
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -732,6 +734,8 @@ sources:
   summary: 'Blind rivet selection: grip range, shear and tensile ratings, effect of oversize holes. Note: Snippet via summary'
   used_for: []
   imported: 13934b9d37e1f31d
+  mirrors:
+  - https://www.stanleyengineeredfastening.com:443/en/brands/POP/POP%20Rivet%20Selection%20Factors
 - id: slehmann1-fastenating
   kind: guide
   category: manufacturing-guides

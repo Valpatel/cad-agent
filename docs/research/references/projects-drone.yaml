@@ -1274,7 +1274,7 @@ sources:
   authors: []
   org: docs.px4.io
   year: null
-  url: https://docs.px4.io/main/en/assembly/vibration_isolation.html
+  url: https://docs.px4.io/main/en/assembly/vibration_isolation
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1304,6 +1304,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 2529c7e78e623f0e
+  mirrors:
+  - https://docs.px4.io/main/en/assembly/vibration_isolation.html
 - id: ardupilot-vibration-damping
   kind: guide
   category: design-guides

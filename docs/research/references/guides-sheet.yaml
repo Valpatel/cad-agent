@@ -483,7 +483,7 @@ sources:
   authors: []
   org: Protolabs
   year: null
-  url: https://protolabs.com/resources/design-for-sheet-metal-fabrication-toolkit
+  url: https://www.protolabs.com/resources/design-for-sheet-metal-fabrication-toolkit/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -521,6 +521,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 76cb921dd0ed7736
+  mirrors:
+  - https://protolabs.com/resources/design-for-sheet-metal-fabrication-toolkit
 - id: protolabs-7-ways-to-improve-sheet-metal-parts
   kind: guide
   category: manufacturing-guides
@@ -528,7 +530,7 @@ sources:
   authors: []
   org: Protolabs
   year: null
-  url: https://www.protolabs.com/resources/design-tips/8-ways-to-improve-sheet-metal-parts/
+  url: https://www.protolabs.com/resources/design-tips/7-ways-to-improve-sheet-metal-parts/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -563,6 +565,8 @@ sources:
     redistribute: false
   used_for: []
   imported: c38bcda9a51eae0d
+  mirrors:
+  - https://www.protolabs.com/resources/design-tips/8-ways-to-improve-sheet-metal-parts/
 - id: protolabs-designing-sheet-metal-enclosures
   kind: guide
   category: manufacturing-guides
@@ -788,7 +792,7 @@ sources:
   authors: []
   org: The Fabricator
   year: null
-  url: https://www.thefabricator.com/article/bending/analyzing-the-k-factor-in-sheet-metal-bending
+  url: https://www.thefabricator.com/thefabricator/article/bending/analyzing-the-k-factor-in-sheet-metal-bending
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -818,6 +822,8 @@ sources:
   summary: 'K-factor as starting value for bend allowance and bend deduction. Note: Snippet is intro only.'
   used_for: []
   imported: 5b438c996ec6aedc
+  mirrors:
+  - https://www.thefabricator.com/article/bending/analyzing-the-k-factor-in-sheet-metal-bending
 - id: ponoko-manufacturing-standards
   kind: guide
   category: manufacturing-guides

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cad-agent"
-version = "0.53.2"
+version = "0.53.3"
 description = "Agent toolkit for mechanical and electrical design: CAD checks, simulation, manufacturing files and review reports"
 readme = "README.md"
 requires-python = ">=3.10"
@@ -56,7 +56,8 @@ cadagent = ["webkit/*", "webkit/model/*", "webkit/files/*", "webkit/ui/*", "webk
 # checkout's own docs/examples/starter-box comes first (cadagent.project.starter_dir); tests/cli/test_init.py keeps this list
 # the starter's files.
 [tool.setuptools.data-files]
-"share/cad-agent/research" = ["docs/research/process-profiles.yaml", "docs/research/references.yaml"]
+"share/cad-agent/research" = ["docs/research/process-profiles.yaml", "docs/research/references.yaml",
+                              "docs/research/sheet-hardware.yaml"]
 "share/cad-agent/research/references" = ["docs/research/references/*.yaml"]
 "share/cad-agent/starter-box" = ["docs/examples/starter-box/.gitignore", "docs/examples/starter-box/README.md",
                                  "docs/examples/starter-box/cad-agent.yaml"]

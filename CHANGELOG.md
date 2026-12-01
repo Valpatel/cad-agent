@@ -9,6 +9,12 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.3 (2026-11-29)
+
+**Fixed**
+- Rivet joint checks show the recorded inch grip limits and their metric equivalents. The AD43 report distinguishes a 3.2000 mm stack from its 3.2004 mm lower limit (#283).
+- Wheel and source-distribution installations include the dated sheet hardware catalogue used by the clinch and rivet selectors and their cost estimates (#910).
+
 ## v0.53.2 (2026-11-29)
 
 **Fixed**

@@ -5,13 +5,8 @@ import {chromium,webkit} from '../site/npm-context.mjs';
 import {bounded} from '../site/navigation.mjs';
 import {serveWebkit} from './webkit-server.mjs';
 
-const pack=(dtype,data)=>({dtype,b64:Buffer.from(new ({float32:Float32Array,uint32:Uint32Array,uint8:Uint8Array}[dtype])(data).buffer).toString('base64')});
-const fixture={format:'cadagent-fea-viewer',name:'Theme fixture',size_mm:100,bounds_mm:[[0,0,0],[100,20,10]],
-  material:{name:'Illustrative',strength_mpa:10},result:{safety_factor:2},failure:{design_stress_mpa:5,first_failure_factor:2,max_load_factor:3},
-  surface:{vertices:3,triangles:1,positions:pack('float32',[0,0,0,100,0,0,0,20,10]),index:pack('uint32',[0,1,2]),
-    displacement:pack('float32',[0,0,0,0,0,-.1,0,0,-.05]),von_mises:pack('float32',[5,5,5]),tri_von_mises:pack('float32',[5]),flags:pack('uint8',[1,0,0])},
-  hot_spots:[{position:[20,5,2.5],normal:[0,0,1],stress_mpa:5,of_strength:.5,fails_at:2,hint:'Illustrative sample'}],
-  assumptions:'Synthetic rendering fixture, not a physical result.'};
+import {fixture} from './fea/fixture.mjs';
+
 function contrast(foreground,background){
   const rgb=c=>c.match(/[\d.]+/g).map(Number),fg=rgb(foreground),bg=rgb(background),alpha=bg[3]??1;
   const luminance=channels=>channels.slice(0,3).map(n=>n/255).map(n=>n<=.04045?n/12.92:((n+.055)/1.055)**2.4).reduce((s,n,i)=>s+n*[.2126,.7152,.0722][i],0);

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Tensile specimen · CAD and displacement</title>
+  <link rel="stylesheet" href="../host/viewer-host.css">
+  <link rel="stylesheet" href="./contained.css">
+  <style>
+    :root { color-scheme: dark; font: 100%/1.5 system-ui, sans-serif; background: #08131d; color: #e7f4fc; }
+    body { margin: 0; }
+    main { margin-inline: auto; padding: clamp(1rem, 3vw, 3rem); }
+    h1 { margin: 0; font-size: clamp(1.75rem, 3vw, 3rem); line-height: 1.2; }
+    .intro { max-width: 68ch; color: #b4cadd; }
+    .viewers { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 32rem), 1fr)); gap: 1.25rem; margin-block: 1.5rem; }
+    .viewer { min-width: 0; height: clamp(29rem, 68dvh, 60rem); }
+    a { color: #66e1ff; }
+  </style>
+  <script type="importmap">{"imports":{"three":"../vendor/three/three.module.min.js","three/addons/":"../vendor/three/addons/"}}</script>
+  <script type="module" src="./example.js"></script>
+</head>
+<body>
+  <main>
+    <h1>Tensile coupon under load</h1>
+    <p class="intro">The wide ends hold the specimen while its narrow middle stretches.
+      In this illustrative field, the moving grip travels 0.32 mm under a 240 N pull.
+      Hover to read displacement in millimetres, or open the inspector and switch to stress to see where it peaks.</p>
+    <div class="viewers">
+      <section id="analysis" class="viewer" aria-label="Specimen displacement"><p>Loading displacement…</p></section>
+      <section id="original" class="viewer" aria-label="Original specimen"><p>Loading STL…</p></section>
+    </div>
+    <p><a href="./example.json" download>Download illustrative case</a> ·
+      <a href="./example.stl" download>Download original STL</a></p>
+    <noscript><p>Enable JavaScript to use the interactive viewers.</p></noscript>
+  </main>
+</body>
+</html>

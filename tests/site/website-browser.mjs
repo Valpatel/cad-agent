@@ -156,6 +156,19 @@ try {
           if (!await page.locator('.site-header nav a[href="/docs/agent-workflow"]').isVisible()) seen.push('no For agents link in the header (#804)');
         }
         if (route === '/') {
+          // The three external-link markers must render without a font glyph and leave the link names intact.
+          for (const [selector, label] of [
+            ['.site-header .pill-link', 'GitHub'], ['.hero-actions .button.quiet', 'GitHub'],
+            ['.hero-run-title > a', "Gyropup's turret playground"],
+          ]) {
+            const link = page.locator(selector);
+            const arrow = link.locator('svg[aria-hidden="true"][focusable="false"]');
+            if (await link.and(page.getByRole('link', { name: label, exact: true })).count() !== 1 ||
+                await arrow.count() !== 1 || !await arrow.isVisible() || !await arrow.evaluate(svg => {
+                  const path = svg.querySelector('path');
+                  return path && path.getTotalLength() > 0 && getComputedStyle(path).stroke === getComputedStyle(svg.closest('a')).color;
+                })) seen.push(`missing visible external-link arrow or incorrect link name: ${selector}`);
+          }
           const names = await page.evaluate(() => document.getAnimations().map(a => a.animationName).filter(n => n?.startsWith('snap-')));
           if (names.length < 4) seen.push(`hero animations running: ${names.join(', ') || 'none'}`);
           // Both real project views remain deferred while the reader is at the learning hero.

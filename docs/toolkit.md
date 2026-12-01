@@ -1363,9 +1363,12 @@ The viewer has:
 Links and screenshots can set the state: `&load=1.5&field=ratio|stress|sf|disp&spot=1&clip=x:0.4&exag=20&panel=0&play=1`.
 Values that do not parse are ignored, and `panel=0` hides the panel for that visit only. The page loads only cases
 and `back` links on its own origin, and `root` must be a relative path.
-From your own page, call `mountFeaViewer(element, url, { title, back, panel })`. It builds the kit layout inside the
-element and returns `setLoad`, `setField`, `setExaggeration`, `setClip`, `flyTo`, `play`, `fit` and `dispose` (call it
-before mounting another viewer on the same page).
+For an application that owns the full page, `await mountFeaViewer(element, url, { title, back, panel })`
+returns the field, load, playback and camera controls. To place a result beside another viewer, give each
+container a height, load `host/viewer-host.css` and `fea/contained.css`, and call
+`createFeaHost(element, { caseUrl, title })`. After `await host.ready` succeeds, use `host.viewer.setField('disp')`
+to show displacement. Call `host.dispose()` to release that viewer.
+[Try the tensile specimen beside its original STL](https://cad-agent.valpatel.com/kit/fea/example.html).
 
 ### Robot export (`cadagent.simulation.robot`, optional)
 

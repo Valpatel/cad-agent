@@ -2,13 +2,14 @@
 
 A small, renderer-independent shell for mounting engineering viewers in a page.
 Each instance owns its toolbar, loading state, inspector, keyboard focus and lifetime.
-The ordinary assembly/STL, original-file and [recorded-replay](../simulation/README.md) adapters use the same contract.
-SCADA and FEA are separate consumers with their own integration surfaces; this host does not own their models.
+The assembly/STL, original-file, [recorded-replay](../simulation/README.md) and [FEA result](../fea/README.md) adapters use the same contract. Each domain owns its data and controls. SCADA has its own integration surface.
 
 ```mermaid
 flowchart TB
   H[Scoped host] --> A[Model adapter]
   H --> B[File adapter]
+  H --> F[FEA results]
+  F --> V
   H --> R[Recorded replay]
   R --> V
   A --> V[Domain viewers]

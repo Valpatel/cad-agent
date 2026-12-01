@@ -21,6 +21,7 @@ flowchart TD
 
 | File | What it tests |
 |---|---|
+| [fea/](fea/README.md) | Independent contained FEA panels, the public FEA/file example and the native triangle fixture. |
 | [simulation/](simulation/README.md) | Recorded solver poses, interpolation and replay controls |
 | [files/](files/README.md) | Original CAD file geometry, parser workers, shared themes and browser controls |
 | [assembly/](assembly/README.md) | Instruction contract, bounded loading and real multipart presentation/lifecycle |

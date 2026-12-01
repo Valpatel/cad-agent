@@ -132,7 +132,7 @@ export function createFeaHost(container, { caseUrl, title = 'FEA results', signa
   const host = createViewerHost(container, { title, signal: hostSignal,
     async mount({ viewport, inspector, signal: attempt }) {
       const documentId = THREE.MathUtils.generateUUID();
-      const instance = await mountCase(viewport, caseUrl, { title, signal: attempt }, inspector);
+      const { viewer: instance, restorePose } = await mountCase(viewport, caseUrl, { title, signal: attempt }, inspector);
       attempt.throwIfAborted();
       const result = { ...instance, dispose() { if (viewer === result) host.dispose(); } };
       viewer = result;
@@ -142,7 +142,7 @@ export function createFeaHost(container, { caseUrl, title = 'FEA results', signa
         restoreViewState(state) {
           if (state?.version !== 1 || state.kind !== 'fea' || state.documentId !== documentId)
             throw new Error('View state belongs to another FEA result');
-          restoreCamera(instance.stage, validateCamera(state.camera));
+          restorePose(state.camera);
         },
         dispose() {
           if (viewer === result) viewer = null;
@@ -169,7 +169,8 @@ export function createFeaHost(container, { caseUrl, title = 'FEA results', signa
  * ignored.
  */
 export async function mountFeaViewer(element, url, opts = {}) {
-  return mountCase(element, url, opts);
+  const { viewer } = await mountCase(element, url, opts);
+  return viewer;
 }
 
 async function mountCase(element, url, opts, inspector = null) {
@@ -478,8 +479,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   lsec.appendChild(marks);
   const lrow = document.createElement('div');
   lrow.className = 'fea-row';
-  lrow.innerHTML = `<button class="hud-btn primary" data-a="play">▶ Play</button><button class="hud-btn" data-a="design">Design</button>`
-    + `<button class="hud-btn" data-a="fail">First failure</button><button class="hud-btn" data-a="max">Max</button>`;
+  lrow.innerHTML = `<button type="button" class="hud-btn primary" data-a="play">▶ Play</button><button type="button" class="hud-btn" data-a="design">Design</button>`
+    + `<button type="button" class="hud-btn" data-a="fail">First failure</button><button type="button" class="hud-btn" data-a="max">Max</button>`;
   lsec.appendChild(lrow);
   const playBtn = lrow.querySelector('[data-a=play]');
   lrow.querySelector('[data-a=design]').onclick = () => { stopPlay(); setLoad(1); };
@@ -498,14 +499,14 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   const csec = section(panel, 'Colour by');
   const crow = document.createElement('div');
   crow.className = 'fea-row';
-  crow.innerHTML = Object.entries(FIELDS).map(([k, f]) => `<button class="hud-btn" data-f="${k}" title="${esc(f.note)}">${esc(f.label.replace(' (MPa)', '').replace(' (mm)', ''))}</button>`).join('');
+  crow.innerHTML = Object.entries(FIELDS).map(([k, f]) => `<button type="button" class="hud-btn" data-f="${k}" title="${esc(f.note)}">${esc(f.label.replace(' (MPa)', '').replace(' (mm)', ''))}</button>`).join('');
   csec.appendChild(crow);
   crow.querySelectorAll('button').forEach((b) => { b.onclick = () => setField(b.dataset.f); });
 
   const ssec = section(panel, 'Where it fails first', { note: `${spots.length} hot spots` });
   const list = document.createElement('div');
   list.className = 'fea-spots';
-  list.innerHTML = spots.length ? spots.map((s, i) => `<button class="fea-spot${s.h.fails_at < 1 ? ' fail' : ''}" data-i="${i}">`
+  list.innerHTML = spots.length ? spots.map((s, i) => `<button type="button" class="fea-spot${s.h.fails_at < 1 ? ' fail' : ''}" data-i="${i}">`
     + `<span class="n">${i + 1}</span><span>${fmt(s.h.stress_mpa, 1)} MPa · ${fmt(s.h.of_strength * 100, 0)} % of strength</span>`
     + `<span class="f">fails ×${fmt(s.h.fails_at)}</span><span class="h">${esc(s.h.hint)}</span>`
     + `${s.h.mesh_note ? `<span class="m">${esc(s.h.mesh_note)}</span>` : ''}</button>`).join('')
@@ -525,7 +526,7 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   const xsec = section(panel, 'Section cut', { note: 'see inside', open: false });
   const xrow = document.createElement('div');
   xrow.className = 'fea-row';
-  xrow.innerHTML = ['off', 'x', 'y', 'z'].map((a) => `<button class="hud-btn${a === 'off' ? ' on' : ''}" data-x="${a}">${a.toUpperCase()}</button>`).join('');
+  xrow.innerHTML = ['off', 'x', 'y', 'z'].map((a) => `<button type="button" class="hud-btn${a === 'off' ? ' on' : ''}" data-x="${a}">${a.toUpperCase()}</button>`).join('');
   xsec.appendChild(xrow);
   const cut = { axis: 'off', f: 0.5, flip: false };
   const xSlider = slider(xsec, { label: 'Position', min: 0, max: 1, step: 0.005, value: 0.5, fmt: (v) => `${Math.round(v * 100)} %`,
@@ -541,7 +542,7 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   const vrow = document.createElement('div');
   vrow.className = 'fea-row';
   const VIEWS = { iso: [1, 0.6, 1.4], front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0.001, 1, 0.001], under: [0.001, -1, 0.001] };
-  vrow.innerHTML = Object.keys(VIEWS).map((k) => `<button class="hud-btn" data-v="${k}">${k.toUpperCase()}</button>`).join('');
+  vrow.innerHTML = Object.keys(VIEWS).map((k) => `<button type="button" class="hud-btn" data-v="${k}">${k.toUpperCase()}</button>`).join('');
   vsec.appendChild(vrow);
   vrow.querySelectorAll('button').forEach((b) => { b.onclick = () => fit(b.dataset.v); });
   toggle(vsec, 'Mesh edges', false, (on) => { wire.visible = on; });
@@ -627,6 +628,18 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
     stage.setInsets(insets());
     stage.fitView(partBox(), { direction: new THREE.Vector3(...(VIEWS[view] ?? VIEWS.iso)), margin: 1.08 });
     fitPosition.copy(stage.camera.position); fitTarget.copy(stage.controls.target); fitZoom = stage.camera.zoom;
+  }
+  function restorePose(camera) {
+    validateCamera(camera);
+    fly = null;
+    userMoved = true; // preserve the restored view through a queued resize
+    const controls = stage.controls;
+    if (controls.enableDamping) {
+      // Consume a preceding drag's remaining pan and rotation before applying the saved pose.
+      controls.enableDamping = false;
+      try { controls.update(); } finally { controls.enableDamping = true; }
+    }
+    restoreCamera(stage, camera);
   }
   let picked = -1;
   function flyTo(i, { instant = false } = {}) {
@@ -872,6 +885,7 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   S_.dirty = false;
   fit('iso');
   stage.start();
-  return { stage, data, setLoad, setField, setExaggeration, setClip, flyTo, fit, collapse, dispose,
-           play: (on = true) => (on ? startPlay() : stopPlay()) };
+  const viewer = { stage, data, setLoad, setField, setExaggeration, setClip, flyTo, fit, collapse, dispose,
+                   play: (on = true) => (on ? startPlay() : stopPlay()) };
+  return { viewer, restorePose };
 }

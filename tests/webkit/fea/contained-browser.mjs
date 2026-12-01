@@ -299,6 +299,62 @@ function trackResources() {
   };
 }
 
+async function projectFormAndSavedView() {
+  await open('/panels');
+  await page.evaluate(() => {
+    const form = document.createElement('form'), layout = document.querySelector('main');
+    const submit = document.createElement('button');
+    submit.type = 'submit'; submit.textContent = 'Save project';
+    layout.before(form); form.append(layout, submit);
+    window.submitters = [];
+    form.addEventListener('submit', event => {
+      event.preventDefault(); submitters.push(event.submitter.textContent);
+    });
+  });
+  await mount('left');
+  const left = page.locator('#left');
+  await left.getByRole('button', {name:'Inspector'}).click();
+  await left.getByRole('button', {name:'Displacement',exact:true}).click();
+  await expect(left.locator('.fea-legend .name')).toContainText('mm');
+  await page.evaluate(() => hosts.left.viewer.setLoad(0));
+  await expect(left.locator('.fea-status')).toContainText('×0.00');
+  await left.getByRole('button', {name:'Design',exact:true}).press('Enter');
+  await expect(left.locator('.fea-status')).toContainText('×1.00');
+  await page.getByRole('button', {name:'Save project'}).click();
+  const submitters = await page.evaluate(() => window.submitters);
+  await left.getByRole('button', {name:'Inspector'}).click();
+
+  const flight = await page.evaluate(async () => {
+    const host = hosts.left, {stage} = host.viewer;
+    const saved = host.getViewState();
+    function drift() {
+      const {position,target,zoom} = host.getViewState().camera;
+      return Math.max(Math.abs(zoom-saved.camera.zoom),
+        ...position.map((v,i) => Math.abs(v-saved.camera.position[i])),
+        ...target.map((v,i) => Math.abs(v-saved.camera.target[i])));
+    }
+    host.viewer.flyTo(0);
+    const nextFrame = () => new Promise(resolve => requestAnimationFrame(resolve));
+    const start = performance.now();
+    while (drift() < 1e-6) {
+      if (performance.now()-start > 5000) throw new Error('Native hot-spot flight never moved the camera');
+      await nextFrame();
+    }
+    const moved = drift();
+    host.restoreViewState(saved);
+    const immediate = drift(), firstDraw = stage.draws;
+    let maxDrift = immediate;
+    while (stage.draws-firstDraw < 6) {
+      if (performance.now()-start > 10000) throw new Error('Restored camera did not render six frames');
+      await nextFrame(); maxDrift = Math.max(maxDrift, drift());
+    }
+    return {moved, immediate, maxDrift, rendered:stage.draws-firstDraw};
+  });
+  assert.deepEqual(submitters, ['Save project'], 'only the actual project submit button should submit');
+  assert.ok(flight.immediate < 1e-9 && flight.maxDrift < 1e-9, 'saved camera moved after restoration: '+JSON.stringify(flight));
+  return {submitters,flight};
+}
+
 async function lifecycle() {
   await open('/panels');
   const active = () => page.evaluate(() => ({
@@ -364,6 +420,7 @@ try {
   receipt.fullPageControl = await originalLayout();
   receipt.publicExample = await publicExample();
   receipt.twoAnalyses = await twoAnalyses();
+  receipt.project = await projectFormAndSavedView();
   receipt.afterRemoval = await lifecycle();
   assert.deepEqual(errors, []);
   await writeFile(output + '/' + engine.name() + '-contained-fea.json', JSON.stringify(receipt, null, 2) + '\n');

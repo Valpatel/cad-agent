@@ -9,6 +9,11 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.54.0 (2026-12-01)
+
+**New**
+- Projects can embed a finite-element result beside another CAD viewer. Each panel has its own camera, field controls and probe labels, and follows its container when the layout changes (#904).
+
 ## v0.53.4 (2026-12-01)
 
 **Fixed**

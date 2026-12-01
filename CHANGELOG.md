@@ -9,6 +9,14 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.53.4 (2026-12-01)
+
+**Fixed**
+- Twelve manufacturing and engineering reference records now link directly to verified publisher destinations and keep their previous URLs as aliases (#499).
+- Full CI retries graphics library installation directly against the Ubuntu archive and security servers when the hosted runner’s mirror list fails (#914).
+- The weekly reference check keeps one pending review branch and links its patch when PR creation is denied. It retires a merged branch after checking its tip and dependents.
+- External links in the website header and homepage show a northeast arrow when the browser lacks a matching font glyph (#919).
+
 ## v0.53.3 (2026-11-29)
 
 **Fixed**

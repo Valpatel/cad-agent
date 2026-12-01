@@ -16,3 +16,5 @@ flowchart LR
 | [fixture.mjs](fixture.mjs) | A synthetic triangle in the native FEA case format, shared with the standalone browser test. |
 | [contained-browser.mjs](contained-browser.mjs) | Runs the public FEA/file example, checks independent FEA panels and repeats the original full-page geometry control. |
 | [example.test.mjs](example.test.mjs) | Checks that the published tensile coupon and its axial field match the documented specimen, stress and displacement. Run with `npm run test:webkit-unit` from `tools/site/`. |
+
+[Web kit tests](../README.md)

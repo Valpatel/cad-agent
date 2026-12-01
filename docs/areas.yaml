@@ -231,6 +231,7 @@ domains:
         title: Conduction and heat sinks
         scope: Heat paths from the chip to the air.
         maturity: tooling
+        pages: [docs/examples/thermal-pad/README.md]
         api: [cadagent.thermal.heatsink]
         projects: [j501-enclosure]
       - slug: airflow-and-fans

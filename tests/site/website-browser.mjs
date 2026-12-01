@@ -156,19 +156,6 @@ try {
           if (!await page.locator('.site-header nav a[href="/docs/agent-workflow"]').isVisible()) seen.push('no For agents link in the header (#804)');
         }
         if (route === '/') {
-          // The three external-link markers must render without a font glyph and leave the link names intact.
-          for (const [selector, label] of [
-            ['.site-header .pill-link', 'GitHub'], ['.hero-actions .button.quiet', 'GitHub'],
-            ['.hero-run-title > a', "Gyropup's turret playground"],
-          ]) {
-            const link = page.locator(selector);
-            const arrow = link.locator('svg[aria-hidden="true"][focusable="false"]');
-            if (await link.and(page.getByRole('link', { name: label, exact: true })).count() !== 1 ||
-                await arrow.count() !== 1 || !await arrow.isVisible() || !await arrow.evaluate(svg => {
-                  const path = svg.querySelector('path');
-                  return path && path.getTotalLength() > 0 && getComputedStyle(path).stroke === getComputedStyle(svg.closest('a')).color;
-                })) seen.push(`missing visible external-link arrow or incorrect link name: ${selector}`);
-          }
           const names = await page.evaluate(() => document.getAnimations().map(a => a.animationName).filter(n => n?.startsWith('snap-')));
           if (names.length < 4) seen.push(`hero animations running: ${names.join(', ') || 'none'}`);
           // Both real project views remain deferred while the reader is at the learning hero.
@@ -407,6 +394,21 @@ try {
           const u = href && new URL(href);
           if (!u || u.hostname !== 'github.com' || u.searchParams.get('template') !== 'feedback.yml' || !u.searchParams.get('page')?.endsWith('/docs/compliant'))
             seen.push(`feedback link does not open the prefilled form: ${href}`);
+        }
+        if (route === '/') {
+          for (const [selector, label] of [
+            ['.site-header .pill-link', 'GitHub'], ['.hero-actions .button.quiet', 'GitHub'],
+            ['.hero-run-title > a', "Gyropup's turret playground"],
+          ]) {
+            const link = page.locator(selector);
+            const arrow = link.locator('svg.external-link-arrow[aria-hidden="true"][focusable="false"]');
+            if (await link.and(page.getByRole('link', { name: label, exact: true })).count() !== 1 ||
+                await arrow.count() !== 1 || !await arrow.isVisible()) {
+              seen.push(`missing external-link arrow or incorrect link name: ${selector}`);
+            } else if (selector === '.site-header .pill-link' && !await paintsNortheastArrow(page, arrow)) {
+              seen.push('the shared external-link marker does not paint a northeast arrow');
+            }
+          }
         }
         for (const s of seen) problems.push(`${width}px ${route}: ${s}`);
         await context.close();
@@ -1160,6 +1162,31 @@ async function demoWayBackProblems() {
     }
   }
   return problems;
+}
+
+/** Read the shared header marker at its actual painted size. Clear space below the diagonal rules out a filled box. */
+async function paintsNortheastArrow(page, arrow) {
+  const png = await arrow.screenshot();
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    const ink = Array.from({ length: 5 }, () => Array(5).fill(false));
+    for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+      const i = 4 * (y * image.width + x);
+      // The first pixel is the clear corner of the icon. Relative contrast works in either theme.
+      if ([0, 1, 2].some(c => Math.abs(data[i + c] - data[c]) >= 48)) {
+        ink[Math.floor(5 * (y + .5) / image.height)][Math.floor(5 * (x + .5) / image.width)] = true;
+      }
+    }
+    // Shaft through the lower-left and center, horizontal and vertical arrowhead arms, clear bottom middle.
+    return ink[3][1] && ink[2][2] && (ink[0][2] || ink[1][2]) && (ink[2][3] || ink[2][4]) && !ink[4][2];
+  }, png.toString('base64'));
 }
 
 /** Measure the text and images as well as each control's box. Flex shrinking used to leave the wordmark's text

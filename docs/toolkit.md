@@ -1486,7 +1486,7 @@ again on it.*
 `ThermalCase(name, domain, cell_mm, ambient_c)` takes CAD (CadQuery shapes, trimesh meshes or STL), in mm:
 - `wall(name, shape, level)`: no-slip adiabatic obstacles (enclosure, boards);
 - `solid(name, shape, material, power_w, level)`: a conducting region, optionally a heat source (`SOLIDS` table);
-- `contact(a, b, thickness_mm, k)`: a thermal pad or paste as an interface resistance;
+- `contact(a, b, thickness_mm, k)`: a thermal pad or paste as an interface resistance. For a pad on fixed stops, check its installed compression with the [thermal-pad example](examples/thermal-pad/README.md).
 - `fan(Fan(...))`: an actuator disc with a straight-line fan curve between the datasheet's free-air flow and zero-flow
   pressure, so the operating point comes out of the simulation;
 - `porous_box(name, lo, hi, d, f, e1, e2, heat_w)`: a compact fin block (Darcy-Forchheimer, nearly closed across the

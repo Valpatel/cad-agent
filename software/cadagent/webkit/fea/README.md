@@ -1,6 +1,11 @@
 # Analysis result viewer
 
-Inspect a surface exported by `Study.export_viewer()` using the supplied field values, loads and deformation. The [tensile specimen example](https://cad-agent.valpatel.com/kit/fea/example.html) displays an illustrative displacement field beside the original STL. The specimen has wide grips and an 8 mm gauge section. Its example field uses a one-dimensional axial model with a 240 N pull. The moving grip travels 0.32 mm and the gauge stress reaches 10 MPa. The drawing exaggerates displacement 20×. The one-dimensional field omits shoulder stress concentrations.
+Inspect a surface exported by `Study.export_viewer()` using the supplied field values, loads and deformation.
+
+The example pairs the original STL with an illustrative one-dimensional axial field. Under a 240 N pull,
+the moving grip travels 0.32 mm and the 8 mm gauge section reaches 10 MPa. The drawing exaggerates
+displacement 20×. The model omits shoulder stress concentrations.
+[Open the tensile specimen example](https://cad-agent.valpatel.com/kit/fea/example.html).
 
 ```mermaid
 flowchart LR

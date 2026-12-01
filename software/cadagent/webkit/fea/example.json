@@ -1,7 +1,7 @@
 {
   "format": "cadagent-fea-viewer",
   "name": "Illustrative tensile coupon",
-  "assumptions": "Original dog-bone coupon, 72 mm long and 3 mm thick. Illustrative one-dimensional axial field: stress = 240 N / cross-sectional area, displacement follows the integral of stress / modulus along the coupon. Shoulder stress concentrations and transverse strains are omitted.",
+  "assumptions": "Original dog-bone coupon, 72 mm long and 3 mm thick. In the illustrative axial field, stress equals 240 N divided by the local cross-sectional area. Displacement follows the integral of stress divided by modulus along the coupon. Shoulder stress concentrations and transverse strains are omitted.",
   "material": {
     "name": "Illustrative material",
     "strength_mpa": 20,

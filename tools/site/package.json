@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test:webkit-unit": "node --test ../../tests/webkit/webkit-*.test.mjs ../../tests/webkit/files/*.test.mjs ../../tests/webkit/assembly/*.test.mjs ../../tests/webkit/simulation/*.test.mjs",
+    "test:webkit-unit": "node --test ../../tests/webkit/webkit-*.test.mjs ../../tests/webkit/files/*.test.mjs ../../tests/webkit/assembly/*.test.mjs ../../tests/webkit/fea/*.test.mjs ../../tests/webkit/simulation/*.test.mjs",
     "test:assembly-guide": "node ../../tests/webkit/assembly/browser.mjs && node ../../tests/webkit/assembly/example-browser.mjs",
     "test:assembly-release": "node ../../tests/webkit/assembly/release-browser.mjs && npm run test:served-bar",
     "test:served-bar": "node ../../tests/publish/served-browser.mjs",

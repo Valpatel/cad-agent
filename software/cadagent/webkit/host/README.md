@@ -6,14 +6,10 @@ The assembly/STL, original-file, [recorded-replay](../simulation/README.md) and 
 
 ```mermaid
 flowchart TB
-  H[Scoped host] --> A[Model adapter]
-  H --> B[File adapter]
-  H --> F[FEA results]
-  F --> V
-  H --> R[Recorded replay]
-  R --> V
-  A --> V[Domain viewers]
-  B --> V
+  H[Scoped viewer host] --> G["Geometry adapters<br>Model or original file"]
+  H --> S["Simulation adapters<br>Recorded replay or FEA"]
+  G --> V[Domain viewers]
+  S --> V
 ```
 
 | Source | Responsibility |

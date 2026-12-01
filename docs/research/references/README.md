@@ -95,13 +95,17 @@ A shard record has the core entry's fields (`id`, `title`, `authors`, `org`, `ye
 Link health is not kept here. The checker's artifacts and the site JSON hold it, and only evidence-class changes land
 in git. Every Monday `python3 tools/resource_audit.py references` checks up to 400 records' links (the longest
 unchecked first, one request a second per host) and keeps one issue, "Reference health: open findings", up to date.
-`tools/references_health_apply.py` then opens one bot PR with the changes its rules allow:
+`tools/references_health_apply.py` prepares a patch with the changes its rules allow:
 
 - a link gone or unreachable on two checks in a row lowers the record one rung (`evidence.lowered` says why);
 - a permanent move on the same site updates `url` and keeps the old link in `mirrors`;
 - a changed page sends a claim it alone corroborates back to `unconfirmed`.
 
-Core entries, cited records and anything the rules do not cover are listed in the PR for a person.
+The run summary links the weekly patch and the pending `research/weekly-reference-health` branch or PR.
+If Actions cannot open the PR, a maintainer can use the comparison link. Each patch stays in its own run artifact
+while the earlier branch awaits review. For a PR opened by Actions, a maintainer can close and reopen it to
+trigger normal CI. A maintainer checks the proposed evidence and the list of core and cited records, then adds
+a changelog fragment for the edits accepted for independent review.
 
 ## The evidence ladder
 

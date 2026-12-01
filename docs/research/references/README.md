@@ -92,20 +92,27 @@ A shard record has the core entry's fields (`id`, `title`, `authors`, `org`, `ye
 | `imported` | Written by `tools/import_refmap.py`: a digest of the record's text as it wrote it. Edit the record freely and leave this line; a record whose text no longer matches it is yours, and a re-import keeps it as written |
 | `extends: true` | The record adds these fields to the core *read source* with the same id, instead of being a record of its own |
 
-Link health is not kept here. The checker's artifacts and the site JSON hold it, and only evidence-class changes land
-in git. Every Monday `python3 tools/resource_audit.py references` checks up to 400 records' links (the longest
-unchecked first, one request a second per host) and keeps one issue, "Reference health: open findings", up to date.
-`tools/references_health_apply.py` prepares a patch with the changes its rules allow:
+Open the latest Monday run of the [Supply-chain report](https://github.com/Valpatel/cad-agent/actions/workflows/supply-chain.yml?query=event%3Aschedule).
+Its summary links the weekly patch and the pending review or branch comparison.
+
+<details>
+<summary>How maintainers check links and review the weekly patch</summary>
+
+The checker stores link health in its artifacts and the site JSON. Every Monday
+`python3 tools/resource_audit.py references` checks up to 400 records, starting with the longest unchecked,
+at one request per second per host. It updates the issue "Reference health: open findings".
+`tools/references_health_apply.py` proposes these changes when the evidence supports them.
 
 - a link gone or unreachable on two checks in a row lowers the record one rung (`evidence.lowered` says why);
 - a permanent move on the same site updates `url` and keeps the old link in `mirrors`;
 - a changed page sends a claim it alone corroborates back to `unconfirmed`.
 
-The run summary links the weekly patch and the pending `research/weekly-reference-health` branch or PR.
-If Actions cannot open the PR, a maintainer can use the comparison link. Each patch stays in its own run artifact
-while the earlier branch awaits review. For a PR opened by Actions, a maintainer can close and reopen it to
-trigger normal CI. A maintainer checks the proposed evidence and the list of core and cited records, then adds
-a changelog fragment for the edits accepted for independent review.
+Each patch stays in its own run artifact while `research/weekly-reference-health` awaits review.
+If Actions cannot open the PR, use the comparison link. If Actions opened it, close and reopen it to trigger
+normal CI. Check the proposed evidence and the list of core and cited records, then add a changelog fragment
+for the edits accepted for independent review.
+
+</details>
 
 ## The evidence ladder
 

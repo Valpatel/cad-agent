@@ -1,9 +1,9 @@
 # Thermal pad working compression
 
-Use this screen when fixed stops set the distance between two clean, parallel rigid faces. The fixture pairs a synthetic processor-to-spreader gap with the Würth WE-TGF 40101010 pad. Its drawing gives a free thickness of 1.0 ±0.1 mm excluding both PET films and recommends 10–30% compression with even pressure. The calculation treats both limits as inclusive. [Part drawing and handling guidance, revision 001.001, pp. 1–2](https://www.we-online.com/components/products/datasheet/40101010.pdf) · [Family design guideline, pp. 2–5](https://www.we-online.com/catalog/media/o489339v410%20WE-eiSos_Thermal_Guidelines_TGF_Screen.pdf)
+Use this screen when fixed stops set the distance between two clean, parallel rigid faces. The fixture pairs a synthetic processor-to-spreader gap with the Würth WE-TGF 40101010 pad. Its drawing gives a free thickness of 1.0 ±0.1 mm excluding both PET films and recommends 10–30% compression with even pressure. The calculation treats both limits as inclusive. [Part drawing and handling guidance, revision 001.001, pp. 1–2](https://www.we-online.com/components/products/datasheet/40101010.pdf) · [Family design guideline, pp. 2–5](https://www.we-online.com/components/media/o489339v410%20WE-eiSos_Thermal_Guidelines_TGF_Screen.pdf)
 
 ```mermaid
-flowchart LR
+flowchart TD
     A["Face gap and free pad thickness"] --> C["Check the two controlling corners"]
     B["Working range for this pad"] --> C
     C --> D["Project check and corner evidence"]
@@ -50,7 +50,7 @@ case["face_gap_mm"] = [Decimal(f"{1000 * stack[end]:.3f}") for end in ("low", "h
 assert screen(**case)["outcome"] == "outside_recommendation"
 ```
 
-The `recommendation` row uses the public [Limit](../../../software/cadagent/manufacturing/process.py) fields. In this recipe `applies` names the exact pad part and `verified` records that the cited material recommendation has been read. Use `null` for an unavailable range. A missing source, unverified range, different pad or unconfirmed geometry gives `insufficient_evidence`. A geometric violation gives `outside_recommendation`. Both block acceptance. The recipe retains the geometric witnesses whenever the geometry assumptions hold.
+The `recommendation` row uses the public [Limit](../../../software/cadagent/manufacturing/process.py) fields. In this recipe `applies` names the exact pad part and `verified` records that the cited material recommendation has been read. Use `null` for an unavailable range. A missing source, unverified range, different pad or unconfirmed geometry gives `insufficient_evidence`. A geometric violation gives `outside_recommendation`. Both block acceptance. A range with a named variant or evaluated process parameters also needs an applicability decision. The report retains these conditions and asks for a range valid across the intended operating conditions. The recipe reads the numeric fields from a serialized Limit. When importing limits from earlier releases, carry over the evaluation parameters that their JSON output omitted. The recipe retains the geometric witnesses whenever the geometry assumptions hold.
 
 For a project, run the same script during its build and configure the report consumer with both booleans. It identifies a failed range as `pass is false` and also flags `evidence_complete is false` when the material or geometry evidence is missing. [Project checks](../../toolkit.md)
 

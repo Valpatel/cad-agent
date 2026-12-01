@@ -156,3 +156,28 @@ def test_json_producer_file_and_pipe():
         assert json.loads(result.stdout)["outcome"] == expected
     invalid = pipe(b"[]")
     assert invalid.returncode == 2 and not invalid.stdout and b"JSON object" in invalid.stderr
+
+
+@pytest.mark.parametrize("attributes,expected", [
+    ({}, "within_recommendation"),
+    ({"variant": "25 °C only"}, "insufficient_evidence"),
+    ({"env": (("temperature_C", 25),)}, "insufficient_evidence"),
+])
+def test_evaluated_limits_keep_their_conditions(case, tmp_path, attributes, expected):
+    limit = replace(case["recommendation"], **attributes)
+    direct = screen(**{**case, "recommendation": limit})
+    assert direct["outcome"] == expected
+    data = json.loads((EXAMPLE / "we-tgf-40101010.json").read_text())
+    data["recommendation"] = limit.as_dict()
+    # Display text from another consumer can be localized or rounded.
+    data["recommendation"]["text"] = "Display only"
+    path = tmp_path / "case.json"
+    path.write_text(json.dumps(data))
+    restored = screen(**recipe["read_case"](path))
+    assert restored["outcome"] == expected
+    assert restored["limits"] == direct["limits"]
+    assert restored["evidence_complete"] == (expected == "within_recommendation")
+    if "env" in attributes:
+        assert restored["limits"]["env"] == {"temperature_C": "25"}
+    if "variant" in attributes:
+        assert restored["limits"]["variant"] == attributes["variant"]

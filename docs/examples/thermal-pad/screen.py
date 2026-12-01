@@ -46,6 +46,10 @@ def screen(*, faces, pad_part, face_gap_mm, free_thickness_mm,
         if type(rule.verified) is not bool:
             raise ValueError("verified must be true or false")
         limits = {"rule": rule.rule, "source": rule.source, "applies": rule.applies, "verified": rule.verified}
+        if rule.variant:
+            limits["variant"] = rule.variant
+        if rule.env:
+            limits["env"] = {key: str(value) for key, value in dict(rule.env).items()}
     has_window = rule is not None and rule.min is not None and rule.max is not None
     if has_window:
         least, most = interval((rule.min, rule.max), "recommended compression percent")
@@ -68,10 +72,10 @@ def screen(*, faces, pad_part, face_gap_mm, free_thickness_mm,
                     "maximum_air_gap_mm": float(max(0, large - thin))}
 
     if (not has_window or rule.units != "percent" or rule.quantity != "compression"
-            or not rule.verified or rule.applies != pad_part
+            or rule.variant or rule.env or not rule.verified or rule.applies != pad_part
             or not isinstance(rule.source, str) or not rule.source.strip()):
         checks.append(Check("material-evidence", "fail",
-                            "Supply a verified working compression range and source for the installed pad.", faces))
+                            "Supply a sourced working range for this pad that applies across the operating conditions.", faces))
     enough = not checks
     if enough:
         # Exact products of the input decimals keep both recommendation endpoints inclusive.
@@ -82,7 +86,7 @@ def screen(*, faces, pad_part, face_gap_mm, free_thickness_mm,
             checks.append(Check(name, "pass" if meets else "fail", message, faces))
 
     report = verdict("thermal-pad-compression", checks,
-                     assumptions=["Independent gap and pad bounds; clean, parallel rigid faces on fixed stops.",
+                     assumptions=["Gap and pad bounds vary independently between clean, parallel rigid faces on fixed stops.",
                                   "Geometric screen only. Clamp load, deflection and temperature require separate evidence."],
                      limits=limits, extra={"pad_part": pad_part, "faces": faces, "geometry": geometry,
                                           "rigid_parallel_fixed_stops": rigid_parallel_fixed_stops, "evidence_complete": enough})
@@ -99,6 +103,10 @@ def read_case(path):
         raise ValueError("the case must be a JSON object")
     row = case.get("recommendation")
     if row is not None:
+        if not isinstance(row, dict):
+            raise ValueError("recommendation must be an object or null")
+        # Limit.as_dict() also supplies a formatted label for human readers.
+        row.pop("text", None)
         case["recommendation"] = Limit(**{"rule": "", "quantity": "", "units": "", "source": "",
                                            "verified": False, **row})
     return case

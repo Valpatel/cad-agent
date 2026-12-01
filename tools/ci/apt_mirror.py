@@ -202,18 +202,14 @@ def report_transport() -> None:
         print(f"Direct HTTPS {origin}{package} {result.stdout} curl={result.returncode}", flush=True)
 
 
-def canonical_sources(path: Path, source: Path, directory: Path, codename: str, origin: str) -> Path:
+def canonical_source(path: Path, source: Path, directory: Path, codename: str, origin: str) -> Path:
     if origin not in (ARCHIVE, SECURITY):
         raise ValueError("expected a Canonical HTTPS archive from the verified mirror list")
     _, source_text, _ = hosted_profile(path, source, codename)
     # Use the direct APT method on this retry. Both validated fallbacks mirror all four Noble suites.
-    parts = directory / "sources.list.d"
-    parts.mkdir()
-    (parts / source.name).write_text(source_text.replace(MIRROR, origin).replace(SPLIT_SECURITY, origin))
-    for other in source.parent.iterdir():
-        if other != source and other.suffix in (".list", ".sources") and other.is_file():
-            (parts / other.name).symlink_to(other.resolve())
-    return parts
+    direct = directory / source.name
+    direct.write_text(source_text.replace(MIRROR, origin).replace(SPLIT_SECURITY, origin))
+    return direct
 
 
 def install_libraries(path: Path, source: Path, codename: str) -> int:
@@ -222,17 +218,20 @@ def install_libraries(path: Path, source: Path, codename: str) -> int:
     for attempt, origin in enumerate((None, ARCHIVE, SECURITY), 1):
         with tempfile.TemporaryDirectory(prefix="cad-apt-", dir="/tmp") as scratch:
             options = list(APT_OPTIONS)
+            update = ["update", "-q"]
             if origin:
                 directory = Path(scratch)
                 directory.chmod(0o755)  # APT drops privileges to _apt for downloads.
-                parts = canonical_sources(path, source, directory, codename, origin)
+                direct = canonical_source(path, source, directory, codename, origin)
                 lists = directory / "lists"
                 lists.mkdir()
-                options.extend(("-o", f"Dir::Etc::sourceparts={parts}", "-o", f"Dir::State::lists={lists}",
-                                "-o", "Dir::Cache::pkgcache=", "-o", "Dir::Cache::srcpkgcache="))
+                options.extend(("-o", f"Dir::Etc::sourcelist={direct}", "-o", "Dir::Etc::sourceparts=-",
+                                "-o", f"Dir::State::lists={lists}", "-o", "Dir::Cache::pkgcache=",
+                                "-o", "Dir::Cache::srcpkgcache="))
+                update.append("--error-on=any")
             print(f"APT attempt {attempt} using {origin or 'the validated runner mirror list'}", flush=True)
             apt = ["timeout", "90", "apt-get", *options]
-            if (subprocess.run([*apt, "update", "--error-on=any", "-q"]).returncode == 0 and
+            if (subprocess.run([*apt, *update]).returncode == 0 and
                     subprocess.run([*apt, "install", "-yq", "--no-install-recommends", *LIBRARIES]).returncode == 0):
                 return 0
             print(f"APT attempt {attempt} failed or timed out", flush=True)

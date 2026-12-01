@@ -216,17 +216,18 @@ class MirrorTests(unittest.TestCase):
                 self.assertEqual(self.path.read_text(), ORIGINAL)
                 self.assertEqual(self.source.read_text(), mutant)
 
-    def test_direct_retries_preserve_both_source_shapes_and_other_feeds(self):
+    def test_direct_retries_copy_only_the_verified_ubuntu_source(self):
         other = self.source.parent / "other.list"
         other.write_text("deb https://example.invalid noble main\n")
         for text in (SOURCE, OBSERVED_SPLIT_SECURITY):
             self.source.write_text(text)
             for origin in (mirror.ARCHIVE, mirror.SECURITY):
                 with self.subTest(text=text, origin=origin), tempfile.TemporaryDirectory() as scratch:
-                    parts = mirror.canonical_sources(self.path, self.source, Path(scratch), "noble", origin)
+                    direct = mirror.canonical_source(self.path, self.source, Path(scratch), "noble", origin)
                     expected = text.replace(mirror.MIRROR, origin).replace(mirror.SPLIT_SECURITY, origin)
-                    self.assertEqual((parts / self.source.name).read_text(), expected)
-                    self.assertEqual((parts / other.name).resolve(), other)
+                    self.assertEqual(direct.read_text(), expected)
+                    self.assertEqual(list(Path(scratch).iterdir()), [direct])
+                    self.assertEqual(other.read_text(), "deb https://example.invalid noble main\n")
                     self.assertEqual(self.source.read_text(), text)
                     self.assertEqual(self.path.read_text(), ORIGINAL)
 
@@ -238,7 +239,7 @@ class MirrorTests(unittest.TestCase):
             self.path.write_text(mirrors)
             with self.subTest(origin=origin), tempfile.TemporaryDirectory() as scratch:
                 with self.assertRaises(ValueError):
-                    mirror.canonical_sources(self.path, self.source, Path(scratch), "noble", origin)
+                    mirror.canonical_source(self.path, self.source, Path(scratch), "noble", origin)
                 self.assertEqual(list(Path(scratch).iterdir()), [])
 
     def test_install_retries_use_isolated_lists_then_clean_up_on_success_or_failure(self):
@@ -255,16 +256,17 @@ class MirrorTests(unittest.TestCase):
                         repairs.append(command)
                     else:
                         self.assertEqual(command[:3], ["timeout", "90", "apt-get"])
-                        sources = [item.split("=", 1)[1] for item in command if item.startswith("Dir::Etc::sourceparts=")]
+                        sources = [item.split("=", 1)[1] for item in command if item.startswith("Dir::Etc::sourcelist=")]
                         origin = None
                         if sources:
-                            parts = Path(sources[0])
-                            origin = next(line.split()[1] for line in (parts / "ubuntu.sources").read_text().splitlines()
+                            direct = Path(sources[0])
+                            origin = next(line.split()[1] for line in direct.read_text().splitlines()
                                           if line.startswith("URIs:"))
-                            self.assertIn(f"Dir::State::lists={parts.parent / 'lists'}", command)
-                            directories.append(parts.parent)
+                            self.assertIn(f"Dir::State::lists={direct.parent / 'lists'}", command)
+                            directories.append(direct.parent)
+                        self.assertEqual("Dir::Etc::sourceparts=-" in command, bool(origin))
                         if "update" in command:
-                            self.assertIn("--error-on=any", command)
+                            self.assertEqual("--error-on=any" in command, bool(origin))
                             seen.append(origin)
                         else:
                             self.assertEqual(command[-len(mirror.LIBRARIES):], list(mirror.LIBRARIES))
@@ -528,6 +530,7 @@ class TransportTests(unittest.TestCase):
     def test_signed_package_recovery_and_hash_rejection(self):
         from contextlib import ExitStack
         import pwd
+        import socket
 
         with tempfile.TemporaryDirectory() as directory, ExitStack() as cleanup:
             root = Path(directory)
@@ -535,23 +538,29 @@ class TransportTests(unittest.TestCase):
             base, package_requests = self.serve_archive(root, cleanup, files)
             mirrors = root / "mirrors.txt"
             source = root / "fixture.list"
+            source.write_text(f"deb [signed-by={root}/fixture.gpg] mirror+file:{mirrors} ./\n")
 
-            def use_fixture_archive(uri):
-                source.write_text(f"deb [signed-by={root}/fixture.gpg] {uri} ./\n")
-
-            use_fixture_archive(f"mirror+file:{mirrors}")
+            # A bound, non-listening port gives a real connection refusal without contacting another machine.
+            offline = cleanup.enter_context(socket.socket())
+            offline.bind(("127.0.0.2", 0))
+            unrelated_url = f"https://127.0.0.2:{offline.getsockname()[1]}/unrelated/"
+            parts = root / "sources.list.d"
+            parts.mkdir()
+            unrelated = parts / "vendor.list"
+            unrelated.write_text(f"deb [signed-by={root}/fixture.gpg] {unrelated_url} ./\n")
             for subdir in ("empty", "lists/partial", "cache/archives/partial", "log"):
                 (root / subdir).mkdir(parents=True)
             (root / "status").touch()
             config = root / "apt.conf"
             config.write_text(f'Dir::Etc::parts "{root}/empty";\nDir::Etc::main "{root}/unused";\n')
 
-            def apt(*args):
-                command = ["/usr/bin/apt-get", "-o", f"Dir::Etc::sourcelist={source}", "-o", "Dir::Etc::sourceparts=-",
+            def apt(*args, sourcelist=source, sourceparts=parts, lists=root / "lists"):
+                command = ["/usr/bin/apt-get", "-o", f"Dir::Etc::sourcelist={sourcelist}", "-o", f"Dir::Etc::sourceparts={sourceparts}",
                            "-o", f"Dir::State={root}", "-o", f"Dir::State::status={root}/status",
-                           "-o", f"Dir::State::lists={root}/lists", "-o", f"Dir::Cache={root}/cache",
+                           "-o", f"Dir::State::lists={lists}", "-o", f"Dir::Cache={root}/cache",
                            "-o", f"Dir::Log={root}/log", "-o", f"APT::Sandbox::User={pwd.getpwuid(os.getuid()).pw_name}",
-                           "-o", "Acquire::https::Proxy::127.0.0.1=DIRECT", "-o", f"Acquire::https::CaInfo={root}/tls.crt",
+                           "-o", "Acquire::https::Proxy::127.0.0.1=DIRECT", "-o", "Acquire::https::Proxy::127.0.0.2=DIRECT",
+                           "-o", f"Acquire::https::CaInfo={root}/tls.crt",
                            *mirror.APT_OPTIONS, *args]
                 return subprocess.run(command, cwd=root, env={**os.environ, "APT_CONFIG": str(config), "LC_ALL": "C"},
                                       text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=25)
@@ -561,54 +570,82 @@ class TransportTests(unittest.TestCase):
                     mirror.ARCHIVE, base + "archive/").replace(mirror.SECURITY, base + "security/")
 
             mirrors.write_text(loopback(CORRECTED))
-            update = apt("update", "--error-on=any", "-q")
+            update = apt("update", "-q")
             self.assertEqual(update.returncode, 0, update.stdout)
+            self.assertIn("Failed to fetch " + unrelated_url, update.stdout)
             install = ("install", "--download-only", "--no-install-recommends", "-yq", "cad-apt-control")
+            files["control.deb"] = package
+            ordinary = apt(*install)
+            self.assertEqual(ordinary.returncode, 0, update.stdout + ordinary.stdout)
+            downloaded, = (root / "cache/archives").glob("*.deb")
+            self.assertEqual(downloaded.read_bytes(), package)
+            downloaded.unlink()
+            del files["control.deb"]
+            package_requests.clear()
             failed = apt(*install)
             self.assertEqual(failed.returncode, 100, failed.stdout)
             self.assertEqual(set(package_requests), {"preferred", "archive", "security"}, failed.stdout)
+
             source_parts = root / "host/sources.list.d"
             source_parts.mkdir(parents=True)
             hosted_source = source_parts / "ubuntu.sources"
             hosted_source.write_text(SOURCE)
             hosted_mirrors = root / "host/apt-mirrors.txt"
             hosted_mirrors.write_text(CORRECTED)
+            vendor = source_parts / unrelated.name
+            vendor.symlink_to(unrelated)
+            originals = {p: p.read_bytes() for p in (hosted_source, hosted_mirrors, source, mirrors, unrelated, vendor)}
 
             def direct_source(origin):
                 role = {mirror.ARCHIVE: "archive", mirror.SECURITY: "security"}[origin]
                 recovery = root / role
                 recovery.mkdir()
-                parts = mirror.canonical_sources(hosted_mirrors, hosted_source, recovery, "noble", origin)
-                stanzas = (parts / "ubuntu.sources").read_text()
+                ubuntu = mirror.canonical_source(hosted_mirrors, hosted_source, recovery, "noble", origin)
+                stanzas = ubuntu.read_text()
                 uris = {tuple(line.split()[1:]) for line in stanzas.splitlines() if line.lower().startswith("uris:")}
                 self.assertEqual(uris, {(origin,)})
-                use_fixture_archive(loopback(origin))
-                result = apt("update", "--error-on=any", "-q")
+                # Adapt only the location, signing key and flat layout to our ephemeral repository.
+                local = loopback(stanzas).replace("/usr/share/keyrings/ubuntu-archive-keyring.gpg", str(root / "fixture.gpg"))
+                local = local.replace("Suites: noble noble-updates noble-backports noble-security", "Suites: ./")
+                fixture = recovery / "fixture.sources"
+                fixture.write_text(local.replace("Components: main universe restricted multiverse\n", ""))
+                lists = recovery / "lists"
+                lists.mkdir()
+                if origin == mirror.ARCHIVE:
+                    # The same signed direct archive fails a strict update when the vendor feed is included.
+                    strict = apt("update", "--error-on=any", "-q", sourcelist=fixture)
+                    self.assertEqual(strict.returncode, 100, strict.stdout)
+                    self.assertIn("Failed to fetch " + unrelated_url, strict.stdout)
+                options = {"sourcelist": fixture, "sourceparts": "-", "lists": lists}
+                result = apt("update", "--error-on=any", "-q", **options)
                 self.assertEqual(result.returncode, 0, result.stdout)
+                self.assertNotIn(unrelated_url, result.stdout)
                 package_requests.clear()
+                return options
 
-            direct_source(mirror.SECURITY)
-            unavailable = apt(*install)
+            security = direct_source(mirror.SECURITY)
+            unavailable = apt(*install, **security)
             self.assertEqual(unavailable.returncode, 100, unavailable.stdout)
             self.assertEqual(set(package_requests), {"security"}, unavailable.stdout)
-            direct_source(mirror.ARCHIVE)
+            archive = direct_source(mirror.ARCHIVE)
             files["control.deb"] = package
-            recovered = apt(*install)
+            recovered = apt(*install, **archive)
             self.assertEqual(recovered.returncode, 0, recovered.stdout)
             self.assertEqual(package_requests, ["archive"])
             downloaded, = (root / "cache/archives").glob("*.deb")
             self.assertEqual(downloaded.read_bytes(), package)
             downloaded.unlink()
             files["control.deb"] = package[:-1] + bytes([package[-1] ^ 1])
-            tampered = apt(*install)
+            tampered = apt(*install, **archive)
             self.assertEqual(tampered.returncode, 100, tampered.stdout)
             self.assertIn("Hash Sum mismatch", tampered.stdout)
             self.assertFalse(list((root / "cache/archives").glob("*.deb")))
             del files["InRelease"]
             files["Release"] = (root / "Release").read_bytes()
-            unsigned = apt("update", "--error-on=any", "-q")
+            unsigned = apt("update", "--error-on=any", "-q", **archive)
             self.assertEqual(unsigned.returncode, 100, unsigned.stdout)
             self.assertRegex(unsigned.stdout, r"(?:is no longer|is not) signed")
+            self.assertEqual({p: p.read_bytes() for p in originals}, originals)
 
 
 if __name__ == "__main__":

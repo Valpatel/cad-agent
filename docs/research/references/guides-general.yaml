@@ -111,7 +111,7 @@ sources:
   authors: []
   org: Protolabs
   year: null
-  url: https://protolabs.com/resources/design-tips/7-mistakes-to-avoid-when-designing-3d-printed-parts
+  url: https://www.protolabs.com/resources/design-tips/7-mistakes-to-avoid-when-designing-3d-printed-parts/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -146,6 +146,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 1335fecaee787e3e
+  mirrors:
+  - https://protolabs.com/resources/design-tips/7-mistakes-to-avoid-when-designing-3d-printed-parts
 - id: protolabs-3d-printing-cost
   kind: guide
   category: manufacturing-guides
@@ -445,7 +447,7 @@ sources:
   authors: []
   org: NSK
   year: null
-  url: https://nsk.com/content/dam/nsk/eu/en_gb/documents/P_TI-0001_EN.pdf
+  url: https://www.nsk.com/content/dam/nsk/eu/en_gb/documents/P_TI-0001_EN.pdf
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -490,6 +492,8 @@ sources:
     redistribute: false
   aliases:
   - nsk-ti-0001
+  mirrors:
+  - https://nsk.com/content/dam/nsk/eu/en_gb/documents/P_TI-0001_EN.pdf
 - id: skf-shaft-and-housing-fits-skf-catalog-excerpt
   kind: guide
   category: manufacturing-guides

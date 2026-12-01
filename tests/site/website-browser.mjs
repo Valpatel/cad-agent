@@ -395,6 +395,21 @@ try {
           if (!u || u.hostname !== 'github.com' || u.searchParams.get('template') !== 'feedback.yml' || !u.searchParams.get('page')?.endsWith('/docs/compliant'))
             seen.push(`feedback link does not open the prefilled form: ${href}`);
         }
+        if (route === '/') {
+          for (const [selector, label] of [
+            ['.site-header .pill-link', 'GitHub'], ['.hero-actions .button.quiet', 'GitHub'],
+            ['.hero-run-title > a', "Gyropup's turret playground"],
+          ]) {
+            const link = page.locator(selector);
+            const arrow = link.locator('svg.external-link-arrow[aria-hidden="true"][focusable="false"]');
+            if (await link.and(page.getByRole('link', { name: label, exact: true })).count() !== 1 ||
+                await arrow.count() !== 1 || !await arrow.isVisible()) {
+              seen.push(`missing external-link arrow or incorrect link name: ${selector}`);
+            } else if (selector === '.site-header .pill-link' && !await paintsNortheastArrow(page, arrow)) {
+              seen.push('the shared external-link marker does not paint a northeast arrow');
+            }
+          }
+        }
         for (const s of seen) problems.push(`${width}px ${route}: ${s}`);
         await context.close();
       }
@@ -1147,6 +1162,46 @@ async function demoWayBackProblems() {
     }
   }
   return problems;
+}
+
+/** Sample the shared header marker at its painted size, using the clear corner as the theme background. */
+async function paintsNortheastArrow(page, arrow) {
+  const png = await arrow.screenshot();
+  return page.evaluate(async encoded => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + encoded;
+    await image.decode();
+    const canvas = document.createElement('canvas');
+    canvas.width = image.width; canvas.height = image.height;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(image, 0, 0);
+    const { data } = ctx.getImageData(0, 0, image.width, image.height);
+    const pixels = [];
+    for (let y = 0; y < image.height; y++) for (let x = 0; x < image.width; x++) {
+      const i = 4 * (y * image.width + x);
+      // The first pixel is the clear corner of the icon. Relative contrast works in either theme.
+      if ([0, 1, 2].some(c => Math.abs(data[i + c] - data[c]) >= 48)) pixels.push([x, y]);
+    }
+    if (!pixels.length) return false;
+    const xs = pixels.map(([x]) => x), ys = pixels.map(([, y]) => y);
+    const left = Math.min(...xs), top = Math.min(...ys);
+    const width = Math.max(...xs) - left + 1, height = Math.max(...ys) - top + 1;
+    let rightArm = 0, leftArm = 0, rising = 0, falling = 0;
+    for (const [x, y] of pixels) {
+      const u = (x - left + .5) / width, v = (y - top + .5) / height;
+      if (v > 1 / 3 && v < 2 / 3) {
+        if (u > .7) rightArm++;
+        if (u < .3) leftArm++;
+      }
+      if (u > .2 && u < .8 && v > .2 && v < .8) {
+        if ((u - .5) * (v - .5) < 0) rising++;
+        if ((u - .5) * (v - .5) > 0) falling++;
+      }
+    }
+    // A northeast arrow's vertical arm is on the right, and its central shaft rises from left to right.
+    // Compare groups of painted pixels so individual antialiased edges may vary.
+    return rightArm > 1.5 * leftArm && rising > 1.5 * falling;
+  }, png.toString('base64'));
 }
 
 /** Measure the text and images as well as each control's box. Flex shrinking used to leave the wordmark's text

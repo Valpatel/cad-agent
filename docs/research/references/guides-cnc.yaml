@@ -59,7 +59,7 @@ sources:
   authors: []
   org: Xometry
   year: null
-  url: https://xometry.com/resources/machining/what-every-designer-needs-to-know-about-cnc-part-tolerances
+  url: https://www.xometry.com/resources/machining/what-every-designer-needs-to-know-about-cnc-part-tolerances/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -99,6 +99,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 0808e657a4ce3c14
+  mirrors:
+  - https://xometry.com/resources/machining/what-every-designer-needs-to-know-about-cnc-part-tolerances
 - id: xometry-threaded-holes-xometry
   kind: guide
   category: manufacturing-guides
@@ -203,7 +205,7 @@ sources:
   authors: []
   org: Xometry
   year: null
-  url: https://xometry.com/capabilities/cnc-machining-service/acetal
+  url: https://www.xometry.com/capabilities/cnc-machining-service/acetal/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -242,6 +244,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 11df7ee172c89ae4
+  mirrors:
+  - https://xometry.com/capabilities/cnc-machining-service/acetal
 - id: protolabs-6-ways-to-optimize-part-design-for-cnc-machining
   kind: guide
   category: manufacturing-guides
@@ -295,7 +299,7 @@ sources:
   authors: []
   org: Protolabs
   year: null
-  url: https://protolabs.com/en-gb/services/cnc-machining/threaded-holes-guidelines
+  url: https://www.protolabs.com/en-gb/services/cnc-machining/threaded-holes-guidelines/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -338,6 +342,8 @@ sources:
     fetched: '2026-11-14'
     redistribute: false
   used_for: []
+  mirrors:
+  - https://protolabs.com/en-gb/services/cnc-machining/threaded-holes-guidelines
 - id: protolabs-cnc-hole-design-through-blind-tapped-and-more
   aliases:
   - protolabs-hole-guide

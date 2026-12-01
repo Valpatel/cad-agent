@@ -1152,7 +1152,7 @@ sources:
   authors: []
   org: PMC / MDPI
   year: null
-  url: https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10255623/
+  url: https://pmc.ncbi.nlm.nih.gov:443/articles/PMC10255623/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1191,6 +1191,8 @@ sources:
     redistribute: false
   used_for: []
   imported: e5670df355468435
+  mirrors:
+  - https://www.ncbi.nlm.nih.gov/pmc/articles/PMC10255623/
 - id: protolabs-threaded-inserts-with-heat-staking-and-ultrasonic
   kind: guide
   category: manufacturing-guides

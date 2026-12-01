@@ -807,7 +807,7 @@ sources:
   authors: []
   org: Sinterit
   year: null
-  url: https://www.sinterit.com/3d-printing-guide/design-for-3d-printing/wall-thickness-3d-print/
+  url: https://sinterit.com/3d-printing-guide/design-for-3d-printing/wall-thickness-3d-print/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -844,6 +844,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 3f5f78b763fa40a5
+  mirrors:
+  - https://www.sinterit.com/3d-printing-guide/design-for-3d-printing/wall-thickness-3d-print/
 - id: essentium-3-design-techniques-for-high-speed-extrusion-3d
   kind: guide
   category: manufacturing-guides

@@ -15,6 +15,9 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 - The install guide's Back-navigation test records the document's scroll range and position across frames when it cannot establish the reader's departure position (#930).
 - The starter-box gates exercise illustrates how a lid thickness edit crosses the project's 2 mm minimum (#932).
 
+**Fixed**
+- The ordered install Back-navigation controls wait for the initial arrival to settle before requesting and verifying their departure scroll (#930).
+
 ## v0.55.0 (2026-12-01)
 
 **New**

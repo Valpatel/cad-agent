@@ -1033,6 +1033,9 @@ def cmd_agents(args: argparse.Namespace) -> int:
          + (f", {len(result['conflicts'])} conflicts" if result["conflicts"] else ""))
     for line in agentkit.notice(agentkit.readiness(root)):
         _say(line)
+    guide = root / "docs" / "agent-prompt.txt"
+    if not args.dry_run and not result["conflicts"] and guide.is_file():
+        _say(f"agents: before designing, read the full guide from this kit: {guide}")
     return 1 if result["conflicts"] else 0
 
 def _update_notes(root: Path, old: str, project: Optional[str]) -> None:

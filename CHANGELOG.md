@@ -9,6 +9,14 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.55.2 (2026-12-03)
+
+**Changed**
+- Successful agent-kit installation points to the full local guide when the selected kit includes it (#282).
+
+**Fixed**
+- Part tables now declare simple column headers in the copyable HTML example and when enhancing older tables that omit the scope (#514).
+
 ## v0.55.1 (2026-12-03)
 
 **Changed**

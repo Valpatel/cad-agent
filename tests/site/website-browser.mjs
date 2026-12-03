@@ -947,6 +947,11 @@ async function installBackProblems() {
         dispatchEvent(new HashChangeEvent('hashchange'));
       }, id);
       await page.locator(`#${id}[open]`).waitFor();
+      // Opening the block and seeing its initial position does not mean the first render has
+      // finished: WebKit has moved 732 -> 1032 -> 732 on the next frame (#930). Let that
+      // initial arrival settle before the ordered controls request their one departure scroll.
+      // Native Back and changed-fragment journeys still keep their original timing.
+      if (restoreFirst) await settledPlace(page);
       const { left, start, samples } = await page.evaluate(async ({ delta, restoreFirst, id }) => {
         const scroller = document.scrollingElement;
         const sample = () => ({

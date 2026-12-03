@@ -9,6 +9,12 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.55.1 (2026-12-03)
+
+**Changed**
+- The install guide's Back-navigation test records the document's scroll range and position across frames when it cannot establish the reader's departure position (#930).
+- The starter-box gates exercise illustrates how a lid thickness edit crosses the project's 2 mm minimum (#932).
+
 ## v0.55.0 (2026-12-01)
 
 **New**

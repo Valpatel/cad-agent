@@ -936,24 +936,42 @@ async function installBackProblems() {
     const restoreFirst = variant === 'restore-first' || variant === 'old-arrival';
     const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
     try {
-      await navigate(page, `${base}/docs/agent-workflow#${id}`);
-      await page.locator(`#${id}[open]`).waitFor();
-      // Give the ordered controls a known starting block and a genuinely different departure
-      // position, even if the browser would still be smooth-scrolling to the initial fragment.
+      const workflow = base + '/docs/agent-workflow';
+      await navigate(page, restoreFirst ? workflow : workflow + '#' + id);
       if (restoreFirst) await page.evaluate(async id => {
+        // Only the ordered controls prepare their history entry. Run the site's hash handler
+        // (including its departure tracking) without scheduling native fragment navigation.
         await document.fonts.ready;
         document.documentElement.style.scrollBehavior = 'auto';
-        document.getElementById(id).scrollIntoView({ block: 'start', behavior: 'instant' });
+        history.replaceState(history.state, '', '#' + id);
+        dispatchEvent(new HashChangeEvent('hashchange'));
       }, id);
-      const start = await page.evaluate(d => {
-        const y = scrollY;
-        scrollBy({ top: d, behavior: 'instant' });
-        return y;
-      }, delta);
-      await page.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))));
-      const left = await page.evaluate(() => scrollY);
+      await page.locator(`#${id}[open]`).waitFor();
+      // Opening the block and seeing its initial position does not mean the first render has
+      // finished: WebKit has moved 732 -> 1032 -> 732 on the next frame (#930). Let that
+      // initial arrival settle before the ordered controls request their one departure scroll.
+      // Native Back and changed-fragment journeys still keep their original timing.
+      if (restoreFirst) await settledPlace(page);
+      const { left, start, samples } = await page.evaluate(async ({ delta, restoreFirst, id }) => {
+        const scroller = document.scrollingElement;
+        const sample = () => ({
+          y: scrollY, top: scroller.scrollTop, scroller: scroller.tagName,
+          height: scroller.scrollHeight, client: scroller.clientHeight, viewport: innerHeight,
+          targetTop: document.getElementById(id).getBoundingClientRect().top,
+        });
+        const frame = () => new Promise(resolve => requestAnimationFrame(resolve));
+        const start = scrollY;
+        const samples = restoreFirst ? [sample()] : [];
+        scrollBy({ top: delta, behavior: 'instant' });
+        if (restoreFirst) samples.push(sample());
+        await frame();
+        if (restoreFirst) samples.push(sample());
+        await frame();
+        if (restoreFirst) samples.push(sample());
+        return { left: scrollY, start, samples };
+      }, { delta, restoreFirst, id });
       if (restoreFirst && Math.abs(left - start - delta) > 3) {
-        throw new Error(`Install control (${variant}): expected to leave ${delta}px from ${start}px, got ${left}px`);
+        throw new Error(`Install control (${variant}): expected ${start + delta}px; before, immediate and two frames: ${JSON.stringify(samples)}`);
       }
       await navigate(page, base + '/toolkit');
       if (variant !== 'native') await page.route(base + '/web/site.js', partHandler(async route => {

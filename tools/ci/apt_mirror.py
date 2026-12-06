@@ -17,10 +17,11 @@ import hashlib
 from urllib.parse import urlsplit
 
 AZURE = "http://azure.archive.ubuntu.com/ubuntu/"
-# Canonical's EC2 regional mirror for any AWS region name: a two-letter area code, one or more hyphenated
-# lowercase words, then the region number (us-east-1, ap-southeast-2, us-gov-west-1). Matched whole with
-# fullmatch, ASCII classes only: http, trailing slash, no userinfo, port, query or fragment (#942).
-EC2_MIRROR = re.compile(r"^http://[a-z]{2}(?:-[a-z]+)+-[0-9]{1,2}\.ec2\.archive\.ubuntu\.com/ubuntu/$")
+# Canonical's EC2 regional mirror for an AWS region name with a two-letter area code: the code, one or more
+# hyphenated lowercase words of at most 16 letters, then the region number (us-east-1, ap-southeast-2,
+# us-gov-west-1). Longer area codes (eusc-de-east-1) are refused. Matched whole with fullmatch, ASCII classes
+# only: http, trailing slash, no userinfo, port, query or fragment (#942).
+EC2_MIRROR = re.compile(r"^http://[a-z]{2}(?:-[a-z]{1,16})+-[0-9]{1,2}\.ec2\.archive\.ubuntu\.com/ubuntu/$")
 # Provenance: the regions hosted full jobs actually handed out, each captured by the rejection diagnostic
 # of the job named beside it before the pattern replaced this exact list (#869, #942).
 EC2S = ("http://us-east-2.ec2.archive.ubuntu.com/ubuntu/",  # job 131436221538 (2026-11-12)

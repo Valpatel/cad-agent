@@ -124,13 +124,15 @@ class MirrorTests(unittest.TestCase):
         mutants = [OBSERVED_EC2.replace("us-east-2", region) for region in (
                        "us-east-1x", "xus-east-1", "us-east", "US-EAST-1", "Us-east-1", "us_east_1",
                        "us--east-1", "-us-east-1", "us-east-1-", "us-east-", "us-1", "u-east-1", "us-east-123",
-                       "us-east-\uff11", "us-\u0435ast-1", "us-east-1.evil", "evil.us-east-1", "us-east-1-x")]
+                       "us-east-\uff11", "us-\u0435ast-1", "us-east-1.evil", "evil.us-east-1", "us-east-1-x",
+                       "us-east1-1", "us-2-1", "us-east.evil-1", "us-" + "a" * 17 + "-1")]
         mutants += [OBSERVED_EC2.replace(uri, lookalike) for lookalike in (
                        "http://us-east-1.ec2.archive.ubuntu.com.evil.example/ubuntu/",
                        "http://us-east-1.ec2.archive.ubuntu.comx/ubuntu/",
                        "http://us-east-1xec2.archive.ubuntu.com/ubuntu/",
                        "http://us-east-1.ec2xarchive.ubuntu.com/ubuntu/",
                        "http://us-east-1.ec2.archive.ubuntuxcom/ubuntu/",
+                       "http://us-east-1.ec2.archivexubuntu.com/ubuntu/",
                        "http://us-east-1.ec2.archive.ubuntu.com:80/ubuntu/",
                        "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/#fragment",
                        "http://us-east-1.ec2.archive.ubuntu.com/ubuntu",
@@ -150,6 +152,9 @@ class MirrorTests(unittest.TestCase):
                    OBSERVED_EC2 + UNOBSERVED_EC2_REGIONS["eu-west-1"].splitlines(keepends=True)[0],
                    UNOBSERVED_EC2_REGIONS["eu-west-1"] + ec2_line,
                    UNOBSERVED_EC2_REGIONS["ap-southeast-2"] + ORIGINAL.splitlines(keepends=True)[0],
+                   # A second primary standing in for one fallback, with every priority valid.
+                   ec2_line + ORIGINAL.splitlines(keepends=True)[0] + FALLBACKS.splitlines(keepends=True)[0],
+                   ec2_line + ec2_line.replace("us-east-2", "eu-west-1") + FALLBACKS.splitlines(keepends=True)[1],
                    ec2_line.replace("priority:1", "priority:2") + FALLBACKS,
                    OBSERVED_EC2.replace("https://archive.ubuntu.com/ubuntu/", "http://eu-west-1.ec2.archive.ubuntu.com/ubuntu/"),
                    ec2_line + ec2_line.replace("us-east-2", "eu-west-1").replace("priority:1", "priority:2")

@@ -36,6 +36,12 @@ export function enhancePartTable(table, { label = table.caption?.textContent || 
   const selectLabel = node('label', undefined, 'cad-table-sort'); selectLabel.append(node('span', 'Sort by'));
   const select = node('select'); select.setAttribute('aria-label', `Sort ${label}`);
   const defaultOption = node('option', 'Original order'); defaultOption.value = ''; select.append(defaultOption);
+  // A single unspanned header row describes one column per cell. Grouped headers
+  // depend on the author's associations, which the enhancer cannot infer.
+  const addedScopes = table.tHead.rows.length === 1
+    ? [...head.cells].filter(cell => cell.matches('th:not([scope])') && cell.colSpan === 1 && cell.rowSpan === 1)
+    : [];
+  for (const th of addedScopes) th.scope = 'col';
   for (const [index, th] of [...head.cells].entries()) {
     const type = th.dataset.sort;
     if (!['text', 'number'].includes(type)) continue;
@@ -133,6 +139,7 @@ export function enhancePartTable(table, { label = table.caption?.textContent || 
   apply();
   const api = { table, toolbar, snapshot, setFilter(predicate){filter=predicate;page=0;apply();}, dispose() {
     unsubscribe?.(); toolbar.remove();pagination.remove(); for (const item of checks) item.cell.remove(); for (const th of statusesHead) th.remove();
+    for (const th of addedScopes) if (th.scope === 'col') th.removeAttribute('scope');
     for (const item of buttons) { item.th.textContent = item.title; item.th.removeAttribute('aria-sort'); }
     const fixed = [...body.rows].find(row => row.hasAttribute('data-fixed')) || null;
     for (const row of rows) { row.hidden = false; body.insertBefore(row, fixed); }

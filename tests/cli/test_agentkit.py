@@ -162,6 +162,79 @@ def test_cli(tmp_path, capsys):
     assert '.agents/skills' in capsys.readouterr().err  # Stale old roots cannot substitute for current assets.
 
 
+@pytest.mark.parametrize("copy", [False, True])
+@pytest.mark.parametrize("source_mode", ["editable", "explicit", "packaged-explicit"])
+def test_install_points_to_the_selected_kits_full_guide(tmp_path, monkeypatch, capsys, copy, source_mode):
+    root = kit(tmp_path / "selected source with spaces")
+    guide = root / "docs/agent-prompt.txt"
+    guide.parent.mkdir()
+    guide.write_text("Read this selected kit's complete instructions.\n")
+    other = kit(tmp_path / "other source")
+    (other / "docs").mkdir()
+    (other / "docs/agent-prompt.txt").write_text("Wrong source.\n")
+    monkeypatch.chdir(other)
+    monkeypatch.setenv("CAD_AGENT_DIR", str(other))
+    # Editable installs resolve their own checkout; a wheel-like location holds no kit or guide.
+    module = root / "software/cadagent/agentkit.py" if source_mode == "editable" else (
+        tmp_path / "venv/lib/python3.12/site-packages/cadagent/agentkit.py"
+        if source_mode == "packaged-explicit" else other / "software/cadagent/agentkit.py")
+    monkeypatch.setattr(agentkit, "__file__", str(module))
+    home = tmp_path / "home"
+    args = ['agents', 'install', '--home', str(home)]
+    if source_mode != "editable":
+        args += ['--source', str(root)]
+    if copy:
+        args += ['--copy']
+    for _ in range(2):  # An unchanged reinstall remains a useful entrance to the same guide.
+        assert main(args) == 0
+        out = capsys.readouterr().out
+        hint = next(line for line in out.splitlines() if 'read the full guide' in line)
+        assert hint == f"agents: before designing, read the full guide from this kit: {guide}"
+        assert guide.is_file()
+    assert (home / '.claude/skills/alpha/SKILL.md').is_file()
+
+
+@pytest.mark.parametrize("case", ["dry-run", "conflict", "missing", "directory", "dangling", "packaged"])
+def test_install_never_invents_a_local_guide_or_claims_a_completed_install(tmp_path, monkeypatch, capsys, case):
+    root, home = kit(tmp_path), tmp_path / 'home'
+    guide = root / 'docs/agent-prompt.txt'
+    guide.parent.mkdir()
+    if case == 'directory':
+        guide.mkdir()
+    elif case == 'dangling':
+        guide.symlink_to(root / 'missing-guide.txt')
+    elif case != 'missing':
+        guide.write_text('Full guide.\n')
+    # An unrelated current directory and installation hint must never substitute for the selected source.
+    other = kit(tmp_path / 'other source')
+    (other / 'docs').mkdir()
+    (other / 'docs/agent-prompt.txt').write_text('Unrelated guide.\n')
+    monkeypatch.chdir(other)
+    monkeypatch.setenv('CAD_AGENT_DIR', str(other))
+    module = (tmp_path / 'venv/lib/python3.12/site-packages/cadagent/agentkit.py'
+              if case == 'packaged' else root / 'software/cadagent/agentkit.py')
+    monkeypatch.setattr(agentkit, '__file__', str(module))
+    args = ['agents', 'install', '--home', str(home)]
+    if case == 'dry-run':
+        args += ['--dry-run']
+    if case == 'conflict':
+        foreign = home / '.claude/skills/alpha/SKILL.md'
+        foreign.parent.mkdir(parents=True)
+        foreign.write_text('User instructions.\n')
+    assert main(args) == (2 if case == 'packaged' else 1 if case == 'conflict' else 0)
+    result = capsys.readouterr()
+    assert 'read the full guide' not in result.out
+    assert str(guide) not in result.out
+    if case in {'dry-run', 'packaged'}:
+        assert not home.exists()
+    if case == 'dry-run':
+        assert 'planned' in result.out
+    if case == 'packaged':
+        assert 'pass --source' in result.err
+    if case == 'conflict':
+        assert foreign.read_text() == 'User instructions.\n'
+
+
 def test_user_links_and_unreadable_files_are_conflicts(tmp_path):
     root, home = kit(tmp_path), tmp_path / 'home'
     own = tmp_path / 'my-skills/alpha'

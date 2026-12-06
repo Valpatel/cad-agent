@@ -20,6 +20,7 @@ flowchart TD
 | File | What it tests |
 |---|---|
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
+| [test_thermal_pad.py](test_thermal_pad.py) | Checks the thermal-pad recipe against exact corners and runs the project report consumer |
 | `test_heatsink.py` | Plate-fin heat sink model: limits, trends, the fan operating point and the porous fit |
 
 Run: `pytest tests/thermal` (with `PYTHONPATH=software`).

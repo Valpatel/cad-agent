@@ -56,6 +56,21 @@ def test_two_1_6_mm_sheets_straddle_the_grip_codes():
     assert [x["key"] for x in R.rivets_for(3.175, 0.118 * IN, 0.134 * IN)] == ["pop-AD41-43-mg"]
 
 
+def test_ad43_grip_report_distinguishes_exact_metric_stack_from_recorded_lower_limit():
+    # POP P3100 Rev. D, p. 14: the recorded AD43 band is 0.126-0.187 in.
+    metric = by(joint(t=1.6), "grip")
+    endpoint = by(joint(t=0.126 * IN / 2), "grip")
+    assert (metric["value"], metric["verdict"]) == (3.2, "fail")
+    assert (endpoint["value"], endpoint["verdict"]) == (3.2004, "pass")
+    assert metric["limit"] == endpoint["limit"] == "3.2004-4.7498 mm (0.126-0.187 in)"
+
+
+def test_grip_warning_shows_the_tolerance_interval_crossing_the_limit():
+    grip = by(joint(t=T063, thickness_tol_mm=0.000005), "grip")
+    assert grip["verdict"] == "warn"
+    assert "3.20039-3.20041 mm" in grip["detail"]
+
+
 @pytest.mark.parametrize("edge_d,verdict", [(2.0, "pass"), (1.75, "warn"), (1.5, "warn"), (1.4, "fail")])
 def test_edge_distance_2d_full_1_5d_floor(edge_d, verdict):
     c = by(joint(edge=edge_d * 3.175), "edge")

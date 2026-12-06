@@ -456,7 +456,7 @@ sources:
   authors: []
   org: Texas Instruments
   year: null
-  url: https://ti.com/document-viewer/lit/html/SPRAA99C/GUID-164C9D50-16B4-451B-AE9B-3579FEE28AA7
+  url: https://www.ti.com/document-viewer/lit/html/SPRAA99C/GUID-164C9D50-16B4-451B-AE9B-3579FEE28AA7
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -495,6 +495,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 728c6d79162e88e5
+  mirrors:
+  - https://ti.com/document-viewer/lit/html/SPRAA99C/GUID-164C9D50-16B4-451B-AE9B-3579FEE28AA7
 - id: sierra-circuits-ipc-2221-generic-standard-on-printed-board
   kind: standard
   category: manufacturing-guides
@@ -502,7 +504,7 @@ sources:
   authors: []
   org: Sierra Circuits (Proto Express)
   year: null
-  url: https://protoexpress.com/blog/ipc-2221-circuit-board-design
+  url: https://www.protoexpress.com/blog/ipc-2221-circuit-board-design/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -537,6 +539,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 6a9422dba21e1c8e
+  mirrors:
+  - https://protoexpress.com/blog/ipc-2221-circuit-board-design
 - id: spresxm-claude-pcb-designer
   kind: guide
   category: manufacturing-guides

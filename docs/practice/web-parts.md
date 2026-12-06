@@ -37,7 +37,7 @@ Include `part-table.css`, then progressively enhance a semantic table. Keep nume
 <div id="progress"></div>
 <div class="cad-table-scroll"><table id="parts">
   <caption>Frame parts</caption>
-  <thead><tr><th data-sort="text">Part</th><th data-sort="number">Cost</th></tr></thead>
+  <thead><tr><th scope="col" data-sort="text">Part</th><th scope="col" data-sort="number">Cost</th></tr></thead>
   <tbody><tr data-part-key="frame/bracket" data-part-label="Bracket">
     <td>Bracket</td><td data-sort-value="12.5">$12.50</td>
   </tr></tbody>

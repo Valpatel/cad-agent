@@ -1,0 +1,17 @@
+{
+  "faces": ["processor package top", "spreader underside"],
+  "pad_part": "WE-TGF 40101010",
+  "face_gap_mm": [0.780, 0.800],
+  "free_thickness_mm": [0.90, 1.10],
+  "rigid_parallel_fixed_stops": true,
+  "recommendation": {
+    "rule": "we-tgf-40101010-working-compression",
+    "quantity": "compression",
+    "units": "percent",
+    "source": "https://www.we-online.com/components/products/datasheet/40101010.pdf",
+    "verified": true,
+    "applies": "WE-TGF 40101010",
+    "min": 10,
+    "max": 30
+  }
+}

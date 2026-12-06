@@ -53,6 +53,8 @@ The starter builds the box and lid and checks their shared seat. Connectivity re
 four lid screws and four threaded inserts have no solids. The wall gate reports `PASS` for the 3 mm lid
 against this project's 2 mm minimum. Four other gates have no applicable declarations.
 
+![Two lid sections share a top surface. The 3 mm lid extends past the dashed 2 mm minimum. The edited 1.5 mm lid stops short.](../img/gates/starter-lid.svg)
+
 In `cad/build.py`, change `LID_MM = 3.0` to `LID_MM = 1.5`. Run `cad-agent gates --build` to measure
 the edited model. The command exits 1. Open `exports/gates/wall.md` and find `wall:lid`, which reports
 the thin lid. Restore `LID_MM = 3.0` and run `cad-agent gates --build` again. The wall check passes

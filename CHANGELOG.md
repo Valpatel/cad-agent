@@ -9,6 +9,52 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.55.2 (2026-12-03)
+
+**Changed**
+- Successful agent-kit installation points to the full local guide when the selected kit includes it (#282).
+
+**Fixed**
+- Part tables now declare simple column headers in the copyable HTML example and when enhancing older tables that omit the scope (#514).
+
+## v0.55.1 (2026-12-03)
+
+**Changed**
+- The install guide's Back-navigation test records the document's scroll range and position across frames when it cannot establish the reader's departure position (#930).
+- The starter-box gates exercise illustrates how a lid thickness edit crosses the project's 2 mm minimum (#932).
+
+**Fixed**
+- The ordered install Back-navigation controls wait for the initial arrival to settle before requesting and verifying their departure scroll (#930).
+
+## v0.55.0 (2026-12-01)
+
+**New**
+- Projects can screen a thermal pad across face-gap and pad-thickness tolerances with the runnable thermal-pad example. It reports the controlling corners, possible air gap and missing material or assembly evidence. Serialized manufacturing limits now retain the parameters used to evaluate conditional rules (#925).
+
+## v0.54.0 (2026-12-01)
+
+**New**
+- Projects can embed a finite-element result beside another CAD viewer. Each panel has its own camera, field controls and probe labels, and follows its container when the layout changes (#904).
+
+## v0.53.4 (2026-12-01)
+
+**Fixed**
+- Twelve manufacturing and engineering reference records now link directly to verified publisher destinations and keep their previous URLs as aliases (#499).
+- Full CI retries graphics library installation directly against the Ubuntu archive and security servers when the hosted runner’s mirror list fails (#914).
+- The weekly reference check keeps one pending review branch and links its patch when PR creation is denied. It retires a merged branch after checking its tip and dependents.
+- External links in the website header and homepage show a northeast arrow when the browser lacks a matching font glyph (#919).
+
+## v0.53.3 (2026-11-29)
+
+**Fixed**
+- Rivet joint checks show the recorded inch grip limits and their metric equivalents. The AD43 report distinguishes a 3.2000 mm stack from its 3.2004 mm lower limit (#283).
+- Wheel and source-distribution installations include the dated sheet hardware catalogue used by the clinch and rivet selectors and their cost estimates (#910).
+
+## v0.53.2 (2026-11-29)
+
+**Fixed**
+- The two-viewer CAD example keeps both views and their Inspector selections when Back or Forward restores the page from the browser cache (#903).
+
 ## v0.53.1 (2026-11-28)
 
 **Fixed**

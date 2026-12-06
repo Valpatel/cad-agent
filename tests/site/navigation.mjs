@@ -19,7 +19,11 @@
  *
  * `runPart(name, action)` runs one part of the suite. A part that ends on a failed navigation reports one finding,
  * which keeps the original message, and its own browser contexts are closed; any other error propagates as before.
- * Nothing here retries a navigation, changes its timeout or turns a failure into a pass: the finding fails the run.
+ * One navigation is retried, once, only when its receipt shows the documented WebKit stall (#686): a page.goto timeout
+ * at about:blank whose document request got no response, finish or failure event, with no route on the page, while
+ * the preview server finished every same-path request with an HTTP 200. Each retry is printed with that evidence, and
+ * a run allows only a few (`stallRetryLimit`); see retryClassifiedStall. Nothing else is retried, no timeout is
+ * changed and no other failure becomes a pass: the finding fails the run.
  * The receipt says what each side recorded; it does not say why a navigation stalled. */
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -30,16 +34,19 @@ import path from 'node:path';
 
 const parts = new AsyncLocalStorage();
 const failures = new WeakMap();   // the original error -> { error, evidence, receipt }
-let sources = {};                 // { serverEvidence(pathname, since), generatedDocument(url), testLag: [{ at, lateMs }], fullEvidenceLimit }
+let sources = {};                 // { serverEvidence(pathname, since), generatedDocument(url), testLag: [{ at, lateMs }], fullEvidenceLimit, stallRetryLimit }
 let fullEvidenceKept = 0;
 
 /** The preview server's record and this process's lag, which only the suite's entry point can reach, and how many
  * failures in a run keep full evidence (DOM, screenshot and receipt): after that, only the evidence line, with the
  * browser's and the server's record. A part that goes on after each failed navigation (wide layouts catches each of
- * its 40) cannot then keep 40 screenshots. Planted controls and probes that bring their own folder do not count. */
-export function configureNavigation({ serverEvidence, generatedDocument, testLag, fullEvidenceLimit = Infinity } = {}) {
-  sources = { serverEvidence, generatedDocument, testLag, fullEvidenceLimit };
+ * its 40) cannot then keep 40 screenshots. Planted controls and probes that bring their own folder do not count.
+ * `stallRetryLimit` is how many classified stall retries the run allows in all (#686, default 2). Calling it starts a
+ * new run: both counts begin again. */
+export function configureNavigation({ serverEvidence, generatedDocument, testLag, fullEvidenceLimit = Infinity, stallRetryLimit = STALL_RETRY_LIMIT } = {}) {
+  sources = { serverEvidence, generatedDocument, testLag, fullEvidenceLimit, stallRetryLimit };
   fullEvidenceKept = 0;
+  stallRetries = []; stallRetriesUsed = 0;
 }
 
 /** URLs as the receipts keep them: origin and path, no credentials, query or fragment. */
@@ -83,6 +90,12 @@ function domSnapshot() {
  * always full evidence, not counted against fullEvidenceLimit) and `plantEvidenceFault` (the planted control's fault
  * inside the evidence collection). */
 export async function navigate(page, url, options, diag = {}) {
+  try { return await navigateOnce(page, url, options, diag); }
+  catch (error) { return await retryClassifiedStall(error, () => navigateOnce(page, url, options, diag), url, diag); }
+}
+
+/** One `page.goto` with its failure evidence: what `navigate` did before the classified retry (#686). */
+async function navigateOnce(page, url, options, diag) {
   const began = Date.now(), pending = new Map(), active = new WeakSet(), listeners = [];
   const events = { responses: [], failed: [], console: [], pageerror: [], lifecycle: [], committed: [], observerErrors: [] };
   const counts = Object.fromEntries(Object.keys(events).map(k => [k, 0]));
@@ -137,6 +150,107 @@ export async function navigate(page, url, options, diag = {}) {
     throw error;
   } finally {
     for (const [name, callback] of listeners) page.off(name, callback);
+  }
+}
+
+/* The classified retry (#686; owner-approved 2026-12-06). Hosted WebKit occasionally leaves a navigation at about:blank:
+ * the page sees the main-frame document request and then nothing (no response, finish or failure event, no commit),
+ * while the preview server records the same path answered with an HTTP 200 it finished writing. The investigation on
+ * #686 places the loss inside the browser; its cause is unknown. Exactly that signature, read from the failed
+ * navigation's own receipt, gets one more page.goto with the same arguments on the same page. Everything else fails
+ * at once, as before: a timeout after the document committed or got any response event, an HTTP error, an aborted or
+ * unfinished server response, a page with routes, evidence that could not be collected, a planted control, an
+ * assertion. Each retry, and each matching stall that is refused one, prints a `Navigation stall retry (#686):` line
+ * (and a GitHub warning annotation in Actions) with the first attempt's evidence and receipt, so the rate stays
+ * countable. A navigation gets at most one retry; a run gets at most `stallRetryLimit` (configureNavigation), and a
+ * matching stall past that fails with its original error. The retry changes no timeout or assertion. It does not
+ * show the stall's cause or that the retry would avoid it: a second stall fails the navigation. */
+const STALL_RETRY_LIMIT = 2;
+let stallRetries = [];   // this run's report rows: each retry's start and outcome, and each matching stall refused one
+let stallRetriesUsed = 0;
+
+/** Whether a failed navigation's receipt shows the documented stall signature: `{ matches, unmet }`, where `unmet` lists
+ * each condition the receipt does not show (all of them must hold). Pure: it reads only the error and the evidence. */
+export function stallSignature(error, evidence, url) {
+  const unmet = [], need = (ok, what) => { if (!ok) unmet.push(what); };
+  need(error?.name === 'TimeoutError' && /^page\.goto: Timeout \d+ms exceeded\./.test(String(error?.message)),
+    'the error is not a page.goto timeout');
+  if (!evidence) return { matches: false, unmet: [...unmet, 'no evidence was kept for the navigation'] };
+  need(!evidence.evidenceError, 'the evidence collection failed');
+  need(evidence.currentURL === 'about:blank', `the page is at ${evidence.currentURL}, not about:blank`);
+  need(evidence.committed?.sinceBegan === false && evidence.counts?.committed === 0, 'the main frame committed a document');
+  need(!evidence.events?.lifecycle?.some(e => e.name === 'crash' || e.name === 'close'), 'the page crashed or closed');
+  need(!evidence.events?.responses?.some(r => r.navigation), 'a navigation response was observed');
+  const routing = evidence.routing;
+  need(routing?.watched === true && Array.isArray(routing.page) && !routing.page.length && Array.isArray(routing.context) && !routing.context.length
+    && Array.isArray(evidence.routeHops) && !evidence.routeHops.length, 'the page or its context has routes, or they are not known');
+  const docs = evidence.documents;
+  if (!Array.isArray(docs)) unmet.push('the main-frame document record is unavailable');
+  else {
+    need(docs.some(d => d.url === cleanURL(url) && d.events?.request === true), 'no main-frame request for the target document was observed');
+    need(docs.every(d => d.events && !d.events.response && !d.events.requestfinished && !d.events.requestfailed),
+      'a main-frame document got a response, finish or failure event');
+  }
+  const s = evidence.server;
+  if (!s || s.unavailable) unmet.push('no preview server record');
+  else {
+    need(s.coversWindow === true, 'the preview server record does not cover the navigation');
+    const rows = new Map([...(s.matchingFirst ?? []), ...(s.matching ?? [])].map(r => [r.id, r]));
+    need(s.matchingCount >= 1, 'the preview server received no request for the path');
+    need(rows.size === s.matchingCount, 'the preview server record lists fewer same-path requests than it counted');
+    need([...rows.values()].every(r => r.status === 200 && r.finishedAt && !r.aborted),
+      'a same-path server request was not a finished, unaborted HTTP 200');
+  }
+  return { matches: !unmet.length, unmet };
+}
+
+/** The rows `Navigation stall retry (#686):` lines have reported in this run (configureNavigation starts a new run). */
+export const navigationRetries = () => stallRetries.map(row => ({ ...row }));
+
+function reportRetry(row) {
+  stallRetries.push(row);
+  const line = JSON.stringify(row);
+  console.log('Navigation stall retry (#686): ' + line);
+  if (process.env.GITHUB_ACTIONS === 'true')
+    console.log(`::warning title=Navigation stall retry (#686)::${row.outcome}: ${row.url} (${row.where ?? row.part ?? 'no part'}); first attempt evidence ${row.firstAttempt.receipt ?? 'in the evidence line above'}`);
+}
+
+/** After `navigateOnce` failed with `error`: one retry when its receipt shows the stall signature and the run's
+ * limit allows it; otherwise the original error, unchanged. */
+async function retryClassifiedStall(error, again, url, diag) {
+  const first = navigationFailure(error);
+  let verdict;
+  try {
+    verdict = diag.planted ? { matches: false, unmet: ['a planted control is never retried'] } : stallSignature(error, first?.evidence, url);
+    if (verdict.matches && parts.getStore()?.deadline) verdict = { matches: false, unmet: ['the part\'s deadline has passed'] };
+  } catch (fault) { verdict = { matches: false, unmet: ['the stall classification failed: ' + cleanText(fault?.message)] }; }
+  if (!verdict.matches) {
+    if (!diag.planted) try { console.log('Navigation not retried (#686 stall signature not shown): ' + verdict.unmet.join('; ')); } catch { /* never over the error */ }
+    throw error;
+  }
+  const e = first.evidence, limit = sources.stallRetryLimit ?? STALL_RETRY_LIMIT;
+  const used = stallRetriesUsed;
+  const row = { part: e.part, where: e.where, url: e.url, waitUntil: e.waitUntil, engine: e.engine, retry: used + 1, limit,
+    firstAttempt: { error: e.error.message.split('\n')[0], elapsedMs: e.elapsedMs, currentURL: e.currentURL,
+      documents: e.documents.map(documentLine), serverMatching: e.server.matchingCount,
+      serverStatuses: [...new Map([...(e.server.matchingFirst ?? []), ...(e.server.matching ?? [])].map(r => [r.id, r.status])).values()],
+      receipt: first.receipt } };
+  if (used >= limit) {
+    first.retry = { outcome: 'not retried: run limit reached', limit };
+    reportRetry({ ...row, retry: null, outcome: 'not retried: run limit reached' });
+    throw error;
+  }
+  stallRetriesUsed++;   // counted before the retry awaits anything, so two lanes cannot both take the last one
+  reportRetry({ ...row, outcome: 'retrying' });
+  try {
+    const response = await again();
+    reportRetry({ ...row, outcome: 'passed on retry' });
+    return response;
+  } catch (second) {
+    const kept = navigationFailure(second);
+    if (kept) kept.retryOf = first;
+    reportRetry({ ...row, outcome: 'failed again on retry', retryError: cleanText(String(second?.message).split('\n')[0]), retryReceipt: kept?.receipt ?? null });
+    throw second;
   }
 }
 
@@ -540,7 +654,9 @@ function failureFinding(name, error, failure, stopped) {
   const original = failure.error, what = failure.kind === 'fetch' ? 'a test-side fetch failed' : 'a navigation failed';
   return `${name}: ${what}${stopped ? ', so this part stopped there' : ' (the part went on)'}: ${String(original.message).trim()}` +
     (error !== original ? `\n  raised as ${error.name}: ${String(error.message).split('\n')[0].slice(0, 300)}` : '') +
-    `\n  ${failure.kind === 'fetch' ? 'fetch' : 'navigation'} evidence: ${failure.receipt ?? `no receipt (${failure.evidenceError ? `evidence collection failed: ${failure.evidenceError.split('\n')[0]}` : failure.evidence?.fullEvidence ? `full evidence ${failure.evidence.fullEvidence}; see the evidence line above` : 'see the evidence line above'})`}`;
+    `\n  ${failure.kind === 'fetch' ? 'fetch' : 'navigation'} evidence: ${failure.receipt ?? `no receipt (${failure.evidenceError ? `evidence collection failed: ${failure.evidenceError.split('\n')[0]}` : failure.evidence?.fullEvidence ? `full evidence ${failure.evidence.fullEvidence}; see the evidence line above` : 'see the evidence line above'})`}` +
+    (failure.retryOf ? `\n  this was the one classified stall retry (#686); the first attempt's evidence: ${failure.retryOf.receipt ?? 'see its evidence line above'}` : '') +
+    (failure.retry ? `\n  it showed the #686 stall signature but was ${failure.retry.outcome} (${failure.retry.limit} per run)` : '');
 }
 
 function closeContext(context) {

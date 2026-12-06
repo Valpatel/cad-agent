@@ -165,7 +165,11 @@ async function navigateOnce(page, url, options, diag) {
  * (and a GitHub warning annotation in Actions) with the first attempt's evidence and receipt, so the rate stays
  * countable. A navigation gets at most one retry; a run gets at most `stallRetryLimit` (configureNavigation), and a
  * matching stall past that fails with its original error. The retry changes no timeout or assertion. It does not
- * show the stall's cause or that the retry would avoid it: a second stall fails the navigation. */
+ * show the stall's cause or that the retry would avoid it: a second stall fails the navigation. Only WebKit is retried.
+ * Limit: the retry reuses the caller's page, so the caller's own listeners on it also see the first attempt's document
+ * request, then its cancellation (`requestfailed`, "Load request cancelled" in WebKit), then the retry's request. A
+ * caller that records every failed request (website-browser.mjs, "routes and copy buttons") still reports that
+ * cancelled request after a passed retry: the stall stays visible, as a failure, there too. */
 const STALL_RETRY_LIMIT = 2;
 let stallRetries = [];   // this run's report rows: each retry's start and outcome, and each matching stall refused one
 let stallRetriesUsed = 0;
@@ -178,13 +182,16 @@ export function stallSignature(error, evidence, url) {
     'the error is not a page.goto timeout');
   if (!evidence) return { matches: false, unmet: [...unmet, 'no evidence was kept for the navigation'] };
   need(!evidence.evidenceError, 'the evidence collection failed');
+  // the owner approved the retry for the documented WebKit stall only; every recorded occurrence is WebKit
+  need(evidence.engine?.name === 'webkit', `the engine is ${cleanText(evidence.engine?.name ?? 'not known')}, not WebKit`);
   need(evidence.currentURL === 'about:blank', `the page is at ${evidence.currentURL}, not about:blank`);
   need(evidence.committed?.sinceBegan === false && evidence.counts?.committed === 0, 'the main frame committed a document');
   need(!evidence.events?.lifecycle?.some(e => e.name === 'crash' || e.name === 'close'), 'the page crashed or closed');
   need(!evidence.events?.responses?.some(r => r.navigation), 'a navigation response was observed');
   const routing = evidence.routing;
   need(routing?.watched === true && Array.isArray(routing.page) && !routing.page.length && Array.isArray(routing.context) && !routing.context.length
-    && Array.isArray(evidence.routeHops) && !evidence.routeHops.length, 'the page or its context has routes, or they are not known');
+    && Array.isArray(evidence.routeHops) && !evidence.routeHops.length && (!Array.isArray(evidence.documents) || evidence.documents.every(d => typeof d.route === 'string')),
+    'the page or its context has routes or route hops, or they are not known');
   const docs = evidence.documents;
   if (!Array.isArray(docs)) unmet.push('the main-frame document record is unavailable');
   else {
@@ -205,7 +212,8 @@ export function stallSignature(error, evidence, url) {
   return { matches: !unmet.length, unmet };
 }
 
-/** The rows `Navigation stall retry (#686):` lines have reported in this run (configureNavigation starts a new run). */
+/** The rows `Navigation stall retry (#686):` lines have reported in this run (configureNavigation starts a new run):
+ * the suites print them again in their closing summary. */
 export const navigationRetries = () => stallRetries.map(row => ({ ...row }));
 
 function reportRetry(row) {

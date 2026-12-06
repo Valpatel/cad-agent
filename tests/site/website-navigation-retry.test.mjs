@@ -21,11 +21,14 @@ const stalled = (message = 'page.goto: Timeout 30000ms exceeded.') => {
   return error;
 };
 
-const routable = target => Object.assign(target, { route: async () => {}, unroute: async () => {}, unrouteAll: async () => {} });
+/** Playwright's route methods, keeping the (watched) handler they are given. */
+const routable = target => Object.assign(target, { handlers: [], route: async (url, handler) => { target.handlers.push(handler); },
+  unroute: async () => {}, unrouteAll: async () => {} });
 
-/** A page whose routes and its context's are watched (and empty), whose goto runs `attempts` in turn. */
-function stallPage(attempts) {
-  const page = routable(new EventEmitter()), frame = {}, context = watchTarget(routable({ browser: () => null }));
+/** A page in `engine` whose routes and its context's are watched (and empty), whose goto runs `attempts` in turn. */
+function stallPage(attempts, engine = 'webkit') {
+  const browser = { browserType: () => ({ name: () => engine }), version: () => '26.0' };
+  const page = routable(new EventEmitter()), frame = { page: () => page }, context = watchTarget(routable({ browser: () => browser }));
   Object.assign(page, {
     at: 'about:blank', calls: [], attempts: [...attempts],
     url: () => page.at, context: () => context, mainFrame: () => frame, viewportSize: () => ({ width: 360, height: 800 }),
@@ -39,6 +42,14 @@ function stallPage(attempts) {
 }
 /** The documented stall: the document is requested, nothing else arrives, the page stays at about:blank. */
 const stall = error => page => { page.emit('request', page.document()); throw error; };
+/** A route handler on the page that ran for a navigation request, then was removed before the navigation failed. */
+async function removedRoute(page) {
+  const handler = async route => route.continue();
+  await page.route('**/held', handler);
+  const held = page.document('http://localhost/held');
+  await page.handlers[0]({ request: () => held, continue: async () => {}, fulfill: async () => {}, fetch: async () => {}, abort: async () => {}, fallback: async () => {} });
+  await page.unroute('**/held', handler);
+}
 const loads = response => page => {
   const doc = page.document();
   page.emit('request', doc); page.emit('response', { url: doc.url, status: () => 200, request: () => doc });
@@ -46,13 +57,13 @@ const loads = response => page => {
   return response;
 };
 
-async function setUp(t, { server = SERVER, stallRetryLimit } = {}) {
+async function setUp(t, { server = SERVER, stallRetryLimit, onLine = () => {} } = {}) {
   const evidence = await mkdtemp(path.join(tmpdir(), 'cad-agent-navigation-retry-test-'));
   t.after(() => rm(evidence, { recursive: true, force: true }));
   configureNavigation({ serverEvidence: async () => (typeof server === 'function' ? server() : structuredClone(server)), stallRetryLimit });
   t.after(() => configureNavigation());
   const lines = [];
-  t.mock.method(console, 'log', text => lines.push(String(text)));
+  t.mock.method(console, 'log', text => { lines.push(String(text)); onLine(String(text), lines); });
   const reports = () => lines.filter(l => l.startsWith('Navigation stall retry (#686): ')).map(l => JSON.parse(l.slice(31)));
   return { evidence, lines, reports };
 }
@@ -116,6 +127,13 @@ const near = [
   ['a timeout from another call', { why: 'the error is not a page.goto timeout', error: () => stalled('page.waitForSelector: Timeout 30000ms exceeded.') }],
   ['a goto timeout not raised as a TimeoutError', { why: 'the error is not a page.goto timeout', error: () => Object.assign(stalled(), { name: 'Error' }) }],
   ['a page with a route', { why: 'the page or its context has routes', route: true }],
+  ['a context with a route', { why: 'the page or its context has routes', contextRoute: true }],
+  ['a route hop left by a route removed before the failure', { why: 'the page or its context has routes or route hops', act: async page => {
+    page.emit('request', page.document()); await removedRoute(page); } }],
+  ['a page already on another document, with no commit', { why: 'not about:blank', act: page => { page.at = 'http://localhost/docs/other'; page.emit('request', page.document()); } }],
+  ['a page that crashed', { why: 'the page crashed or closed', act: page => { page.emit('request', page.document()); page.emit('crash'); } }],
+  ['a page that closed', { why: 'the page crashed or closed', act: page => { page.emit('request', page.document()); page.emit('close'); } }],
+  ['the same stall in Chromium', { why: 'the engine is chromium, not WebKit', engine: 'chromium' }],
   ['a planted control', { diag: { planted: true } }],
   ['evidence that could not be collected', { why: 'the evidence collection failed', diag: { plantEvidenceFault: true } }],
   ['a server error for the path', { why: 'not a finished, unaborted HTTP 200', server: { ...SERVER, matchingFirst: [served({ status: 500 })], matching: [served({ status: 500 })] } }],
@@ -127,11 +145,12 @@ const near = [
   ['a server record that does not cover the window', { why: 'does not cover the navigation', server: { ...SERVER, coversWindow: false } }],
   ['no server record', { why: 'no preview server record', server: { unavailable: 'no preview server record configured' } }],
 ];
-for (const [name, { why, act = page => page.emit('request', page.document()), error = stalled, route, diag = {}, server }] of near) {
+for (const [name, { why, act = page => page.emit('request', page.document()), error = stalled, route, contextRoute, engine, diag = {}, server }] of near) {
   test(`not retried: ${name}`, async t => {
     const { evidence, lines, reports } = await setUp(t, { server });
-    const original = error(), page = stallPage([page => { act(page); throw original; }, loads({})]);
+    const original = error(), page = stallPage([async page => { await act(page); throw original; }, loads({})], engine);
     if (route) await page.route('**/*.svg', async r => r.continue());
+    if (contextRoute) await page.context().route('**/*.svg', async r => r.continue());
     await assert.rejects(navigate(page, TARGET, undefined, { evidence, ...diag }), e => e === original);
     assert.equal(page.calls.length, 1, 'failed at once');
     assert.deepEqual(reports(), []);
@@ -173,12 +192,30 @@ test('the run allows a fixed number of retries: a matching stall past it fails w
   assert.equal(reports().at(-1).limit, 2);
 });
 
-test('two lanes stalling at once cannot both take the run\'s last retry', async t => {
-  const { evidence, reports } = await setUp(t, { stallRetryLimit: 1 });
-  const errors = [stalled(), stalled()], pages = errors.map(error => stallPage([stall(error), loads({})]));
+test('two lanes stalling at once cannot both take the run\'s last retry', { timeout: 5000 }, async t => {
+  // Every retry waits until both lanes have been classified, so the second lane decides while the first one's retry is
+  // still running: the count must be taken before the retry starts, not when it ends.
+  const classified = Promise.withResolvers();
+  const decided = l => l.startsWith('Navigation stall retry (#686): ') && /"outcome":"(retrying|not retried: run limit reached)"/.test(l);
+  const { evidence, reports } = await setUp(t, { stallRetryLimit: 1, onLine: (_, lines) => { if (lines.filter(decided).length >= 2) classified.resolve(); } });
+  const gated = response => async page => { await classified.promise; return loads(response)(page); };
+  const errors = [stalled(), stalled()], pages = errors.map(error => stallPage([stall(error), gated({})]));
   const results = await Promise.allSettled(pages.map(page => navigate(page, TARGET, undefined, { evidence })));
   assert.deepEqual(results.map(r => r.status).sort(), ['fulfilled', 'rejected']);
   assert.ok(errors.includes(results.find(r => r.status === 'rejected').reason));
   assert.deepEqual(pages.map(page => page.calls.length).sort(), [1, 2]);
   assert.equal(reports().filter(r => r.outcome === 'retrying').length, 1);
+});
+
+test('a stall that ends after its part\'s deadline is not retried', { timeout: 5000 }, async t => {
+  const { evidence, lines, reports } = await setUp(t);
+  const original = stalled(), past = Promise.withResolvers();
+  const page = stallPage([async page => { await past.promise; return stall(original)(page); }, loads({})]);
+  let navigation;
+  await assert.rejects(runPart('install links', () => { navigation = navigate(page, TARGET, undefined, { evidence }); return navigation; }, { timeoutMs: 20 }),
+    /browser part "install links" exceeded 20 ms/);
+  past.resolve();   // the stall the deadline cut short now ends, inside the part whose deadline has passed
+  await assert.rejects(navigation, e => e === original);
+  assert.equal(page.calls.length, 1); assert.deepEqual(reports(), []);
+  assert.ok(lines.includes('Navigation not retried (#686 stall signature not shown): the part\'s deadline has passed'));
 });

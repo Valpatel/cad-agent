@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium, webkit, expect } from './npm-context.mjs';
 import { builtSite, generatedDocument, startPreview } from './built-site.mjs';
-import { configureNavigation, fetchThrough, inLanes, navigate, navigationFailure, ownContexts, partHandler, watchRoutes } from './navigation.mjs';
+import { configureNavigation, fetchThrough, inLanes, navigate, navigationFailure, navigationRetries, ownContexts, partHandler, watchRoutes } from './navigation.mjs';
 import { folderMapPath } from '../../tools/site/publication.mjs';
 import { reducedHeroProblems, repositoryHeroProblems, homepageModelProblems, homepageViewerGateProblems, heroRecordingProblems, replayCardProblems, learningPictureProblems, homepageLateDrawProblems, resultImageMotionProblems } from './layout/motion.mjs';
 import { outlineEntryState, scrollOutline, sameSectionOutlineProblems, readerBoundaryProblems, readerOutlineClickProblems, readerOverflowProblems, treeEdgeProblems } from './layout/outline.mjs';
@@ -805,6 +805,12 @@ try {
     }],
   ];
   const { found, finished } = await inLanes(parts, { lanes: LANES, label: engine.name() });
+  // the run's classified stall retries (#686), counted in one place even when the run passes
+  const retries = navigationRetries();
+  console.log(`${engine.name()}: navigation stall retries (#686): ${retries.filter(r => r.outcome === 'retrying').length} retried, ` +
+    `${retries.filter(r => r.outcome === 'passed on retry').length} passed on retry, ${retries.filter(r => r.outcome === 'failed again on retry').length} failed again, ` +
+    `${retries.filter(r => r.outcome === 'not retried: run limit reached').length} refused at the run's limit` +
+    (retries.length ? '\n' + retries.map(r => `- ${r.outcome}: ${r.url} (${r.where ?? r.part ?? 'no part'}); first attempt evidence ${r.firstAttempt.receipt ?? 'in its evidence line'}`).join('\n') : ''));
   problems.push(...await stallControlProblems(parts, found, finished));
   for (const [i, list] of found.entries()) if (parts[i][0] !== STALL_CONTROL) problems.push(...list);
   assert.deepEqual(problems, []);

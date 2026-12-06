@@ -38,8 +38,9 @@ flowchart TD
   <tag>` when another session started it: `Signed: Codex (cloud review), agent a-x7k2m4qp, started by a-hbzba37b`.
   Being started by the author's session does not disqualify a reviewer; pushing does.
 - **A verdict counts only from a fresh tag that pushed nothing on the branch.** The merging session disregards a
-  verdict, and asks a fresh reviewer, when it is unsigned or signed without a tag, or when its tag (or its `started
-  by` tag's session acting as reviewer) pushed a commit on the PR's branch or wrote a fix the review accepts. A plain
+  verdict, and asks a fresh reviewer, when it is unsigned or signed without a tag, or when its tag pushed a commit on
+  the PR's branch or wrote a fix the review accepts (a pushing session that writes a review under another tag is still
+  the pusher). A plain
   merge of the base counts as a push. Commits carry no tag: the evidence is the `claim`, `checkpoint` and PR
   comments that say who pushed what.
 - **Limit:** author and reviewer agents may post through the same maintainer account, and tags are self-chosen. The

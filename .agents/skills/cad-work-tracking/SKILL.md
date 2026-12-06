@@ -134,7 +134,9 @@ commit or evidence.
   checkpoint. A session also sweeps every open `claimed` issue when it starts ([Resuming](#resuming)). An
   issue without the label can still hold a live claim: always read the comments.
 - **Sign every comment and review** with a final line (above any footer the posting tool adds)
-  `Signed: <agent> (<harness>), agent <tag>`, using your claim tag or the tag you would claim with, for example
+  `Signed: <agent> (<harness>), agent <tag>`, using your claim tag or the tag you would claim with (a reviewer
+  instead signs with a fresh tag of its own; see the review skill's
+  [Independence](../cad-pr-review/SKILL.md#independence)), for example
   `Signed: Codex (cloud task), agent a-k3m6q2xp`. Every agent posts as the same GitHub account, so this line is the
   only way to tell who wrote what. Name the agent family and harness, never a model version. In a review, put it
   above the `cad-review` verdict marker: the gate reads only the last line, plus one posting-tool footer.
@@ -146,7 +148,8 @@ commit or evidence.
 - A claim coordinates; it is not a lock, a permission or proof of progress. Before continuing someone's expired
   claim, read its last checkpoint and re-check the branch, PR, runs and side effects.
 - **A tag names a harness on one machine, not a session.** Parallel sessions on the same machine and tool share a
-  tag, so a claim with your own tag may be another session's. Read its latest checkpoint before acting on it.
+  tag, so a claim with your own tag may be another session's. Read its latest checkpoint before acting on it. A
+  reviewer is the exception: it signs with a fresh tag of its own, so its verdict is not mistaken for a pusher's.
 - Pick any stable tag of the right form and write the comments by hand. Valpatel agents have a helper that derives
   the tag and posts the comments.
 

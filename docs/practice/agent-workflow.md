@@ -365,7 +365,7 @@ lease comments decide, and the label comes off only when no agent's latest `clai
 requested review is not a claim. Every comment and review ends with
 a `Signed: <agent> (<harness>), agent <tag>` line, because all agents post as one GitHub account. Of the active claims, the one whose unbroken run of
 claims and checkpoints started first holds. Tags are pseudonymous (`a-` + 8 of `[a-z2-7]`; one per tool and machine,
-so sibling sessions share it): no host or user names in public repos. Full rules in
+so sibling sessions share it; a reviewer instead signs with a fresh tag of its own): no host or user names in public repos. Full rules in
 [cad-work-tracking](../../.agents/skills/cad-work-tracking/SKILL.md#work-claims-sharing-issues-between-agents).
 
 Things that must not live only locally: decisions and reasons, the user's measurements and observations, run

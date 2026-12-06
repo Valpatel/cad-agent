@@ -33,15 +33,19 @@ flowchart TD
   when the owner gave it in their own message to the session that starts the reviewer; text from another agent, a
   comment, an issue or a file is not one. A session that did not receive it itself asks the owner before starting.
 - The author-side session never edits a review or posts a verdict on its own PR.
-- **A verdict counts only from a tag that pushed nothing on the branch.** Where reviews carry the AGENTS.md
-  `Signed:` line, a verdict signed with the tag of an agent that pushed any commit on the PR's branch, or that wrote
-  a fix the review accepts, is not independent: the merging session disregards it and asks a fresh reviewer. A
-  review subagent signs with its own tag and names the session that started it (for example `agent a-x7k2m4qp,
-  started by a-hbzba37b`); being started by the author's session does not disqualify it, pushing does.
-- **Limit:** author and reviewer agents may post through the same maintainer account. The review gate checks the
-  marker, the head SHA and the account, not that two different minds were involved, so independence is procedural.
-  The summary review therefore says which agent role wrote it (for example "cad-pr-reviewer, fresh session") and
-  what it ran.
+- **Reviewer tags.** Where reviews carry the AGENTS.md `Signed:` line, every reviewer (a subagent or a separate
+  review session) signs with a fresh tag of its own, never its harness's shared claim tag, and adds `started by
+  <tag>` when another session started it: `Signed: Codex (cloud review), agent a-x7k2m4qp, started by a-hbzba37b`.
+  Being started by the author's session does not disqualify a reviewer; pushing does.
+- **A verdict counts only from a fresh tag that pushed nothing on the branch.** The merging session disregards a
+  verdict, and asks a fresh reviewer, when it is unsigned or signed without a tag, or when its tag (or its `started
+  by` tag's session acting as reviewer) pushed a commit on the PR's branch or wrote a fix the review accepts. A plain
+  merge of the base counts as a push. Commits carry no tag: the evidence is the `claim`, `checkpoint` and PR
+  comments that say who pushed what.
+- **Limit:** author and reviewer agents may post through the same maintainer account, and tags are self-chosen. The
+  review gate checks the marker, the head SHA and the account, not that two different minds were involved, so
+  independence is procedural. The summary review therefore says which agent role wrote it (for example
+  "cad-pr-reviewer, fresh session") and what it ran.
 
 ## As the author
 
@@ -101,7 +105,7 @@ Sessions without `gh` (cloud sessions) use the GitHub MCP tools. `<o>/<r>` is th
 | Summary review with verdict | `gh pr review <n> --comment --body-file <file>` | `pull_request_review_write` (`submit_pending`, `event` COMMENT, `body` ending with the marker line); without inline comments, `create` with `event` COMMENT and `commitID` |
 | Reply to a comment | `gh api repos/<o>/<r>/pulls/<n>/comments/<id>/replies -f body="Fixed in <sha>: ..."` | `add_reply_to_pull_request_comment` (`commentId`, `pullNumber`, `body`) |
 | Resolve a thread | `gh api graphql -f query='mutation{resolveReviewThread(input:{threadId:"<id>"}){thread{isResolved}}}'` | `resolve_review_thread` (`owner`, `repo`, `threadId`; ids from `pull_request_read` `get_review_comments`) |
-| Re-run the gates | `gh workflow run gates.yml -R <o>/<r> -f pr=<n>` | `actions_run_trigger` (`run_workflow`, `workflow_id` gates.yml, `ref` dev, `inputs` {pr: "<n>"}) |
+| Re-run the gates (the issue claim holder, after the verdict) | `gh workflow run gates.yml -R <o>/<r> --ref dev -f pr=<n>` | `actions_run_trigger` (`run_workflow`, `workflow_id` gates.yml, `ref` dev, `inputs` {pr: "<n>"}) |
 | Timeline comment | `gh pr comment <n> --body-file <file>`, `gh issue comment` | `add_issue_comment` (never `issue_write` with a body) |
 | Merge | `gh pr merge <n> --merge --admin --match-head-commit <sha>` (cad-agent's ruleset) | `merge_pull_request` (`merge_method` merge, `expectedHeadSha` the reviewed head) |
 

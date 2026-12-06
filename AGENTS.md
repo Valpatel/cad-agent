@@ -29,7 +29,9 @@ time, all as one GitHub account, so neither GitHub nor the gates can tell them a
 - End every issue or PR comment and review you post with a signature line, above any footer your posting tool adds:
   `Signed: <agent> (<harness>), agent <tag>`, for example `Signed: Codex (cloud task), agent a-k3m6q2xp`. Use your
   claim tag, or the tag you would claim with. Name the agent family and harness, never a model version. In a review,
-  put it above the verdict marker, which must stay the last line for the gate.
+  put it above the verdict marker, which must stay the last line for the gate. A verdict from a tag that pushed any
+  commit on the PR's branch does not count as independent
+  ([Independence](.agents/skills/cad-pr-review/SKILL.md#independence)).
 
 Other agent sessions use and change this repo at the same time, so:
 

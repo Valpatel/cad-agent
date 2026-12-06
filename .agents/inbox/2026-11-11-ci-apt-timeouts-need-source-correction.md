@@ -196,6 +196,11 @@ a wildcard, a cloud-brand inference or a retry. A successful job on Azure does n
 corrected path. Fresh ordinary CI and its recognized-input log remain separate evidence. Other unobserved profiles
 must still fail with bounded diagnostics, and this correction does not promise all future provisioning succeeds.
 
+**Update 2026-12-06 (#942).** After three exact regions (#869), the owner approved accepting any AWS region's
+Canonical EC2 mirror by one anchored pattern (`apt_mirror.EC2_MIRROR`): a two-letter area code, hyphenated
+lowercase words and a region number, http with the `/ubuntu/` path only. The observed URIs stay in `EC2S` as
+provenance. Every other refusal above is unchanged, and other providers or host shapes still need captured input.
+
 
 ## Retain the rejected source shape without admitting it
 

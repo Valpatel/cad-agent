@@ -91,7 +91,8 @@ function domSnapshot() {
  * inside the evidence collection). */
 export async function navigate(page, url, options, diag = {}) {
   try { return await navigateOnce(page, url, options, diag); }
-  catch (error) { return await retryClassifiedStall(error, () => navigateOnce(page, url, options, diag), url, diag); }
+  // the retry keeps a receipt of its own: a folder the caller gave holds the first attempt's
+  catch (error) { return await retryClassifiedStall(error, () => navigateOnce(page, url, options, { ...diag, evidence: undefined }), url, diag); }
 }
 
 /** One `page.goto` with its failure evidence: what `navigate` did before the classified retry (#686). */

@@ -91,6 +91,11 @@ test('a second stall in the same navigation fails with its own error and both re
   assert.equal(page.calls.length, 2, 'never a second retry');
   assert.deepEqual(reports().map(r => r.outcome), ['retrying', 'failed again on retry']);
   assert.equal(navigationFailure(second).error, second); assert.equal(navigationFailure(second).retryOf.error, first);
+  const retryReceipt = navigationFailure(second).receipt;
+  t.after(() => rm(retryReceipt, { recursive: true, force: true }));
+  assert.equal(navigationFailure(first).receipt, evidence);
+  assert.ok(retryReceipt && retryReceipt !== evidence, 'the retry keeps a receipt of its own; the first attempt\'s is not overwritten');
+  assert.equal(reports()[1].retryReceipt, retryReceipt);
   assert.equal(findings.length, 1);
   assert.match(findings[0], /^install links: a navigation failed, so this part stopped there: page\.goto: Timeout 30000ms exceeded\./);
   assert.match(findings[0], /this was the one classified stall retry \(#686\); the first attempt's evidence: /);

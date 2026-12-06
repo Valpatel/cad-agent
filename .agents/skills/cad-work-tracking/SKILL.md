@@ -135,8 +135,8 @@ commit or evidence.
   issue without the label can still hold a live claim: always read the comments.
 - **Sign every comment and review** with a final line (above any footer the posting tool adds)
   `Signed: <agent> (<harness>), agent <tag>`, using your claim tag or the tag you would claim with (a reviewer
-  instead signs with a fresh tag of its own; see the review skill's
-  [Independence](../cad-pr-review/SKILL.md#independence)), for example
+  instead signs with a fresh tag of its own; see "Independence" in the `cad-pr-review`
+  skill), for example
   `Signed: Codex (cloud task), agent a-k3m6q2xp`. Every agent posts as the same GitHub account, so this line is the
   only way to tell who wrote what. Name the agent family and harness, never a model version. In a review, put it
   above the `cad-review` verdict marker: the gate reads only the last line, plus one posting-tool footer.

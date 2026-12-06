@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Correct only observed hosted Ubuntu runner apt mirror/source profiles.
+"""Correct only recognized hosted Ubuntu runner apt mirror/source profiles.
 
 Prefer the registered Pilot Fiber HTTPS mirror outside Canonical's DNS failure
 scope. Keep Canonical fallbacks and all source/signature settings; reject unknown
@@ -17,8 +17,12 @@ import hashlib
 from urllib.parse import urlsplit
 
 AZURE = "http://azure.archive.ubuntu.com/ubuntu/"
-# Exact observed EC2 regional URIs only: other regions or cloud-branded hosts are not inferred.
-# Each was captured by the rejection diagnostic of a hosted full job:
+# Canonical's EC2 regional mirror for any AWS region name: a two-letter area code, one or more hyphenated
+# lowercase words, then the region number (us-east-1, ap-southeast-2, us-gov-west-1). Matched whole with
+# fullmatch, ASCII classes only: http, trailing slash, no userinfo, port, query or fragment (#942).
+EC2_MIRROR = re.compile(r"^http://[a-z]{2}(?:-[a-z]+)+-[0-9]{1,2}\.ec2\.archive\.ubuntu\.com/ubuntu/$")
+# Provenance: the regions hosted full jobs actually handed out, each captured by the rejection diagnostic
+# of the job named beside it before the pattern replaced this exact list (#869, #942).
 EC2S = ("http://us-east-2.ec2.archive.ubuntu.com/ubuntu/",  # job 131436221538 (2026-11-12)
         "http://us-west-2.ec2.archive.ubuntu.com/ubuntu/",  # job 140752603300 (2026-11-27)
         "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/")  # job 140825315655 (2026-11-28)
@@ -30,8 +34,14 @@ MIRROR = "mirror+file:/etc/apt/apt-mirrors.txt"
 SPLIT_SECURITY = "http://security.ubuntu.com/ubuntu"
 # Ubuntu Official Archive Mirrors: /ubuntu/+mirror/mirror.pilotfiber.com-archive.
 PREFERRED = "https://mirror.pilotfiber.com/ubuntu/"
-EXPECTED = {AZURE: "priority:1", PREFERRED: "priority:1", **{uri: "priority:1" for uri in EC2S},
-            ARCHIVE: "priority:2", SECURITY: "priority:3"}
+EXPECTED = {AZURE: "priority:1", PREFERRED: "priority:1", ARCHIVE: "priority:2", SECURITY: "priority:3"}
+
+
+def expected_priority(uri: str) -> str | None:
+    """The one priority a recognized mirror URI may carry, or None for any other URI."""
+    if EC2_MIRROR.fullmatch(uri):
+        return "priority:1"
+    return EXPECTED.get(uri)
 
 
 def mirror_profile(text: str) -> str:
@@ -161,10 +171,11 @@ def hosted_profile(path: Path, source: Path, codename: str) -> tuple[str, str, s
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         tokens = line.split()
-        if len(tokens) != 2 or EXPECTED.get(tokens[0]) != tokens[1] or tokens[0] in seen:
+        if len(tokens) != 2 or expected_priority(tokens[0]) != tokens[1] or tokens[0] in seen:
             raise ValueError("unexpected hosted runner mirror entry or priority; observed=" + mirror_profile(original))
         seen.add(tokens[0])
-    if seen not in [{primary, ARCHIVE, SECURITY} for primary in (AZURE, PREFERRED, *EC2S)]:
+    # Every entry passed the priority check, so exactly one priority:1 primary plus both fallbacks remains.
+    if len(seen) != 3 or not {ARCHIVE, SECURITY} <= seen:
         raise ValueError("runner mirror list lacks the expected Canonical HTTPS fallbacks; observed=" + mirror_profile(original))
     source_text = source.read_text()
     try:
@@ -172,7 +183,7 @@ def hosted_profile(path: Path, source: Path, codename: str) -> tuple[str, str, s
     except ValueError:
         print("Rejected Ubuntu source; observed=" + source_profile(source_text), file=sys.stderr)
         raise
-    primary = next(uri for uri in (AZURE, *EC2S, PREFERRED) if uri in seen)
+    (primary,) = seen - {ARCHIVE, SECURITY}
     return original, source_text, primary
 
 

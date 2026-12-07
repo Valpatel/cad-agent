@@ -839,7 +839,7 @@ sources:
   authors: []
   org: Xometry
   year: null
-  url: https://xometry.com/blog/3d-printing-vs-injection-molding-breakeven
+  url: https://www.xometry.com/resources/injection-molding/injection-molding-vs-3d-printing/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -877,6 +877,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 88683a7b649aadea
+  mirrors:
+  - https://xometry.com/blog/3d-printing-vs-injection-molding-breakeven
 - id: formlabs-low-volume-rapid-injection-molding-with-3d-printed
   kind: guide
   category: manufacturing-guides

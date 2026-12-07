@@ -742,7 +742,7 @@ sources:
   authors: []
   org: Xometry
   year: null
-  url: https://www.xometry.com/resources/3d-printing/3d-printing-vs-injection-molding-breakeven/
+  url: https://www.xometry.com/resources/injection-molding/injection-molding-vs-3d-printing/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -787,6 +787,8 @@ sources:
     redistribute: false
   used_for: []
   imported: 320e10ca22b2b9f8
+  mirrors:
+  - https://www.xometry.com/resources/3d-printing/3d-printing-vs-injection-molding-breakeven/
 - id: sfs-standards-store-asme-y14-5-2018-dimensioning-and
   kind: standard
   category: manufacturing-guides

@@ -1340,7 +1340,7 @@ sources:
   authors: []
   org: chiefdelphi.com
   year: null
-  url: https://www.chiefdelphi.com/t/520673
+  url: https://www.chiefdelphi.com/t/frc-orbit-1690-2026-robot-cad-release/520673
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1373,6 +1373,8 @@ sources:
       seen: U
   used_for: []
   imported: 28d89aa15f20059e
+  mirrors:
+  - https://www.chiefdelphi.com/t/520673
 - id: frc-2813-gear-heads-2026-cad
   kind: project
   category: assemblies
@@ -1380,7 +1382,7 @@ sources:
   authors: []
   org: chiefdelphi.com
   year: null
-  url: https://www.chiefdelphi.com/t/519883
+  url: https://www.chiefdelphi.com/t/frc-2813-gear-heads-2026-cad-release/519883
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1413,6 +1415,8 @@ sources:
       seen: U
   used_for: []
   imported: 25d77cfdb397230f
+  mirrors:
+  - https://www.chiefdelphi.com/t/519883
 - id: frc-359-2026-cad-and-q-and-a
   kind: project
   category: assemblies
@@ -1420,7 +1424,7 @@ sources:
   authors: []
   org: chiefdelphi.com
   year: null
-  url: https://www.chiefdelphi.com/t/521575
+  url: https://www.chiefdelphi.com/t/team-359-hawaiian-kids-2026-cad-release-q-a/521575
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1453,6 +1457,8 @@ sources:
       seen: U
   used_for: []
   imported: 31e303addfca03c9
+  mirrors:
+  - https://www.chiefdelphi.com/t/521575
 - id: frc-581-2026-cad-and-code
   kind: project
   category: assemblies
@@ -1460,7 +1466,7 @@ sources:
   authors: []
   org: chiefdelphi.com
   year: null
-  url: https://www.chiefdelphi.com/t/521762
+  url: https://www.chiefdelphi.com/t/581-blazing-bulldogs-2026-cad-and-code-release/521762
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1493,6 +1499,8 @@ sources:
       seen: U
   used_for: []
   imported: 45d35519a45a550e
+  mirrors:
+  - https://www.chiefdelphi.com/t/521762
 - id: frc-3928-neutrino-2026-cad
   kind: project
   category: assemblies
@@ -1500,7 +1508,7 @@ sources:
   authors: []
   org: chiefdelphi.com
   year: null
-  url: https://www.chiefdelphi.com/t/521183
+  url: https://www.chiefdelphi.com/t/team-3928-team-neutrino-2026-cad-release/521183
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1533,6 +1541,8 @@ sources:
       seen: U
   used_for: []
   imported: 302fa3742334cfef
+  mirrors:
+  - https://www.chiefdelphi.com/t/521183
 - id: mbhs-flywheel-calculations-whitepaper
   kind: paper
   category: design-guides

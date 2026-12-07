@@ -10090,6 +10090,19 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 </details>
 
 <details>
+<summary><code>tests/repo/evaluation/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-tests/d-repo/d-evaluation/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/tests/repo/evaluation/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `tests/repo/evaluation` |
+
+</details>
+
+<details>
 <summary><code>tests/review/README.md</code> — 1 folders</summary>
 
 [Published folder map](https://cad-agent.valpatel.com/repo/folders/d-tests/d-review/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/tests/review/README.md)

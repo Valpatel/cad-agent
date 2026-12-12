@@ -20,7 +20,7 @@ def design_inputs(dossier: Any, sid: str) -> Inputs:
     names = {card.id for card in sec.parts}
     section = sec.to_dict()
     section["parts"] = {c.id: replace(c, status="draft").to_dict() for c in sec.parts}
-    inputs = {"section": digest_of(section)}
+    inputs: Inputs = {"section": digest_of(section)}
     pending = list(sec.requirements)
     while pending:
         rid = pending.pop()
@@ -43,6 +43,7 @@ def _geometry(dossier: Any, sid: str, ev: Any, inputs: Inputs) -> set:
     names = {c.id for c in dossier.sections[sid].parts}
     geo = ev.geometry or {}
     parts = geo.get("parts") or {}
+    inputs["geometry"] = digest_of({k: geo[k] for k in ("schema", "units") if k in geo}) if geo else None
     fasteners = {k: v for k, v in (geo.get("fasteners") or {}).items()
                  if names.intersection((v.get("clamps"), v.get("into")))}
     for name in names:
@@ -60,6 +61,8 @@ def _geometry(dossier: Any, sid: str, ev: Any, inputs: Inputs) -> set:
     names.update(fasteners)
     names.update(i["key"] for k in list(names) for i in (parts.get(k) or fasteners.get(k) or {}).get("instances") or []
                  if i.get("key"))
+    names.update(k for k, v in (geo.get("cavities") or {}).items() if v.get("part") in names)
+    # The independent actor check is live policy, evaluated separately even for legacy decisions.
     cfg = dossier.gates
     inputs["conditions"] = digest_of(replace(
         cfg, require_separate_reviewer=True, grounded=[p for p in cfg.grounded if p in names],
@@ -121,7 +124,9 @@ def snapshot(dossier: Any, sid: str, ev: Any, reviewed: Optional[Inputs] = None)
         v = ev.gates.get(g)
         expected = ev.expected.get(g, {})
         inputs["gate:" + g] = digest_of({
-            "gate": v.get("gate"), "pass": v.get("pass"), "options": expected.get("options"),
+            "schema": v.get("schema"), "gate": v.get("gate"), "pass": v.get("pass"),
+            "options": expected.get("options"), "used_options": (v.get("inputs") or {}).get("options"),
+            "limits": v.get("limits"),
             "extra": (expected.get("declarations") or {}).get("extra"),
             "checks": _gate_rows(v, "checks", names), "findings": _gate_rows(v, "findings", names),
         }) if v else None
@@ -140,9 +145,11 @@ def compare(record: Mapping[str, Any], dossier: Any, ev: Any, *, submitting: boo
     if not isinstance(was, Mapping) or ev is None:
         return {"state": "unresolved", "reason": "review inputs unavailable"}
     now = snapshot(dossier, record["section"], ev, None if submitting else was)
+    required = record.get("signed_off")
     missing = sorted(k for k in set(was) | set(now)
-                     if (now.get(k) is None and (record.get("signed_off") or was.get(k) is not None))
-                     or (k in was and was[k] is None and record.get("signed_off")))
+                     if (k in now and now[k] is None and (required or was.get(k) is not None))
+                     or (k in was and was[k] is None and required)
+                     or (k not in now and k.startswith(("gate:", "view:"))))
     if missing:
         return {"state": "unresolved", "reason": "unavailable evidence for " + ", ".join(missing)}
     changed = sorted(k for k in set(was) | set(now) if k not in was or k not in now or now[k] != was[k])

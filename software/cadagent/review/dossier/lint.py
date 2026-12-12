@@ -356,8 +356,11 @@ def configured_check_state(root: Path, check: Any, *,
     if inputs is not None:
         from cadagent.review.gates.verdict import digest_of
         try:
-            inputs[check.id] = digest_of({"file": check.file, "pass_keys": check.pass_keys, "data": data})
-        except ValueError:
+            from cadagent.review.packet import file_sha256
+            evidence = {name: file_sha256(root / name) for name in check.evidence}
+            inputs[check.id] = digest_of({"file": check.file, "pass_keys": check.pass_keys,
+                                          "data": data, "evidence": evidence})
+        except (OSError, ValueError):
             inputs[check.id] = None
     for key in check.pass_keys:
         found, value = lookup(data, key)
@@ -899,6 +902,9 @@ class _Linter:
                 info["binding"] = {**result, "schema": binding.SCHEMA, "actor": latest.actor, "record": latest.file}
                 if result["state"] != "current":
                     info["record"] = None
+            elif latest.data.get("schema") == REVIEW_SCHEMA:
+                info["binding"] = {"schema": REVIEW_SCHEMA, "state": "historical", "actor": latest.actor,
+                                   "record": latest.file, "reason": "v1 covers geometry only"}
             if stale(latest):
                 changed = stale(latest)
                 info["invalidated"] = {"record": latest.file, "date": latest.date, "signed_off": latest.signed_off,
@@ -960,8 +966,7 @@ class _Linter:
         if r.data:
             problems = [p for p in check_record(r.data, dossier=self.d, geometry=self.ev.geometry,
                                                 packet=self.ev.packets.get(r.section), require_separate_reviewer=False)
-                        # _reviews compares the original views once, even after a partial re-render.
-                        if p.code != "inputs-unresolved" and p.code not in self._skips(r)]
+                        if p.code not in self._skips(r)]
             if problems:
                 # a sign-off that fails the checks does not count; a change request still does (it voids an earlier
                 # sign-off of the same geometry: an incomplete objection is still an objection)
@@ -1116,7 +1121,9 @@ class _Linter:
 # check_record codes the lint does not apply to a record read from a file: those it reports itself (an open
 # decision: signoff-open-decision) and those that judge the packet at submission time, which a packet rendered again
 # later (another view set, other gates) cannot (`--submit` checks them)
-LINT_SKIPS = ("open-decision", "packet", "packet-stale", "below-gated", "unknown-view", "unknown-measurement")
+# _reviews separately checks the original input set, even after a partial re-render.
+LINT_SKIPS = ("open-decision", "packet", "packet-stale", "below-gated", "unknown-view", "unknown-measurement",
+              "inputs-unresolved")
 
 
 def _traced_in(rec: Optional[Review], rid: str) -> bool:

@@ -64,7 +64,7 @@ def render_packet(root: Path, section: str = "S1") -> Dict[str, Any]:
         (target / v["file"]).write_bytes(b"\x89PNG stand-in " + v["id"].encode())
         v["sha256"] = pk.file_sha256(target / v["file"])
     m["rendered"] = len(m["views"])
-    pk.write_manifest(m, target)
+    pk.finish_packet(m, target, load_project(root))
     return m
 
 
@@ -414,7 +414,7 @@ def test_a_record_says_where_its_hashes_were_made_and_a_platform_change_is_named
     assert problems == [], [str(p) for p in problems]
     written = json.loads(path.read_text())
     assert written["bundle"] == {"hash_platform": arm} and validate_record(rec) == []
-    assert set(written) <= EARLIER_KEYS                      # an earlier release still reads the record
+    assert set(written) <= EARLIER_KEYS                      # no extra top-level keys across versions
     # a record filled in without the template's bundle gets the current build's platform at submission
     bare = {k: v for k, v in fill(tpl).items() if k != "bundle"}
     assert submit_record(project, "S1", bare, reviewer="reviewer", write=False)[1]["bundle"] == {"hash_platform": arm}
@@ -822,3 +822,191 @@ def test_a_component_declared_not_drawn_after_a_sign_off_voids_it(project):
     res = lint_project(project)
     assert res.sections["S1"]["status"] == "signed_off" and "review-stale" not in res.codes()
     assert "type" in codes(validate_record({**saved, "not_drawn": "spring"}))
+
+
+def test_review_tracks_requirement_revisions_across_readers(project, monkeypatch, capsys, tmp_path_factory):
+    """The same identifier cannot carry an approval across a change of intent (#905)."""
+    root = Path(project.root)
+    review = fill(template(project))
+    answer = root / "answer.json"
+    answer.write_text(json.dumps(review))
+    monkeypatch.setenv("CAD_AGENT_ACTOR", "reader")
+    submit = ["review-section", "S1", "--project", str(root), "--submit", str(answer)]
+    assert main(submit) == 0
+    capsys.readouterr()
+
+    def read(folder):
+        rc = main(["dossier", "--json", "--min-status", "signed_off", "--project", str(folder)])
+        status = json.loads(capsys.readouterr().out)
+        assert status == json.loads((folder / "exports/dossier-status.json").read_text())
+        return rc, status["sections"]["S1"]
+
+    assert read(root)[0] == 0
+    render_packet(root)
+    copied = shutil.copytree(root, tmp_path_factory.mktemp("reader") / "portable")
+    assert read(copied)[0] == 0
+    f = copied / "dossier/project.yaml"
+    f.write_text(f.read_text().replace("Holds two balls", "Holds six balls"))
+    # Building a site must not copy the green verdict from yesterday's status file.
+    assert main(["site", "--project", str(copied)]) == 0
+    capsys.readouterr()
+    page = (copied / "site/review/section-s1.html").read_text()
+    rc, row = read(copied)
+    assert rc == 1 and row["status"] == "gated" and not row["review"]
+    assert row["binding"]["state"] == "stale" and "requirement:R1" in row["binding"]["reason"]
+    assert row["binding"]["reason"] in page and "review stale" in page
+    assert render_packet(copied)["section"]["binding"] == row["binding"]
+    exported = write_bundle(load_project(copied), "S1")
+    assert exported["section"]["binding"] == row["binding"]
+    saved = json.loads((copied / exported["dir"] / "status.json").read_text())["section"]
+    assert saved["status"] == row["status"] and saved["binding"] == row["binding"]
+    submit[3] = str(copied)
+    assert main(submit) == 1
+    assert "requirement:R1" in capsys.readouterr().out
+    answer.write_text(json.dumps(fill(template(load_project(copied)))))
+    assert main(submit) == 0
+    capsys.readouterr()
+    assert read(copied)[1]["binding"]["state"] == "current"
+
+
+@pytest.mark.parametrize("change, key", [
+    (lambda p: p["requirements"][0].update(text="Hold 2 kg"), "requirement:R1"),
+    (lambda p: p["requirements"][0].update(verify_by="test"), "requirement:R1"),
+    (lambda p: p["requirements"][0].update(checks=[]), "requirement:R1"),
+    (lambda p: p["requirements"][0].update(status="waived", rationale="Prototype"), "requirement:R1"),
+    (lambda p: p["gates"].update(ignore_pairs=[{"parts": ["base", "lid"], "reason": "fixture"}]), "conditions"),
+])
+def test_changed_conditions_require_another_review(project, change, key):
+    old = fill(template(project))
+    assert submit_record(project, "S1", old, reviewer="reader")[2] == []
+    files = base_files()
+    change(files["project.yaml"])
+    write(Path(project.root), files)
+    row = lint_project(project).sections["S1"]
+    assert row["binding"]["state"] == "stale" and key in row["binding"]["reason"]
+    assert not row["review"] and row["status"] != "signed_off"
+    assert "inputs-stale" in codes(submit_record(project, "S1", old, reviewer="reader")[2])
+
+
+def test_independent_section_and_mapping_order_leave_the_review_current(project):
+    path, rec, problems = submit_record(project, "S1", fill(template(project)), reviewer="reader")
+    assert not problems
+    files = base_files()
+    files["project.yaml"]["requirements"].append({"id": "R3", "text": "A separate task", "verify_by": "test"})
+    files["sections/other.yaml"] = {"id": "S2", "title": "Remote", "purpose": "Test", "requirements": ["R3"]}
+    write(Path(project.root), {n: dict(reversed(list(v.items()))) for n, v in files.items()})
+    row = lint_project(project).sections["S1"]
+    assert row["binding"]["state"] == "current" and row["status"] == "signed_off"
+    files["project.yaml"]["requirements"][-1]["text"] = "New goal for S2"
+    write(Path(project.root), files)
+    assert lint_project(project).sections["S1"]["binding"] == row["binding"]
+    # A legacy reviewer record remains readable. A new submit must never invent its missing inputs.
+    legacy = {**rec, "schema": "cad-agent.review/1", "packet": {}}
+    path.write_text(json.dumps(legacy))
+    files["project.yaml"]["requirements"][0]["text"] = "Edits unbound by v1"
+    write(Path(project.root), files)
+    assert lint_project(project).sections["S1"]["status"] == "signed_off"
+    assert "schema" in codes(submit_record(project, "S1", legacy, reviewer="reader")[2])
+    path.with_name(path.stem + "-2.json").write_text(json.dumps(rec))
+    assert lint_project(project).sections["S1"]["status"] == "gated"  # no fallback to v1
+
+
+@pytest.mark.parametrize("kind, state, key", [
+    ("instance", "stale", "part:ball"),
+    ("measurement", "stale", "gate:wall"),
+    ("gone", "unresolved", "gate:wall"),
+    ("image", "unresolved", "view:solid-iso"),
+    ("corrupt", "unresolved", "view:solid-iso"),
+    ("manifest", "unresolved", "checklist"),
+])
+def test_review_checks_the_actual_evidence(project, kind, state, key):
+    old = fill(template(project))
+    assert submit_record(project, "S1", old, reviewer="reader")[2] == []
+    root = Path(project.root)
+    exports = root / "exports"
+    wall = exports / "gates/wall.json"
+    image = exports / "review/S1/solid-iso.png"
+    if kind == "instance":
+        g = geometry()
+        g["parts"]["ball"]["instances"][0]["sha256"] = "e" * 64
+        (exports / "dossier-geometry.json").write_text(json.dumps(g))
+    elif kind == "measurement":
+        v = json.loads(wall.read_text())
+        v["checks"] = [{"id": "min", "parts": ["hopper"], "status": "pass", "evidence": {"wall_mm": 9.1}}]
+        wall.write_text(json.dumps(v))
+    elif kind == "gone":
+        wall.unlink()
+    elif kind == "manifest":
+        (image.parent / "manifest.json").unlink()
+    elif kind == "image":
+        image.unlink()
+    else:
+        image.write_bytes(b"damage")
+    row = lint_project(project).sections["S1"]
+    assert row["status"] != "signed_off" and not row["review"]
+    assert row["binding"]["state"] == state and key in row["binding"]["reason"]
+    assert "inputs-" + state in codes(submit_record(project, "S1", old, reviewer="reader")[2])
+
+
+def test_configured_check_binds_passing_measurements_and_units(tmp_path):
+    files = base_files()
+    files["project.yaml"]["requirements"][0]["checks"].append("drop")
+    make_project(tmp_path, files, geometry(), checks_yaml="  checks:\n    - {id: drop, file: exports/drop.json}\n")
+    output = tmp_path / "exports/drop.json"
+    output.write_text('{"pass":true,"travel":2,"units":"mm"}')
+    render_packet(tmp_path)
+    p = load_project(tmp_path)
+    old = fill(template(p))
+    assert not submit_record(p, "S1", old, reviewer="reader")[2]
+    output.write_text('{ "units":"mm", "travel":2, "pass":true }')
+    assert lint_project(p).sections["S1"]["binding"]["state"] == "current"
+    output.write_text('{"pass":true,"travel":2,"units":"in"}')
+    row = lint_project(p).sections["S1"]
+    assert "check:drop" in row["binding"]["reason"] and row["status"] == "gated"
+    output.unlink()
+    assert lint_project(p).sections["S1"]["binding"]["state"] == "unresolved"
+    damaged = copy.deepcopy(old)
+    damaged["packet"].pop("inputs")
+    assert "inputs" in codes(submit_record(p, "S1", damaged, reviewer="reader")[2])
+
+
+def test_packet_reports_the_result_after_images_are_restored(project):
+    root = Path(project.root)
+    assert not submit_record(project, "S1", fill(template(project)), reviewer="reader")[2]
+    image = root / "exports/review/S1/solid-iso.png"
+    image.unlink()
+    assert lint_project(project).sections["S1"]["binding"]["state"] == "unresolved"
+    restored = render_packet(root)
+    assert restored["section"]["status"] == "signed_off"
+    assert restored["section"]["binding"] == lint_project(project).sections["S1"]["binding"]
+    assert pk.project_packet_stale(restored, root) is None
+
+
+def test_edited_measurements_and_broken_views_cannot_support_a_review(project):
+    root = Path(project.root)
+    assert not submit_record(project, "S1", fill(template(project)), reviewer="reader")[2]
+    packet = render_packet(root)
+    old = fill(template(project))
+    packet["measurements"]["gates"]["wall"]["section_checks"] = [{"id": "unexpected", "status": "pass"}]
+    pk.write_manifest(packet, root / "exports/review/S1")
+    assert not lint_project(project).sections["S1"]["review"]
+    assert "inputs-stale" in codes(submit_record(project, "S1", old, reviewer="reader")[2])
+    assert "packet-stale" in codes(submit_record(project, "S1", fill(template(project)), reviewer="reader")[2])
+    packet["views"] = [None]
+    pk.write_manifest(packet, root / "exports/review/S1")
+    assert lint_project(project).sections["S1"]["binding"]["state"] == "unresolved"
+
+
+def test_later_nonmatching_v1_record_cannot_hide_a_stale_decision(project):
+    path, rec, problems = submit_record(project, "S1", fill(template(project)), reviewer="reader")
+    assert not problems
+    legacy = {**rec, "schema": "cad-agent.review/1", "actor": "legacy",
+              "packet": {}, "hashes": {**rec["hashes"], "hopper": "0" * 64}}
+    path.with_name(path.stem + "-2.json").write_text(json.dumps(legacy))
+    assert lint_project(project).sections["S1"]["binding"]["actor"] == "reader"
+    files = base_files()
+    files["project.yaml"]["requirements"][0]["text"] = "New contract"
+    write(Path(project.root), files)
+    row = lint_project(project).sections["S1"]
+    assert row["binding"]["state"] == "stale" and "requirement:R1" in row["binding"]["reason"]
+    assert row["status"] == "gated" and row["review"] is None

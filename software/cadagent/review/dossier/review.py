@@ -7,7 +7,7 @@ one place and checks what comes back:
   YAML, the gate verdicts and lint rows for its parts, the review packet (manifest and images), the checklist, the
   decisions to judge and requirements to trace, the diff since the last sign-off, and a record template.
 * ``validate_record`` checks a **reviewer record** (``dossier/reviews/<section>-<date>.json``, schema
-  ``cad-agent.review/1``) on its own: every field, every answer with its evidence, and that a sign-off is
+  ``cad-agent.review/2`` or historical ``cad-agent.review/1``) on its own: every field, every answer with its evidence, and that a sign-off is
   consistent (no blocking finding, no bad or unclear answer, every requirement traced). The dossier lint runs it on
   every record.
 * ``check_record`` checks a record against the project as it is now: the hashes are the current build's, the
@@ -36,6 +36,8 @@ from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple, Union
 
 from cadagent.review.evidence import hash_platform_note, record_hash_platform
+
+from . import binding
 
 RECORD_SCHEMA = "cad-agent.review/1"
 BUNDLE_SCHEMA = "cad-agent.review-bundle/1"
@@ -87,8 +89,17 @@ def validate_record(data: Any) -> List[Problem]:
 
     if not isinstance(data, Mapping):
         return [Problem("not-an-object", "a reviewer record is a JSON object")]
-    if data.get("schema") != RECORD_SCHEMA:
-        bad("schema", f"`schema` must be {RECORD_SCHEMA!r}, got {data.get('schema')!r}")
+    bound = data.get("schema") == binding.SCHEMA
+    if not bound and data.get("schema") != RECORD_SCHEMA:
+        bad("schema", f"`schema` must be {binding.SCHEMA!r} or {RECORD_SCHEMA!r}, got {data.get('schema')!r}")
+    if bound:
+        inputs = binding.reviewed_inputs(data)
+        if (not isinstance(inputs, Mapping) or not {"section", "conditions", "checklist"} <= inputs.keys()
+                or any(not isinstance(k, str) or not k or
+                       (v is not None and not (isinstance(v, str) and _SHA_RE.fullmatch(v))) for k, v in inputs.items())):
+            bad("inputs", "expected the section input digests from the review bundle")
+        elif data.get("signed_off") and not any(k.startswith("view:") for k in inputs):
+            bad("inputs", "a sign-off needs the reviewed packet images")
     for key in REQUIRED:
         if key not in data:
             bad("missing", f"`{key}` is missing")
@@ -371,7 +382,7 @@ def section_not_drawn(dossier: Any, section: str, geometry: Optional[Mapping[str
 
 def check_record(data: Mapping[str, Any], *, dossier: Any, geometry: Optional[Mapping[str, Any]],
                  packet: Optional[Mapping[str, Any]] = None, packet_stale: Optional[str] = None,
-                 section_status: Optional[str] = None,
+                 section_status: Optional[str] = None, evidence: Any = None,
                  require_separate_reviewer: Optional[bool] = None) -> List[Problem]:
     """Check a record against the project as it is now (on top of ``validate_record``). ``packet`` is the section's
     review packet manifest (``None``: not rendered) and ``packet_stale`` why it is not current evidence (None when
@@ -398,6 +409,10 @@ def check_record(data: Mapping[str, Any], *, dossier: Any, geometry: Optional[Ma
     if dossier is None or sid not in dossier.sections:
         bad("section", f"section {sid!r} is not in the dossier")
         return out
+    if data.get("schema") == binding.SCHEMA and not out:
+        result = binding.compare(data, dossier, evidence, submitting=True)
+        if result["state"] != "current":
+            bad("inputs-" + result["state"], result["reason"] + ". Generate a fresh bundle and review again.")
     sign = data.get("verdict") == "sign_off"
     if geometry is None:
         bad("geometry", "no geometry record: nothing is built, so nothing can be reviewed")
@@ -729,7 +744,8 @@ def record_template(p: _Project, section: str, packet: Optional[Mapping[str, Any
         reqs.append({"id": rid, "text": r.text if r else "", "verify_by": r.verify_by if r else "",
                      "status": row.get("status", ""), "checks": list(r.checks) if r else [],
                      "traced": None, "evidence": ""})
-    out = {"schema": RECORD_SCHEMA, "section": section, "date": "", "timestamp": "", "actor": "",
+    out = {"schema": binding.SCHEMA, "packet": {"inputs": binding.snapshot(d, section, p.evidence)},
+           "section": section, "date": "", "timestamp": "", "actor": "",
            "verdict": None, "signed_off": None,
            "hashes": {k: v for k, v in current_hashes(d, section, p.geometry).items()},
            "checklist": checklist, "decisions": decisions, "requirements": reqs, "findings": [],
@@ -828,6 +844,9 @@ def write_bundle(project: Any, section: str, bundle_dir: Union[str, Path, None] 
     blockers = []
     if stale:
         blockers.append(f"packet: {stale}")
+    missing = [k for k, v in template["packet"]["inputs"].items() if v is None]
+    if missing:
+        blockers.append("unavailable evidence for " + ", ".join(missing))
     status = lint_row.get("status", "")
     if status in ("draft", "built"):
         blockers.append(f"the section is {status}: " + "; ".join(lint_row.get("blocked_by") or [])[:400])
@@ -859,6 +878,8 @@ def write_bundle(project: Any, section: str, bundle_dir: Union[str, Path, None] 
         "submit": f"CAD_AGENT_ACTOR=<you> cad-agent review-section {section} --submit <your record.json>",
         "physical_fit_verified": False,
     }
+    if "binding" in lint_row:
+        manifest["section"]["binding"] = lint_row["binding"]
     (out / "PROMPT.md").write_text(_prompt(manifest, template))
     manifest["files"]["PROMPT.md"] = _sha_file(out / "PROMPT.md")
     (out / "bundle.json").write_text(json.dumps(manifest, indent=1) + "\n")
@@ -930,7 +951,7 @@ def _prompt(m: Mapping[str, Any], template: Mapping[str, Any]) -> str:
         "   is the question's `bad_answer`, no decision missing an alternative and every requirement traced;",
         "   otherwise `changes_requested` with at least one finding. Leave `actor`, `date` and `timestamp` empty.",
         "",
-        "Submit it (this checks the hashes against the current build and stamps your actor, the time and the",
+        "Keep `packet.inputs` unchanged. Submit it (this checks the inputs and stamps your actor, time and",
         "commit):",
         "",
         "```bash",
@@ -986,14 +1007,17 @@ def submit_record(project: Any, section: str, record: Union[str, Path, Mapping[s
     t = (now or _now()).astimezone(_dt.timezone.utc).replace(microsecond=0)
     packet, stale, pdir = _packet(p, section)
     parts = [c.id for c in p.dossier.sections[section].parts]
+    if data.get("schema") != binding.SCHEMA:
+        return None, data, [Problem("schema", "a new review needs a /2 template. Generate a fresh review bundle.")]
     rec = dict(data)
     rec.update({
-        "schema": RECORD_SCHEMA, "section": section, "actor": who or "unknown",
+        "section": section, "actor": who or "unknown",
         "date": t.strftime("%Y-%m-%d"), "timestamp": t.strftime("%Y-%m-%dT%H:%M:%SZ"),
         "signed_off": data.get("verdict") == "sign_off" if data.get("signed_off") is None else data["signed_off"],
         "build_actors": part_actors(p.geometry, parts),
         "commit": head_commit(p.root),
-        "packet": {"manifest": _rel(pdir / "manifest.json", p.root), "section_hash": (packet or {}).get("section_hash"),
+        "packet": {"manifest": _rel(pdir / "manifest.json", p.root), "inputs": binding.reviewed_inputs(data),
+                   "section_hash": (packet or {}).get("section_hash"),
                    "sha256": _sha_file(pdir / "manifest.json") if packet is not None else None, "stale": stale},
         "toolkit": _toolkit_version(),
         "physical_fit_verified": False,
@@ -1008,7 +1032,7 @@ def submit_record(project: Any, section: str, record: Union[str, Path, Mapping[s
             rec.pop(key)
     status = (p.lint.sections.get(section) or {}).get("status") if p.lint is not None else None
     problems = mismatch + check_record(rec, dossier=p.dossier, geometry=p.geometry, packet=packet,
-                                       packet_stale=stale, section_status=status)
+                                       packet_stale=stale, section_status=status, evidence=p.evidence)
     if problems or not write:
         return None, rec, problems
     d = Path(project.dossier).parent / "reviews"

@@ -576,6 +576,14 @@ Tabs can locate parts for welding. What locates the finished assembly? Suppose a
 after welding. Mark which operation creates datum A on the pad and which other features locate the hole pattern.
 Give the inspector the drawing revision, limits, measurement method and stage for each check.
 
+```mermaid
+flowchart TD
+  A["Frame aligned in the welding fixture"] --> B{"Has the pad been milled<br/>and datum A established?"}
+  B -->|No| C["Record fit-up only<br/>Finished fit unverified"]
+  B -->|Yes| D["Measure the mounting holes<br/>from the drawing datums"]
+  D --> E["After coating, check fit<br/>with the mating plate or gauge"]
+```
+
 | Stage | Evidence to keep |
 |---|---|
 | Fit-up | Check alignment and gaps in the fixture before the joint becomes inaccessible. |

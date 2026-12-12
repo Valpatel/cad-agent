@@ -1,0 +1,16 @@
+{
+  "max_outer_mm": [
+    45,
+    35,
+    22
+  ],
+  "min_wall_mm": 1.6,
+  "process": "FDM PETG",
+  "drop_target_m": 1,
+  "drop_surface": "plywood over concrete",
+  "drop_orientations": [
+    "face",
+    "edge",
+    "corner"
+  ]
+}

@@ -1,0 +1,18 @@
+{
+  "plate_mm": [80, 50],
+  "cup_service_mm": [[0, 15, 12, 20], [68, 15, 12, 20]],
+  "panels": {
+    "P1": {"size_mm": [30, 30], "dim_day_uj": 1000000},
+    "P2": {"size_mm": [36, 30], "dim_day_uj": 1600000}
+  },
+  "boards": {
+    "C1": {"size_mm": [16, 26], "min_capacitance_mf": 400},
+    "C2": {"size_mm": [20, 26], "min_capacitance_mf": 600}
+  },
+  "charged_mv": 3000,
+  "cutoff_mv": 2000,
+  "night_s": 43200,
+  "idle_uw": 10,
+  "double_flash_uj": 200,
+  "interval_choices_s": [5, 10, 20]
+}

@@ -1,16 +1,19 @@
-# Standard evaluation corpus
+# Interview controls
 
-Versioned [jobs](jobs/README.md), controller-only references and deterministic grading inputs for [the evaluation controller](../../../tools/evaluation/README.md). Subject preparation copies only the task and `input.json`.
+Each file is one passing submission for a [design problem](../../../docs/problems/README.md). Keep these answers with the interviewer. The [grader](../../../tools/evaluation/README.md) recomputes requirements independently.
+
+| Answer | Checks exercised |
+|---|---|
+| [solar-window-light.json](solar-window-light.json) | Fit and night energy |
+| [connector-breakout.json](connector-breakout.json) | Connector pin graph |
+| [lid-rib-clearance.json](lid-rib-clearance.json) | Geometry and movement |
+| [snapfit-sizing.json](snapfit-sizing.json) | Strain and force |
 
 ```mermaid
 flowchart LR
-    J[jobs] --> P[subject prompt and input]
-    J --> R[controller references]
+    A[Reference] --> T[Regression test]
+    B[Seeded defect] --> T
+    T --> G[Grader]
 ```
 
-## Candidate catalog
-
-[candidates.yaml](candidates.yaml) is the non-executable planning index: existing v1 jobs are linked, while
-original candidate briefs record difficulty, inputs, success criteria, artifacts, sources and limits. It does
-not qualify a grader or start a model. See [catalog contract and promotion](../../../docs/practice/standard-evaluation.md#candidate-task-catalog)
-before selecting or adding a task. Never expose this whole controller index or its references to a subject.
+[Shared fixtures](../README.md)

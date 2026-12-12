@@ -22,6 +22,7 @@ flowchart TD
 | [fasteners/](fasteners/README.md) | Fastener geometry and assembly illustrations. |
 | [fea/](fea/README.md) | Finite-element study pictures. |
 | [formulas/](formulas/README.md) | Formula and vector illustrations. |
+| [problems/](problems/README.md) | Design interview sketches and stills. |
 | [gates/](gates/README.md) | Gate/evidence diagrams and pictures. |
 | [gyropup/](gyropup/README.md) | Product-derived historical engineering pictures. |
 | [hero/](hero/README.md) | README/banner/badge art and source/provenance records. |

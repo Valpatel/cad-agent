@@ -8,14 +8,14 @@ import yaml
 from tests.repo.test_areas import load_areas
 
 ROOT = Path(__file__).resolve().parents[2]
-FIXTURES = ROOT / 'tests/fixtures/evaluation'
+PROBLEMS = ROOT / 'docs/problems'
 FIELDS = {'id', 'version', 'status', 'domain', 'area', 'difficulty', 'job_manifest', 'prompt',
           'required_inputs', 'success_criteria', 'artifacts', 'limits', 'sources'}
 SLUG = re.compile(r'^[a-z0-9]+(?:-[a-z0-9]+)*$')
 
 
 def catalog():
-    return load_areas((FIXTURES / 'candidates.yaml').read_text())
+    return load_areas((ROOT / 'tools/evaluation/candidates.yaml').read_text())
 
 
 def test_catalog_fields_sources_and_domain_vocabulary():
@@ -53,12 +53,12 @@ def test_candidates_cannot_masquerade_as_runnable_jobs():
             assert task['job_manifest'] is None
             assert isinstance(task['prompt'], str) and task['prompt'].strip()
             assert all(task[field] for field in ('required_inputs', 'success_criteria', 'artifacts'))
-            assert not (FIXTURES / 'jobs' / task['id']).exists(), 'promote explicitly, not by shadowing a job'
+            assert not (PROBLEMS / task['id'] / 'job.json').exists(), 'promote explicitly, not by shadowing a job'
         else:
             assert task['prompt'] is None, 'existing job prompt must not acquire a second authority'
             assert all(task[field] == [] for field in ('required_inputs', 'success_criteria', 'artifacts'))
-            assert task['job_manifest'] == f"jobs/{task['id']}/job.json"
-            manifest = json.loads((FIXTURES / task['job_manifest']).read_text())
+            assert task['job_manifest'] == f"docs/problems/{task['id']}/job.json"
+            manifest = json.loads((ROOT / task['job_manifest']).read_text())
             assert manifest['schema_version'] == 1
             for field in ('id', 'version', 'domain'):
                 assert task[field] == manifest[field]
@@ -70,6 +70,6 @@ def test_candidates_cannot_masquerade_as_runnable_jobs():
 def test_catalog_links_all_existing_jobs_without_claiming_all_candidates_are_qualified():
     tasks = catalog()['tasks']
     assert {t['id'] for t in tasks if t['status'] == 'existing-v1'} == {
-        path.parent.name for path in (FIXTURES / 'jobs').glob('*/job.json')}
+        path.parent.name for path in PROBLEMS.glob('*/job.json')}
     assert {t['difficulty'] for t in tasks} == {'starter', 'intermediate', 'advanced', 'expert'}
     assert {t['domain'] for t in tasks} == {'practice', 'mechanical', 'manufacturing', 'electrical', 'thermal', 'simulation'}

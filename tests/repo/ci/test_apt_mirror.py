@@ -27,6 +27,10 @@ OBSERVED_EC2 = "http://us-east-2.ec2.archive.ubuntu.com/ubuntu/\tpriority:1\n" +
 # Each observed EC2 region, verbatim URI/priority order from the job named beside it in apt_mirror.EC2S.
 OBSERVED_EC2_REGIONS = {region: OBSERVED_EC2.replace("us-east-2", region)
                         for region in ("us-east-2", "us-west-2", "us-east-1")}
+# Real AWS regions no hosted job has handed out yet: the pattern accepts them without a new list entry (#942).
+UNOBSERVED_EC2_REGIONS = {region: OBSERVED_EC2.replace("us-east-2", region) for region in (
+    "eu-west-1", "eu-central-1", "ap-southeast-2", "ap-northeast-1", "sa-east-1", "ca-central-1",
+    "me-south-1", "af-south-1", "il-central-1", "mx-central-1", "us-gov-west-1", "ap-south-2")}
 # Fields captured by the bounded diagnostic in full job 131567345145.
 # Comments/blank lines are not a reconstruction of its original source bytes.
 OBSERVED_SPLIT_SECURITY = SOURCE.replace(" noble-security", "") + "\n" + SOURCE.replace(
@@ -114,12 +118,48 @@ class MirrorTests(unittest.TestCase):
                 self.assertEqual(self.path.read_text(), ORIGINAL)
                 self.assertEqual(self.source.read_text(), mutant)
 
-    def test_observed_ec2_is_not_a_wildcard_or_a_mixed_profile(self):
+    def test_ec2_pattern_is_strict_and_refuses_mixed_profiles(self):
         uri = "http://us-east-2.ec2.archive.ubuntu.com/ubuntu/"
-        # Regions never observed stay refused: the list is exact, not a pattern.
+        # Lookalike regions and hosts: the pattern admits only a whole AWS region name.
         mutants = [OBSERVED_EC2.replace("us-east-2", region) for region in (
-                       "eu-west-1", "ap-southeast-2", "us-gov-west-1", "us-east-3", "us-east-1x", "xus-east-1")]
+                       "us-east-1x", "xus-east-1", "us-east", "US-EAST-1", "Us-east-1", "us_east_1",
+                       "us--east-1", "-us-east-1", "us-east-1-", "us-east-", "us-1", "u-east-1", "us-east-123",
+                       "us-east-\uff11", "us-\u0435ast-1", "us-east-1.evil", "evil.us-east-1", "us-east-1-x",
+                       "us-east1-1", "us-2-1", "us-east.evil-1", "us-" + "a" * 17 + "-1")]
+        mutants += [OBSERVED_EC2.replace(uri, lookalike) for lookalike in (
+                       "http://us-east-1.ec2.archive.ubuntu.com.evil.example/ubuntu/",
+                       "http://us-east-1.ec2.archive.ubuntu.comx/ubuntu/",
+                       "http://us-east-1xec2.archive.ubuntu.com/ubuntu/",
+                       "http://us-east-1.ec2xarchive.ubuntu.com/ubuntu/",
+                       "http://us-east-1.ec2.archive.ubuntuxcom/ubuntu/",
+                       "http://us-east-1.ec2.archivexubuntu.com/ubuntu/",
+                       "http://us-east-1.ec2.archive.ubuntu.com:80/ubuntu/",
+                       "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/#fragment",
+                       "http://us-east-1.ec2.archive.ubuntu.com/ubuntu",
+                       "http://us-east-1.ec2.archive.ubuntu.com/ubuntu//",
+                       "http://us-east-1.ec2.archive.ubuntu.com/other/",
+                       "http://us-east-1.ec2.archive.ubuntu.com//ubuntu/",
+                       "https://us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+                       "HTTP://us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+                       "ftp://us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+                       "http://user@us-east-1.ec2.archive.ubuntu.com/ubuntu/",
+                       "http://ec2.archive.ubuntu.com/ubuntu/",
+                       "http://us-east-1.ec2.ec2.archive.ubuntu.com/ubuntu/",
+                       "http://us-east-1.archive.ubuntu.com/ubuntu/")]
+        ec2_line = OBSERVED_EC2.splitlines(keepends=True)[0]
         mutants += [
+                   # Two EC2 primaries, EC2 beside Azure or the preferred mirror, and an EC2 URI at a fallback priority.
+                   OBSERVED_EC2 + UNOBSERVED_EC2_REGIONS["eu-west-1"].splitlines(keepends=True)[0],
+                   UNOBSERVED_EC2_REGIONS["eu-west-1"] + ec2_line,
+                   UNOBSERVED_EC2_REGIONS["ap-southeast-2"] + ORIGINAL.splitlines(keepends=True)[0],
+                   # A second primary standing in for one fallback, with every priority valid.
+                   ec2_line + ORIGINAL.splitlines(keepends=True)[0] + FALLBACKS.splitlines(keepends=True)[0],
+                   ec2_line + ec2_line.replace("us-east-2", "eu-west-1") + FALLBACKS.splitlines(keepends=True)[1],
+                   ec2_line.replace("priority:1", "priority:2") + FALLBACKS,
+                   OBSERVED_EC2.replace("https://archive.ubuntu.com/ubuntu/", "http://eu-west-1.ec2.archive.ubuntu.com/ubuntu/"),
+                   ec2_line + ec2_line.replace("us-east-2", "eu-west-1").replace("priority:1", "priority:2")
+                   + FALLBACKS.splitlines(keepends=True)[1],
+                   ec2_line.replace("\tpriority:1", "\tpriority:1\textra"),
                    OBSERVED_EC2.replace(".ubuntu.com/", ".ubuntu.com.evil.example/"),
                    OBSERVED_EC2.replace(uri, uri.replace("http://", "http://user@")),
                    OBSERVED_EC2.replace(uri, uri + "?extra=1"),
@@ -139,12 +179,39 @@ class MirrorTests(unittest.TestCase):
                 self.assertEqual(self.source.read_text(), SOURCE)
 
     def test_every_observed_ec2_region_is_preferred_and_idempotent(self):
-        import contextlib
-        import io
         self.assertEqual(sorted(mirror.EC2S), sorted(
             "http://%s.ec2.archive.ubuntu.com/ubuntu/" % region for region in OBSERVED_EC2_REGIONS))
+        self.assert_ec2_regions_preferred(OBSERVED_EC2_REGIONS)
+
+    def test_any_aws_region_ec2_mirror_is_preferred_and_idempotent(self):
+        # Fails on the exact three-region list: the next region GitHub hands out would stop full CI at setup.
+        self.assert_ec2_regions_preferred(UNOBSERVED_EC2_REGIONS)
+
+    def test_ec2_pattern_is_anchored_and_admits_every_observed_region(self):
+        for uri in mirror.EC2S:
+            with self.subTest(uri=uri):
+                self.assertTrue(mirror.EC2_MIRROR.fullmatch(uri))
+                # Anchored in the pattern itself, not only by fullmatch at the call site.
+                self.assertIsNone(mirror.EC2_MIRROR.search("x" + uri))
+                self.assertIsNone(mirror.EC2_MIRROR.match(uri + "x"))
+                self.assertIsNone(mirror.EC2_MIRROR.fullmatch(uri + "\n"))
+
+    def test_unobserved_region_keeps_comments_spacing_and_split_security(self):
+        original = "# hosted mirrors\n\n  " + UNOBSERVED_EC2_REGIONS["il-central-1"].replace("\t", "   ")
+        expected = original.replace("http://il-central-1.ec2.archive.ubuntu.com/ubuntu/", mirror.PREFERRED)
+        self.path.write_text(original)
+        self.source.write_text(OBSERVED_SPLIT_SECURITY)
+        mirror.configure(self.path, self.source)
+        self.assertEqual(self.path.read_text(), expected)
+        self.assertEqual(self.source.read_text(), OBSERVED_SPLIT_SECURITY)
+        mirror.configure(self.path, self.source)
+        self.assertEqual(self.path.read_text(), expected)
+
+    def assert_ec2_regions_preferred(self, profiles):
+        import contextlib
+        import io
         expected = "https://mirror.pilotfiber.com/ubuntu/\tpriority:1\n" + FALLBACKS
-        for region, original in OBSERVED_EC2_REGIONS.items():
+        for region, original in profiles.items():
             with self.subTest(region=region):
                 self.path.write_text(original)
                 self.source.write_text(SOURCE)

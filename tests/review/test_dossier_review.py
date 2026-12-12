@@ -414,7 +414,7 @@ def test_a_record_says_where_its_hashes_were_made_and_a_platform_change_is_named
     assert problems == [], [str(p) for p in problems]
     written = json.loads(path.read_text())
     assert written["bundle"] == {"hash_platform": arm} and validate_record(rec) == []
-    assert set(written) <= EARLIER_KEYS                      # an earlier release still reads the record
+    assert set(written) <= EARLIER_KEYS                      # no extra top-level keys across versions
     # a record filled in without the template's bundle gets the current build's platform at submission
     bare = {k: v for k, v in fill(tpl).items() if k != "bundle"}
     assert submit_record(project, "S1", bare, reviewer="reviewer", write=False)[1]["bundle"] == {"hash_platform": arm}
@@ -822,3 +822,48 @@ def test_a_component_declared_not_drawn_after_a_sign_off_voids_it(project):
     res = lint_project(project)
     assert res.sections["S1"]["status"] == "signed_off" and "review-stale" not in res.codes()
     assert "type" in codes(validate_record({**saved, "not_drawn": "spring"}))
+
+
+def test_review_tracks_requirement_revisions_across_readers(project, monkeypatch, capsys, tmp_path_factory):
+    """The same identifier cannot carry an approval across a change of intent (#905)."""
+    root = Path(project.root)
+    review = fill(template(project))
+    answer = root / "answer.json"
+    answer.write_text(json.dumps(review))
+    monkeypatch.setenv("CAD_AGENT_ACTOR", "reader")
+    submit = ["review-section", "S1", "--project", str(root), "--submit", str(answer)]
+    assert main(submit) == 0
+    capsys.readouterr()
+
+    def read(folder):
+        rc = main(["dossier", "--json", "--min-status", "signed_off", "--project", str(folder)])
+        status = json.loads(capsys.readouterr().out)
+        assert status == json.loads((folder / "exports/dossier-status.json").read_text())
+        return rc, status["sections"]["S1"]
+
+    assert read(root)[0] == 0
+    render_packet(root)
+    copied = shutil.copytree(root, tmp_path_factory.mktemp("reader") / "portable")
+    assert read(copied)[0] == 0
+    f = copied / "dossier/project.yaml"
+    f.write_text(f.read_text().replace("Holds two balls", "Holds six balls"))
+    # Building a site must not copy the green verdict from yesterday's status file.
+    assert main(["site", "--project", str(copied)]) == 0
+    capsys.readouterr()
+    page = (copied / "site/review/section-s1.html").read_text()
+    rc, row = read(copied)
+    assert rc == 1 and row["status"] == "gated" and not row["review"]
+    assert row["binding"]["state"] == "stale" and "requirement:R1" in row["binding"]["reason"]
+    assert row["binding"]["reason"] in page and "review stale" in page
+    assert render_packet(copied)["section"]["binding"] == row["binding"]
+    exported = write_bundle(load_project(copied), "S1")
+    assert exported["section"]["binding"] == row["binding"]
+    saved = json.loads((copied / exported["dir"] / "status.json").read_text())["section"]
+    assert saved["status"] == row["status"] and saved["binding"] == row["binding"]
+    submit[3] = str(copied)
+    assert main(submit) == 1
+    assert "requirement:R1" in capsys.readouterr().out
+    answer.write_text(json.dumps(fill(template(load_project(copied)))))
+    assert main(submit) == 0
+    capsys.readouterr()
+    assert read(copied)[1]["binding"]["state"] == "current"

@@ -28,6 +28,7 @@ from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, 
 from cadagent.manufacturing.process import ADDITIVE_RE as _ADDITIVE_RE   # one list of additive words (#577)
 from cadagent.review.evidence import hash_platform_note, record_hash_platform
 from .model import PART_STATUS, Dossier, Issue, PartCard, Section, Where
+from . import binding
 from .review import actor_check, check_record, part_actors, record_platform, section_not_drawn
 
 STATUSES = PART_STATUS                       # draft, built, gated, reviewed, signed_off
@@ -171,6 +172,8 @@ class Evidence:
     findings: List[Finding] = field(default_factory=list)                   # problems reading the inputs
     root: Optional[str] = None      # the directory finding files are relative to: lets a loader error on any line
                                     # inside a card be attributed to that card
+    packet_dirs: Dict[str, Path] = field(default_factory=dict)
+    check_inputs: Dict[str, Optional[str]] = field(default_factory=dict)
     expected: Dict[str, Mapping[str, Any]] = field(default_factory=dict)   # gate -> the declarations and options
                                     # its verdict must be bound to (cadagent.review.gates.run.expected_inputs); else
                                     # only the geometry is compared
@@ -337,7 +340,8 @@ def load_verdicts(directory: Path, rel_to: Path) -> Tuple[Dict[str, Mapping[str,
     return gates, files, findings
 
 
-def configured_check_state(root: Path, check: Any) -> CheckState:
+def configured_check_state(root: Path, check: Any, *,
+                           inputs: Optional[Dict[str, Optional[str]]] = None) -> CheckState:
     """A ``cad.checks`` entry's state, by the same rule as the report: every ``pass_key`` must be ``true``."""
     from cadagent.review.evidence import hashes_are_current
     from cadagent.project import lookup
@@ -349,11 +353,19 @@ def configured_check_state(root: Path, check: Any) -> CheckState:
         data = json.loads(path.read_text())
     except (OSError, ValueError) as exc:
         return CheckState(check.id, "fail", f"unreadable: {exc}", check.file)
+    if inputs is not None:
+        from cadagent.review.gates.verdict import digest_of
+        try:
+            inputs[check.id] = digest_of({"file": check.file, "pass_keys": check.pass_keys, "data": data})
+        except ValueError:
+            inputs[check.id] = None
     for key in check.pass_keys:
         found, value = lookup(data, key)
         if not found or value is not True:
             return CheckState(check.id, "fail", f"{key} is {value!r}" if found else f"{key} not present", check.file)
     if isinstance(data, dict) and not hashes_are_current(root, data):
+        if inputs is not None:
+            inputs[check.id] = None
         return CheckState(check.id, "fail", "source or artifact evidence is stale", check.file)
     return CheckState(check.id, "pass", "", check.file)
 
@@ -377,7 +389,7 @@ def project_evidence(project: Any) -> Evidence:
     ev.gates, ev.gate_files, found = load_verdicts(Path(project.exports_dir) / "gates", root)
     ev.findings += found
     for c in project.checks:
-        ev.checks[c.id] = configured_check_state(root, c)
+        ev.checks[c.id] = configured_check_state(root, c, inputs=ev.check_inputs)
     if project.dossier:
         ev.reviews, found = load_reviews(Path(project.dossier).parent / "reviews", root)
         ev.findings += found
@@ -390,6 +402,7 @@ def project_evidence(project: Any) -> Evidence:
         if isinstance(sid, str) and m.get("schema") == "cad-agent.review-packet/1":
             import hashlib
             ev.packets[sid] = m
+            ev.packet_dirs[sid] = path.parent
             ev.packet_sha256[sid] = hashlib.sha256(path.read_bytes()).hexdigest()
     try:                            # what `cad-agent gates` binds each verdict to, so the lint and check agree
         from cadagent.review.gates.run import (GATES, GatesConfigError, expected_inputs, gates_config, load_dossier,
@@ -865,6 +878,11 @@ class _Linter:
                 listed = r.data.get("not_drawn") if isinstance(r.data.get("not_drawn"), list) else []
                 return [n for n in near_now if n not in listed]
 
+            # Never resurrect an older geometry-only sign-off when a newer bound decision goes stale.
+            latest = records[-1]
+            bound = latest.data.get("schema") == binding.SCHEMA
+            if bound:
+                records = [latest]
             accepted = []
             for r in records:
                 if self.ev.geometry is not None and not stale(r) and not unseen(r) and not self._record_counts(r):
@@ -874,7 +892,13 @@ class _Linter:
             info: Dict[str, Any] = {"record": None}
             if matching:
                 info["record"] = matching[-1]
-            latest = records[-1]
+            if bound:
+                result = binding.compare(latest.data, self.d, self.ev)
+                if result["state"] == "current" and not matching:
+                    result = {"state": "unresolved", "reason": "reviewer or answers could not be verified"}
+                info["binding"] = {**result, "schema": binding.SCHEMA, "actor": latest.actor, "record": latest.file}
+                if result["state"] != "current":
+                    info["record"] = None
             if stale(latest):
                 changed = stale(latest)
                 info["invalidated"] = {"record": latest.file, "date": latest.date, "signed_off": latest.signed_off,
@@ -895,6 +919,12 @@ class _Linter:
                                          "since, and the record does not list "
                                          f"{'them' if len(names) != 1 else 'it'} (not_drawn)", Where(latest.file),
                          item=sid, parts=beside)
+            elif bound and result["state"] != "current":
+                info["invalidated"] = {"record": latest.file, "date": latest.date, "signed_off": latest.signed_off,
+                                       "changed": [], "reason": result["reason"]}
+                self.add("review-stale", f"review {result['state']} for {sid}: {result['reason']}. "
+                         f"Restore the evidence or run cad-agent review-section {sid} and review again.",
+                         Where(latest.file), item=sid)
             rec = info["record"]
             self.current_records[sid] = rec
             if rec is not None and rec.signed_off and open_decisions.get(sid):
@@ -930,7 +960,8 @@ class _Linter:
         if r.data:
             problems = [p for p in check_record(r.data, dossier=self.d, geometry=self.ev.geometry,
                                                 packet=self.ev.packets.get(r.section), require_separate_reviewer=False)
-                        if p.code not in self._skips(r)]
+                        # _reviews compares the original views once, even after a partial re-render.
+                        if p.code != "inputs-unresolved" and p.code not in self._skips(r)]
             if problems:
                 # a sign-off that fails the checks does not count; a change request still does (it voids an earlier
                 # sign-off of the same geometry: an incomplete objection is still an objection)
@@ -976,8 +1007,9 @@ class _Linter:
                 status = "gated"
                 rec: Optional[Review] = review.get("record")
                 if rec is None:
-                    blocked = ["no current reviewer record" + (" (geometry changed since the last review)"
-                                                               if review.get("invalidated") else "")]
+                    inv = review.get("invalidated")
+                    reason = inv.get("reason", "geometry changed since the last review") if inv else ""
+                    blocked = ["no current reviewer record" + (f" ({reason})" if reason else "")]
                 else:
                     status = "reviewed"
                     if not rec.signed_off:
@@ -1019,6 +1051,8 @@ class _Linter:
                           "blocking": sum(1 for f in rec.findings if isinstance(f, dict)
                                           and f.get("severity") in ("critical", "major"))}
                          if rec is not None else None)
+        if review.get("binding"):
+            row["binding"] = review["binding"]
         if review.get("invalidated"):
             row["invalidated"] = review["invalidated"]
         return row

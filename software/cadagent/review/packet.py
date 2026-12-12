@@ -802,6 +802,9 @@ def plan_packet(section: str, record: Mapping[str, Any], dossier: Any = None,
         manifest["geometry"]["not_drawn"] = omitted
     for f in findings:
         f["views"] = ["findings"] if any(c["finding"] == f["id"] for c in callouts) else []
+    if sec is not None and hasattr(dossier, "requirements"):
+        from cadagent.review.dossier.binding import design_inputs
+        manifest["design_inputs"] = design_inputs(dossier, section)
     manifest["dossier_digest"] = dossier_digest(manifest)
     return manifest
 
@@ -815,6 +818,8 @@ def dossier_digest(manifest: Mapping[str, Any]) -> str:
                         for n, p in (manifest.get("parts") or {}).items()},
               "questions": [(q.get("id"), q.get("question")) for q in
                             ((manifest.get("checklist") or {}).get("questions") or [])]}
+    if "design_inputs" in manifest:
+        quoted["design_inputs"] = manifest["design_inputs"]
     return hashlib.sha256(json.dumps(quoted, sort_keys=True, default=str).encode()).hexdigest()
 
 
@@ -854,6 +859,8 @@ def _section_row(sid: str, sec: Any, status: Optional[Mapping[str, Any]]) -> Dic
             row["file"] = sec.where.file
     srow = ((status or {}).get("sections") or {}).get(sid)
     if isinstance(srow, Mapping):
+        if "binding" in srow:
+            row["binding"] = srow["binding"]
         row["status"] = srow.get("status")
         row["blocked_by"] = list(srow.get("blocked_by") or [])
     return row
@@ -1027,7 +1034,7 @@ def packet_stale(manifest: Mapping[str, Any], record: Optional[Mapping[str, Any]
     if lint is not None and (m.get("lint") or {}).get("sha256") != verdict_digest(lint):
         return "the dossier lint changed since the packet (the dossier or its evidence changed): render it again"
     if current is not None and dossier_digest(manifest) != dossier_digest(current):
-        return "the dossier text the packet quotes (titles, functions, decisions, questions) changed: render it again"
+        return "the dossier text the packet quotes (requirements, titles, functions, decisions, questions) changed: render it again"
     return None
 
 

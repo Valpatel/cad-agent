@@ -141,6 +141,14 @@ def collect(project: Any) -> ReviewData:
         try:
             from cadagent.review.dossier import load_project_dossier
             data.dossier = load_project_dossier(project, strict=False)
+            # A saved green status may predate an edit, or have been copied without its evidence.
+            from cadagent.review.dossier import binding
+            records = (Path(project.dossier).parent / "reviews").glob("*.json")
+            if (any("binding" in s for s in ((data.status or {}).get("sections") or {}).values())
+                    or any((_read_json(p)[0] or {}).get("schema") == binding.SCHEMA for p in records)):
+                from cadagent.review.dossier.lint import lint, project_evidence
+                data.status = lint(data.dossier, project_evidence(project)).to_status()
+                data.status_error = ""
         except Exception as exc:         # noqa: BLE001 (a broken dossier is shown, never fatal to the site)
             data.dossier_error = str(exc)
         if status_path.is_file():
@@ -524,6 +532,9 @@ def _section_gate_state(data: ReviewData, sid: str) -> str:
 
 def _review_state(row: Mapping[str, Any]) -> Tuple[str, str]:
     """(label, pill class) of a section's review: signed off, findings open, reviewed, void, unreviewed."""
+    binding = row.get("binding") or {}
+    if binding.get("state") in ("stale", "unresolved"):
+        return "review " + binding["state"], "stale"
     rev = row.get("review")
     if rev:
         if rev.get("signed_off") and row.get("status") == "signed_off":
@@ -840,7 +851,7 @@ def section_page_html(data: ReviewData, sid: str, cfg: Any) -> str:
         inv = row["invalidated"]
         top.append(f'<div class="banner"><span class="badge">stale</span> The review of {_e(inv.get("date"))} '
                    f'({links.file(inv.get("record"), "record")}) no longer applies: '
-                   + (f'{_e(", ".join(inv["not_drawn"]))} declared not drawn near {_e(", ".join(inv.get("changed") or []))} '
+                   + (_e(inv["reason"]) if inv.get("reason") else f'{_e(", ".join(inv["not_drawn"]))} declared not drawn near {_e(", ".join(inv.get("changed") or []))} '
                       'since' if inv.get("not_drawn") else f'{_e(", ".join(inv.get("changed") or []))} changed since')
                    + '. The status fell back to what the current evidence supports.</div>')
     if row.get("blocked_by"):
@@ -848,6 +859,8 @@ def section_page_html(data: ReviewData, sid: str, cfg: Any) -> str:
                    + "".join(f"<li>{_e(b)}</li>" for b in row["blocked_by"]) + "</ul>")
     rlabel, rcls = _review_state(row)
     rev = row.get("review") or {}
+    if row.get("binding") and not rev:
+        top.append(f'<p>Reviewed by {_e(row["binding"]["actor"])}. Restore the evidence or request a new review.</p>')
     top.append(f'<p>Review: {_pill(rcls, rlabel)}'
                + (f' · {_e(rev.get("date"))} by {_e(rev.get("actor"))} · {links.file(rev.get("record"), "reviewer record")}' if rev else "")
                + (f' · open decisions: {_e(", ".join(row["open_decisions"]))}' if row.get("open_decisions") else "")

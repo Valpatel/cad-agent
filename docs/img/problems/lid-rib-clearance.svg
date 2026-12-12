@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 168" width="640" height="168">
+<title>Keep the two ribs away from service envelopes</title>
+<desc>Concept sketch for the design interview. Dimensions and timing are schematic.</desc>
+<style>
+text { font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #173d46 }
+.light {animation: blink 3s infinite}
+.charge {transform-origin: 305px 94px;animation: fill 3s infinite}
+.turn {transform-origin: 310px 88px;animation: rotate 2s linear infinite}
+.step,.lift,.probe {animation: rise 2s ease-in-out infinite}
+.rib {animation: clear 3s ease-in-out infinite}
+.other {animation-delay:-1s}
+.trace {stroke-dasharray:24 18;animation: flow 1s linear infinite}
+.flex {transform-origin:194px 80px;animation: bend 3s ease-in-out infinite}
+@keyframes blink {0%,55%,67%,80%,100% {opacity:.12} 60%,73% {opacity:1}}
+@keyframes fill {0%,100% {transform:scaleY(.1)} 55% {transform:scaleY(1)}}
+@keyframes rotate {to {transform:rotate(360deg)}}
+@keyframes clear {0%,100% {transform:translateY(-19px)} 40%,75% {transform:translateY(0)}}
+@keyframes rise {50% {transform:translateY(-12px)}}
+@keyframes flow {to {stroke-dashoffset:-42}}
+@keyframes bend {50% {transform:skewY(7deg)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}
+</style>
+<rect width="640" height="168" rx="16" fill="#edf6f4"/>
+<g stroke="#173d46" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<defs>
+<g id="panel"><rect width="76" height="64" rx="5" fill="#29577a"/>
+<path d="M19 2v60m19 0V2m19 0v60M2 21h72M2 43h72" stroke="#b2dce9" stroke-width="2"/></g>
+<g id="led"><circle r="15" fill="#fff"/><circle class="light" r="12" fill="#ff9026" stroke="none"/></g>
+</defs>
+<rect x="158" y="12" width="324" height="144" rx="14" fill="white"/>
+<g fill="#ffdda1" stroke-dasharray="5 4"><circle cx="210" cy="43" r="21"/><circle cx="426" cy="125" r="21"/></g>
+<path class="rib" d="M165 69h310v10H165Z" fill="#1fa58b"/>
+<g transform="translate(0 168) scale(1 -1)"><path class="rib" d="M165 69h310v10H165Z" fill="#1fa58b"/></g>
+</g>
+</svg>

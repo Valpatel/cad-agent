@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 168" width="640" height="168">
+<title>A flexible arm deflects under the hook load</title>
+<desc>Concept sketch for the design interview. Dimensions and timing are schematic.</desc>
+<style>
+text { font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #173d46 }
+</style>
+<rect width="640" height="168" rx="16" fill="#edf6f4"/>
+<g stroke="#173d46" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<defs>
+<g id="panel"><rect width="76" height="64" rx="5" fill="#29577a"/>
+<path d="M19 2v60m19 0V2m19 0v60M2 21h72M2 43h72" stroke="#b2dce9" stroke-width="2"/></g>
+<g id="led"><circle r="15" fill="#fff"/><circle class="light" r="12" fill="#ff9026" stroke="none"/></g>
+</defs>
+<path d="M152 35h42v101h-42Z" fill="#ffcf70"/>
+<path d="M194 85h255" stroke-dasharray="6 6" stroke="#7a9e9c"/>
+<g class="flex"><path d="M194 72h222V51l39 25v13H194Z" fill="#67d7b4"/>
+<path d="M466 30v46m-9-9 9 9 9-9" stroke="#d66521"/></g>
+</g>
+</svg>

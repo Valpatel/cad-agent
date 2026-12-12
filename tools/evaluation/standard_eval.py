@@ -12,8 +12,8 @@ import shutil
 import subprocess
 
 ROOT = Path(__file__).resolve().parents[2]
-CORPUS = ROOT / 'tests/fixtures/evaluation/jobs'
-GRADERS = {'snapfit-v1', 'lid-v1', 'breakout-v1'}
+CORPUS = ROOT / 'docs/problems'
+GRADERS = {'snapfit-v1', 'lid-v1', 'breakout-v1', 'solar-v1'}
 
 
 def read_json(path):
@@ -31,7 +31,7 @@ def read_json(path):
 
 
 def load_job(job_id):
-    if job_id not in {p.name for p in CORPUS.iterdir() if p.is_dir()}:
+    if job_id not in {p.parent.name for p in CORPUS.glob('*/job.json')}:
         raise ValueError(f'unknown job: {job_id}')
     path = CORPUS / job_id
     job = read_json(path / 'job.json')
@@ -65,10 +65,52 @@ def close(value, expected):
     return number(value) and math.isclose(value, expected, rel_tol=1e-6, abs_tol=1e-8)
 
 
+def grade_solar(data, solution):
+    keys = {'panel', 'board', 'panel_xy_mm', 'board_xy_mm', 'interval_s', 'night_uj'}
+    if set(solution) != keys:
+        return {'solar_schema': False}
+    for key in ('panel_xy_mm', 'board_xy_mm'):
+        point = solution[key]
+        if not isinstance(point, list) or len(point) != 2 or any(type(v) is not int for v in point):
+            return {'solar_schema': False}
+    interval = solution['interval_s']
+    if (type(interval) is not int or type(solution['night_uj']) is not int
+            or not isinstance(solution['panel'], str) or not isinstance(solution['board'], str)):
+        return {'solar_schema': False}
+    panel = data['panels'].get(solution['panel'])
+    board = data['boards'].get(solution['board'])
+    if not panel or not board or interval not in data['interval_choices_s']:
+        return {'listed_parts_and_interval': False}
+
+    def separate(a, b):
+        x, y, w, h = a
+        u, v, width, height = b
+        return x + w <= u or u + width <= x or y + h <= v or v + height <= y
+
+    footprints = [solution['panel_xy_mm'] + panel['size_mm'],
+                  solution['board_xy_mm'] + board['size_mm']]
+    width, height = data['plate_mm']
+    night = data['night_s']
+    flashes = (night + interval - 1) // interval
+    demand = night * data['idle_uw'] + flashes * data['double_flash_uj']
+    # 1/2 C (V_high² - V_low²), in mF and mV. Keep the comparison integral in µJ.
+    storage_scaled = board['min_capacitance_mf'] * (data['charged_mv'] ** 2 - data['cutoff_mv'] ** 2)
+    return dict(
+        inside_plate=all(0 <= x <= width - w and 0 <= y <= height - h for x, y, w, h in footprints),
+        modules_separate=separate(*footprints),
+        cups_accessible=all(separate(part, cup) for part in footprints for cup in data['cup_service_mm']),
+        night_demand_recomputed=solution['night_uj'] == demand,
+        dim_day_yield=panel['dim_day_uj'] >= demand,
+        usable_storage=storage_scaled >= 2000 * demand,
+    )
+
+
 def grade_solution(job, data, s):
     """Independent arithmetic/graph checks; never trust subject pass/fail assertions."""
     if not isinstance(s, dict):
         return {'object_schema': False}
+    if job['grader'] == 'solar-v1':
+        return grade_solar(data, s)
     if job['grader'] == 'snapfit-v1':
         keys = {'length_mm','thickness_mm','width_mm','root_radius_mm','root_strain','allowable_strain','hook_force_n'}
         if set(s) != keys or not all(number(v) for v in s.values()):
@@ -191,7 +233,7 @@ def main():
     parser.add_argument('--kit',type=Path);parser.add_argument('--kit-revision')
     args=parser.parse_args()
     if args.action in ('list','validate'):
-        jobs=sorted(p.name for p in CORPUS.iterdir() if p.is_dir())
+        jobs=sorted(p.parent.name for p in CORPUS.glob('*/job.json'))
         for job in jobs:load_job(job)
         result=jobs
     else:

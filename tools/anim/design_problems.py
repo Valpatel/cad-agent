@@ -1,8 +1,13 @@
 """Render the interview concept sketches. All motion is optional and schematic."""
 import argparse
+import sys
 from pathlib import Path
 
-OUT = Path(__file__).resolve().parents[2] / 'docs/img/problems'
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'software'))
+from cadagent.publish.anim.svg import REDUCED_MOTION
+
+OUT = ROOT / 'docs/img/problems'
 SCENES = {
     'window-light-cycle': ('Daylight charges the store for a double flash after dark', '''
 <circle cx="64" cy="70" r="26" fill="#ffbb48"/>
@@ -62,30 +67,31 @@ SCENES = {
 }
 
 
+MOTION = '''.light {animation: blink 3s infinite}
+.charge {transform-origin: 305px 94px;animation: fill 3s infinite}
+.turn {transform-origin: 310px 88px;animation: rotate 2s linear infinite}
+.step,.lift,.probe {animation: rise 2s ease-in-out infinite}
+.rib {animation: clear 3s ease-in-out infinite}
+.other {animation-delay:-1s}
+.trace {stroke-dasharray:24 18;animation: flow 1s linear infinite}
+.flex {transform-origin:194px 80px;animation: bend 3s ease-in-out infinite}
+@keyframes blink {0%,55%,67%,80%,100% {opacity:.12} 60%,73% {opacity:1}}
+@keyframes fill {0%,100% {transform:scaleY(.1)} 55% {transform:scaleY(1)}}
+@keyframes rotate {to {transform:rotate(360deg)}}
+@keyframes clear {0%,100% {transform:translateY(-19px)} 40%,75% {transform:translateY(0)}}
+@keyframes rise {50% {transform:translateY(-12px)}}
+@keyframes flow {to {stroke-dashoffset:-42}}
+@keyframes bend {50% {transform:skewY(7deg)}}
+''' + REDUCED_MOTION + '\n'
+
+
 def render(title, drawing, *, still):
     svg = f'''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 168" width="640" height="168">
 <title>{title}</title>
 <desc>Concept sketch for the design interview. Dimensions and timing are schematic.</desc>
 <style>
 text {{ font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #173d46 }}
-@media (prefers-reduced-motion: no-preference) {{
-  .light {{animation: blink 3s infinite}}
-  .charge {{transform-origin: 305px 94px;animation: fill 3s infinite}}
-  .turn {{transform-origin: 310px 88px;animation: rotate 2s linear infinite}}
-  .step,.lift,.probe {{animation: rise 2s ease-in-out infinite}}
-  .rib {{animation: clear 3s ease-in-out infinite}}
-  .other {{animation-delay:-1s}}
-  .trace {{stroke-dasharray:24 18;animation: flow 1s linear infinite}}
-  .flex {{transform-origin:194px 80px;animation: bend 3s ease-in-out infinite}}
-}}
-@keyframes blink {{0%,55%,67%,80%,100% {{opacity:.12}} 60%,73% {{opacity:1}}}}
-@keyframes fill {{0%,100% {{transform:scaleY(.1)}} 55% {{transform:scaleY(1)}}}}
-@keyframes rotate {{to {{transform:rotate(360deg)}}}}
-@keyframes clear {{0%,100% {{transform:translateY(-19px)}} 40%,75% {{transform:translateY(0)}}}}
-@keyframes rise {{50% {{transform:translateY(-12px)}}}}
-@keyframes flow {{to {{stroke-dashoffset:-42}}}}
-@keyframes bend {{50% {{transform:skewY(7deg)}}}}
-</style>
+{'' if still else MOTION}</style>
 <rect width="640" height="168" rx="16" fill="#edf6f4"/>
 <g stroke="#173d46" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">
 <defs>
@@ -97,10 +103,6 @@ text {{ font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #17
 </g>
 </svg>
 '''
-
-
-    if still:
-        svg = svg[:svg.index('@media')] + svg[svg.index('</style>'):]
     return svg
 
 

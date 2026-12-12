@@ -137,6 +137,13 @@ def test_manifest_rejects_ambiguous_versions_paths_and_budgets(tmp_path,monkeypa
     with pytest.raises(ValueError):eval.load_job('snapfit-sizing')
 
 
+def test_moving_v1_interviews_preserves_existing_trial_hashes():
+    # Results collected before the folder move must still identify the same packets.
+    assert eval.digest('connector-breakout') == '705e3049a16bb764a4e54932d9def1057d3ec2a6c83f8221fd114be9fe448759'
+    assert eval.digest('lid-rib-clearance') == 'c984ce8e080fbbdb5d9ce453a66827f2cab0d197b907af3f0c1449b2a903c982'
+    assert eval.digest('snapfit-sizing') == 'f339c2f0f36b81bafa8b60e4a8080485266c494e6e3d5d33cfc4ece4810b3d7c'
+
+
 def test_interview_library_is_discoverable_and_answers_stay_separate():
     library = (eval.CORPUS / 'README.md').read_text()
     assert '](docs/problems/README.md)' in (ROOT / 'README.md').read_text()

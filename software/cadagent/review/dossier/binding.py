@@ -84,7 +84,21 @@ def _views(sid: str, ev: Any, inputs: Inputs, reviewed: Optional[Inputs]) -> Non
     packet = ev.packets.get(sid)
     directory = ev.packet_dirs.get(sid)
     inputs["checklist"] = digest_of(packet["checklist"]) if packet and "checklist" in packet else None
-    images = {v["id"]: v for v in (packet or {}).get("views") or [] if v.get("file") and v.get("id")}
+    measurements = (packet or {}).get("measurements")
+    gates = measurements.get("gates") if isinstance(measurements, Mapping) else None
+    if isinstance(gates, Mapping) and all(isinstance(row, Mapping) for row in gates.values()):
+        # Scope to the section's measurements. The full verdict digest also covers other sections.
+        inputs["measurements"] = digest_of({k: row.get("section_checks") for k, row in gates.items()})
+    else:
+        inputs["measurements"] = None
+    views = (packet or {}).get("views")
+    if not isinstance(views, list) or not all(isinstance(v, Mapping) and isinstance(v.get("id"), str) for v in views):
+        inputs["views"] = None
+        return
+    images = {v["id"]: v for v in views if v.get("file")}
+    if not views or len({v["id"] for v in views}) != len(views):
+        inputs["views"] = None
+        return
     # A partial re-render can omit earlier views from the manifest. Their original files must still verify.
     ids = set(images) if reviewed is None else {k[5:] for k in reviewed if k.startswith("view:")}
     for vid in sorted(ids):

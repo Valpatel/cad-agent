@@ -64,7 +64,7 @@ def render_packet(root: Path, section: str = "S1") -> Dict[str, Any]:
         (target / v["file"]).write_bytes(b"\x89PNG stand-in " + v["id"].encode())
         v["sha256"] = pk.file_sha256(target / v["file"])
     m["rendered"] = len(m["views"])
-    pk.write_manifest(m, target)
+    pk.finish_packet(m, target, load_project(root))
     return m
 
 
@@ -968,3 +968,45 @@ def test_configured_check_binds_passing_measurements_and_units(tmp_path):
     damaged = copy.deepcopy(old)
     damaged["packet"].pop("inputs")
     assert "inputs" in codes(submit_record(p, "S1", damaged, reviewer="reader")[2])
+
+
+def test_packet_reports_the_result_after_images_are_restored(project):
+    root = Path(project.root)
+    assert not submit_record(project, "S1", fill(template(project)), reviewer="reader")[2]
+    image = root / "exports/review/S1/solid-iso.png"
+    image.unlink()
+    assert lint_project(project).sections["S1"]["binding"]["state"] == "unresolved"
+    restored = render_packet(root)
+    assert restored["section"]["status"] == "signed_off"
+    assert restored["section"]["binding"] == lint_project(project).sections["S1"]["binding"]
+    assert pk.project_packet_stale(restored, root) is None
+
+
+def test_edited_measurements_and_broken_views_cannot_support_a_review(project):
+    root = Path(project.root)
+    assert not submit_record(project, "S1", fill(template(project)), reviewer="reader")[2]
+    packet = render_packet(root)
+    old = fill(template(project))
+    packet["measurements"]["gates"]["wall"]["section_checks"] = [{"id": "unexpected", "status": "pass"}]
+    pk.write_manifest(packet, root / "exports/review/S1")
+    assert not lint_project(project).sections["S1"]["review"]
+    assert "inputs-stale" in codes(submit_record(project, "S1", old, reviewer="reader")[2])
+    assert "packet-stale" in codes(submit_record(project, "S1", fill(template(project)), reviewer="reader")[2])
+    packet["views"] = [None]
+    pk.write_manifest(packet, root / "exports/review/S1")
+    assert lint_project(project).sections["S1"]["binding"]["state"] == "unresolved"
+
+
+def test_later_nonmatching_v1_record_cannot_hide_a_stale_decision(project):
+    path, rec, problems = submit_record(project, "S1", fill(template(project)), reviewer="reader")
+    assert not problems
+    legacy = {**rec, "schema": "cad-agent.review/1", "actor": "legacy",
+              "packet": {}, "hashes": {**rec["hashes"], "hopper": "0" * 64}}
+    path.with_name(path.stem + "-2.json").write_text(json.dumps(legacy))
+    assert lint_project(project).sections["S1"]["binding"]["actor"] == "reader"
+    files = base_files()
+    files["project.yaml"]["requirements"][0]["text"] = "New contract"
+    write(Path(project.root), files)
+    row = lint_project(project).sections["S1"]
+    assert row["binding"]["state"] == "stale" and "requirement:R1" in row["binding"]["reason"]
+    assert row["status"] == "gated" and row["review"] is None

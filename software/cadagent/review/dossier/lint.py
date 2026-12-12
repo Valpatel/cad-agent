@@ -882,10 +882,10 @@ class _Linter:
                 return [n for n in near_now if n not in listed]
 
             # Never resurrect an older geometry-only sign-off when a newer bound decision goes stale.
-            latest = records[-1]
-            bound = latest.data.get("schema") == binding.SCHEMA
-            if bound:
-                records = [latest]
+            newest_bound = next((i for i in reversed(range(len(records)))
+                                 if records[i].data.get("schema") == binding.SCHEMA), None)
+            if newest_bound is not None:
+                records = records[newest_bound:]
             accepted = []
             for r in records:
                 if self.ev.geometry is not None and not stale(r) and not unseen(r) and not self._record_counts(r):
@@ -895,6 +895,11 @@ class _Linter:
             info: Dict[str, Any] = {"record": None}
             if matching:
                 info["record"] = matching[-1]
+            # A later legacy file for another build cannot attest to the inputs of the selected review.
+            latest = records[-1]
+            if newest_bound is not None:
+                latest = info["record"] or records[0]
+            bound = latest.data.get("schema") == binding.SCHEMA
             if bound:
                 result = binding.compare(latest.data, self.d, self.ev)
                 if result["state"] == "current" and not matching:
@@ -903,8 +908,9 @@ class _Linter:
                 if result["state"] != "current":
                     info["record"] = None
             elif latest.data.get("schema") == REVIEW_SCHEMA:
-                info["binding"] = {"schema": REVIEW_SCHEMA, "state": "historical", "actor": latest.actor,
-                                   "record": latest.file, "reason": "v1 covers geometry only"}
+                historical = info["record"] or latest
+                info["binding"] = {"schema": REVIEW_SCHEMA, "state": "historical", "actor": historical.actor,
+                                   "record": historical.file, "reason": "v1 covers geometry only"}
             if stale(latest):
                 changed = stale(latest)
                 info["invalidated"] = {"record": latest.file, "date": latest.date, "signed_off": latest.signed_off,

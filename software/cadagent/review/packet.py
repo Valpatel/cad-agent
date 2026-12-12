@@ -1015,7 +1015,9 @@ def packet_stale(manifest: Mapping[str, Any], record: Optional[Mapping[str, Any]
     if geo.get("not_drawn", []) != not_drawn_of(record):
         return "the packet does not match the components declared not drawn: render it again"
     m = manifest.get("measurements") or {}
-    quoted = m.get("gates") or {}
+    quoted = m.get("gates") if isinstance(m, Mapping) else None
+    if not isinstance(quoted, Mapping) or not all(isinstance(row, Mapping) for row in quoted.values()):
+        return "the packet's gate measurements are missing or unreadable: render it again"
     was = sorted(g for g, row in quoted.items() if row.get("stale"))
     if was:
         return f"the packet quotes verdicts that were stale when it was made ({', '.join(was)}): run cad-agent " \
@@ -1033,6 +1035,8 @@ def packet_stale(manifest: Mapping[str, Any], record: Optional[Mapping[str, Any]
                 return f"verdict {g} is stale now ({why}): run cad-agent gates, then render the packet again"
     if lint is not None and (m.get("lint") or {}).get("sha256") != verdict_digest(lint):
         return "the dossier lint changed since the packet (the dossier or its evidence changed): render it again"
+    if current is not None and quoted != (current.get("measurements") or {}).get("gates", {}):
+        return "the packet's quoted measurements differ from the current gate results: render it again"
     if current is not None and dossier_digest(manifest) != dossier_digest(current):
         return "the dossier text the packet quotes (requirements, titles, functions, decisions, questions) changed: render it again"
     return None
@@ -1057,6 +1061,32 @@ def project_packet_stale(manifest: Mapping[str, Any], root: Union[str, Path] = "
         return f"the packet cannot be planned again: {exc}"
     return packet_stale(manifest, ev.geometry, verdicts=ev.gates, expected=ev.expected,
                         lint=res.to_verdict() if res is not None else None, current=current)
+
+
+def finish_packet(manifest: Dict[str, Any], target: Path, project: Any) -> None:
+    """Write status against the finished images. Planning ran before rendering restored or replaced them."""
+    if "binding" in manifest["section"]:
+        from cadagent.review.dossier import load_project_dossier
+        from cadagent.review.dossier.lint import lint, project_evidence
+
+        dossier = load_project_dossier(project, strict=False)
+        sid = manifest["section"]["id"]
+        ev = project_evidence(project)
+        ev.packets[sid] = manifest
+        ev.packet_dirs[sid] = target
+        ev.packet_sha256.pop(sid, None)
+        result = lint(dossier, ev)
+        current = plan_packet(sid, ev.geometry, dossier, ev.gates, result.to_status(), lint=result.to_verdict(),
+                              lint_current=True, expected=ev.expected, gate_files=ev.gate_files, **manifest["options"])
+        # Do not stamp a concurrent source change onto images planned against the earlier design.
+        if (current["geometry"]["digest"] == manifest["geometry"]["digest"]
+                and current["dossier_digest"] == manifest["dossier_digest"]
+                and current["measurements"]["gates"] == manifest["measurements"]["gates"]):
+            for field in ("section", "parts", "measurements", "findings"):
+                manifest[field] = current[field]
+        else:
+            raise PacketError("inputs changed during rendering: render the packet again")
+    write_manifest(manifest, target)
 
 
 def write_manifest(manifest: Mapping[str, Any], out_dir: Union[str, Path]) -> Path:
@@ -1231,7 +1261,8 @@ def review_packet(section: str, *, root: Union[str, Path] = ".", out_dir: Union[
         require(module, purpose)
     manifest, target = plan_project_packet(section, root=root, out_dir=out_dir, explode=explode, context=context)
     from cadagent.project import load_project
-    result = load_geometry(Path(load_project(root).exports_dir) / "dossier-geometry.json")
+    project = load_project(root)
+    result = load_geometry(Path(project.exports_dir) / "dossier-geometry.json")
     target.mkdir(parents=True, exist_ok=True)
     previous = _read_json(target / "manifest.json")
     render_views(manifest, result, target, size=size, only=only, renderer=renderer)
@@ -1241,7 +1272,7 @@ def review_packet(section: str, *, root: Union[str, Path] = ".", out_dir: Union[
     for old in target.glob("*.png"):        # images this packet does not list (another plan, or not current)
         if old.name not in keep:
             old.unlink()
-    write_manifest(manifest, target)
+    finish_packet(manifest, target, project)
     return manifest
 
 

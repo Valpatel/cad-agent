@@ -2063,11 +2063,11 @@ sources:
       K-factor to the ANSI one. The FreeCAD wiki was bot-blocked.
 
   - id: build123d-sheet-metal
-    title: build123d sheet metal (BuildSheet, unfold; dev branch)
+    title: build123d sheet metal (BuildSheet and unfold, October 2026 snapshot)
     authors: [Roger Maitland]
-    org: build123d project (github.com/gumyr)
+    org: build123d project
     year: null
-    url: https://github.com/gumyr/build123d/tree/dev/docs/sheet_metal
+    url: https://github.com/build123d/build123d/tree/9e7cac5c141b7d14b905e6ea5010dc22cff39587/docs/sheet_metal
     access: free
     terms: Apache-2.0; may be adopted with attribution
     areas: [sheet-metal, unfolding, k-factor]
@@ -2080,7 +2080,8 @@ sources:
       2026-10-31: gh api (Apache-2.0, default branch dev, pushed 2026-10-30, latest release v0.13.0 of
       2026-09-21). Listed the dev tree (build_sheet.py, operations_sheet.py, sheet_utils.py, docs/sheet_metal/*)
       and read build_sheet.py: BuildSheet takes one k_factor, default 0.5. The author is the repository owner's
-      GitHub profile name.
+      GitHub profile name. On 2026-12-12, checked docs/sheet_metal/index.rst and the presence of
+      src/build123d/build_sheet.py at the pinned 2026-10-30 revision under the build123d organization.
 
   # ---------------------------------------------------------------- textbooks and papers: mechanics, mechanisms, heat and flow
 
@@ -4014,7 +4015,7 @@ sources:
     authors: []
     org: American Institute of Steel Construction
     year: 2016
-    url: https://www.aisc.org/globalassets/aisc/publications/standards/a360-16-spec-and-commentary.pdf
+    url: https://user.eng.umd.edu/~ccfu/ref/a360-16-spec-and-commentary.pdf
     access: free
     terms: cited by section, table and equation; never copied, not redistributed
     areas: [fasteners-and-hardware, metals, welds, formulas]
@@ -4025,8 +4026,8 @@ sources:
       - docs/formulas.md
     verified: >-
       2026-11-11: read for #578 in the edition dated July 7, 2016 (the specification with its commentary, 676 PDF
-      pages). The publisher's URL above answered 403 to the reading client, so the same file was read from a
-      university course mirror, https://enme.umd.edu/~ccfu/ref/a360-16-spec-and-commentary.pdf. Read: Section J2.2a
+      pages) on the University of Maryland course mirror linked above. Rechecked the edition, Section J2.2a and
+      Table J2.4 on 2026-12-12 after the publisher link returned 404. Read: Section J2.2a
       (the effective throat of a fillet weld is the shortest distance from the root to the face of the diagrammatic
       weld; the effective area is the effective length times it); Table J2.4 (minimum fillet for the thinner part
       joined: to 1/4 in (6 mm), 1/8 in (3 mm); over 1/4 to 1/2 in (13 mm), 3/16 in (5 mm); over 1/2 to 3/4 in (19

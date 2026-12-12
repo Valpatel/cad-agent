@@ -207,7 +207,8 @@ Field notes:
   declarations and options) and lint, one of them was rewritten, added or removed, or is stale now (a dossier edit
   that changes a gate's declarations makes the quoted verdicts stale without touching the geometry).
   With `current=` (the packet planned again), it is also stale when the dossier text it quotes changed:
-  `dossier_digest` covers the section's title, purpose and requirements, each part's function and decisions and the
+  `dossier_digest` includes `design_inputs`, which covers the resolved requirements (including their text,
+  checks and waivers), the section, interfaces, assembly steps and decisions. It also covers the quoted
   checklist questions (top-level `dossier_digest` in the manifest). `project_packet_stale(manifest, root)` gathers
   all of that for a project, kernel-free. A packet is evidence only
   for the hashes and verdicts it lists.
@@ -241,6 +242,9 @@ reviewer to read it from `measurements` instead. When a measurement and an image
 and the disagreement is itself a finding (a wrong declaration, or a view that misleads).
 
 ## How a reviewer uses it
+
+For a reviewed section, `section.binding` shows whether the decision still applies and why. Regenerate after a
+decision to refresh the displayed status. The decision excludes its own output from its input digests.
 
 The reviewer pass ([`dossier.md`](dossier.md#the-reviewer-pass), plan §5.3) copies this manifest and its images
 into the reviewer's bundle (`cad-agent review-section <section>`) with the section YAML, the gate verdicts and the

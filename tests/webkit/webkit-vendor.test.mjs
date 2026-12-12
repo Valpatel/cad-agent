@@ -82,7 +82,7 @@ test('the derived Mermaid bundle binds the fixed emitted libraries to its real p
   assert.equal(await sha256(path.join(root,build.producer)),build.producer_sha256);
   assert.equal(await sha256(path.join(root,'tools/mermaid/package-lock.json')),build.package_lock_sha256);
   assert.equal(build.bundle_sha256,receipt.files['mermaid.min.js']);
-  for(const [name,version] of [['dompurify','3.4.17'],['katex','0.18.10']]){
+  for(const [name,version] of [['dompurify','3.5.1'],['katex','0.18.10']]){
     assert.equal(receipt.bundled[name],version);
     assert.equal(build.packages['node_modules/'+name].version,version);
     assert.equal(pinned.packages['node_modules/'+name].version,version);

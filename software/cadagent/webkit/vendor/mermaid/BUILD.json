@@ -1,7 +1,7 @@
 {
   "producer": "tools/mermaid/rebuild.mjs",
-  "producer_sha256": "28956be21d2f8d0d2fe05e9434f6afc833efc6d6fa7866ba417c009e27e53806",
-  "package_lock_sha256": "a03faeb65808d469356e660f0b783e197fa8c42ee9a7c2ead6bee72de8935844",
+  "producer_sha256": "428d594fa4028efd55aeb90e17bd47f034c0c6e9317337afd5bd8bbf1c255876",
+  "package_lock_sha256": "630b875503cadf70aff3123832c1596cc977784efe18397abdc266864f098e92",
   "compiler": "0.28.2",
   "entry": "import mermaid from 'mermaid'; globalThis.mermaid=mermaid;",
   "options": {
@@ -19,8 +19,8 @@
     "write": false,
     "metafile": true
   },
-  "bundle_sha256": "0c594f6da77369c354eadcf8b3ebc083829150571b1d82af3578c53bb3a794b8",
-  "metafile_sha256": "10c06e681b2fe72dabce9a52cd41111bb78a86dbefa33d32f922bfa0d5fa751e",
+  "bundle_sha256": "cf418a1b39fef6616f9b7d581b2e0ce93e65e54229be0f3191366a9a3a8a3899",
+  "metafile_sha256": "4da8eff64dcaf43b1431f30246a082405129281f4872d9727c999ac45d91927c",
   "inputs": [
     {
       "path": "mermaid-entry.mjs",
@@ -769,8 +769,8 @@
     },
     {
       "path": "node_modules/dompurify/dist/purify.es.mjs",
-      "sha256": "60c5d5ccbb466de3de3ba863461a92bf134f8c156cef7992da43e0f659bc5cbd",
-      "bytesInOutput": 34164
+      "sha256": "28fc777156fb3fcd565e6cd6521743b8928191517ea795c8a86913bfd1c8b8d7",
+      "bytesInOutput": 36138
     },
     {
       "path": "node_modules/es-toolkit/dist/_internal/globalThis.mjs",
@@ -920,12 +920,12 @@
     {
       "path": "node_modules/fastdom/extensions/fastdom-promised.js",
       "sha256": "75dbddbf2a08e0a0e474b0f0c71946748f76d95365949ba12a099b209a9c5d5d",
-      "bytesInOutput": 622
+      "bytesInOutput": 623
     },
     {
       "path": "node_modules/fastdom/fastdom.js",
       "sha256": "efd961891488c9f624fc428436cd7c17e7723d9c5e4262f27aef28b790b293dd",
-      "bytesInOutput": 1633
+      "bytesInOutput": 1634
     },
     {
       "path": "node_modules/katex/dist/katex.mjs",
@@ -2280,7 +2280,7 @@
     {
       "path": "node_modules/marked/lib/marked.esm.js",
       "sha256": "6540aa2544be84b3abdd9424fa287120e9ed7c7600512dd92c097493121a5951",
-      "bytesInOutput": 40580
+      "bytesInOutput": 40600
     },
     {
       "path": "node_modules/mermaid/dist/chunks/mermaid.core/abnfDiagram-VCTEODGH.mjs",
@@ -2325,7 +2325,7 @@
     {
       "path": "node_modules/mermaid/dist/chunks/mermaid.core/chunk-75Z2AOVW.mjs",
       "sha256": "9064ec40d7de2005027a6ddd3cd8a21d1f3b920adb61326efc399f8229c9c460",
-      "bytesInOutput": 9172
+      "bytesInOutput": 9198
     },
     {
       "path": "node_modules/mermaid/dist/chunks/mermaid.core/chunk-CLGD4ZFX.mjs",
@@ -2345,7 +2345,7 @@
     {
       "path": "node_modules/mermaid/dist/chunks/mermaid.core/chunk-GMAD6QVW.mjs",
       "sha256": "ee20061d1f5f8400f3c69bf839a7e7a6ef8020e3854a49ae927008aab69d4e28",
-      "bytesInOutput": 10585
+      "bytesInOutput": 10587
     },
     {
       "path": "node_modules/mermaid/dist/chunks/mermaid.core/chunk-GVQU2GXP.mjs",
@@ -2610,7 +2610,7 @@
     {
       "path": "node_modules/mermaid/dist/mermaid.core.mjs",
       "sha256": "19f24f8cd5bf77ef366f63698b45377ffe6b346e78e6ed0ee5ba121f7b42ed7c",
-      "bytesInOutput": 24163
+      "bytesInOutput": 24164
     },
     {
       "path": "node_modules/roughjs/bundled/rough.esm.js",
@@ -3291,10 +3291,10 @@
     },
     "node_modules/dompurify": {
       "name": "dompurify",
-      "version": "3.4.17",
+      "version": "3.5.1",
       "licence": "(MPL-2.0 OR Apache-2.0)",
-      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz",
-      "integrity": "sha512-B/pSlYVHQ58kqISD/yDjuJ1yfzI34m1gF4lAod2bwSRhiN4K5Cl3H8Af7hqB2PmTL911tdEudnnXn5FnhRoz0w==",
+      "resolved": "https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz",
+      "integrity": "sha512-9fRTM0QJhaSDzR2y4Ym59AW3J3wvNIsQrFQmDilCsExEA/Daks2t5UXh75tE38PB7v8S2/3+JP1UT89Zo9YvEg==",
       "licences": [
         {
           "path": "node_modules/dompurify/LICENSE",

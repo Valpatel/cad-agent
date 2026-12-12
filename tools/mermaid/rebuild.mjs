@@ -16,7 +16,7 @@ const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
 const serialized=data=>Buffer.from(JSON.stringify(data,null,2)+'\n');
 const manifest=await json('package.json'),lock=await json('package-lock.json');
 assert.deepEqual(manifest.dependencies,{mermaid:'11.17.2',esbuild:'0.28.2'});
-assert.deepEqual(manifest.overrides,{dompurify:'3.4.17',katex:'0.18.10'});
+assert.deepEqual(manifest.overrides,{dompurify:'3.5.1',katex:'0.18.10'});
 assert.deepEqual(lock.packages[''].dependencies,manifest.dependencies);
 const require=createRequire(import.meta.url),compiler=await json('node_modules/esbuild/package.json');
 const platform=`${process.platform}-${process.arch}`,binaryMember=process.platform==='win32'?'esbuild.exe':'bin/esbuild';
@@ -67,10 +67,10 @@ for(const [source,emission] of Object.entries(output[0].inputs).sort(([a],[b])=>
  packages.set(directory,{name:pkg.name,version:pkg.version,licence:pkg.license??null,
   resolved:pinned.resolved,integrity:pinned.integrity,licences});
 }
-assert.equal(packages.get('node_modules/dompurify')?.version,'3.4.17');
+assert.equal(packages.get('node_modules/dompurify')?.version,'3.5.1');
 assert.equal(packages.get('node_modules/katex')?.version,'0.18.10');
 assert(![...packages.values()].some(p=>p.name==='elkjs'),'Do not add ELK through a dependency refresh');
-assert(bundle.includes(Buffer.from('DOMPurify 3.4.17'))&&bundle.includes(Buffer.from('"0.18.10"')));
+assert(bundle.includes(Buffer.from('DOMPurify 3.5.1'))&&bundle.includes(Buffer.from('"0.18.10"')));
 const sorted=[...packages.entries()].sort(([a],[b])=>a<b?-1:a>b?1:0);
 const notices=Buffer.from('Licences of packages emitted into the derived Mermaid11 browser bundle.\n'+
  sorted.map(([directory,p])=>`\n=== ${p.name}@${p.version} (${directory}) ===\n${p.resolved}\n`+
@@ -89,7 +89,7 @@ assert.equal(hash(await read('node_modules/mermaid/LICENSE')),receipt.files.LICE
 receipt.files={...receipt.files,'mermaid.min.js':hash(bundle),'BUILD.json':hash(record),'THIRD-PARTY-LICENSES.txt':hash(notices)};
 receipt.patched={'mermaid.min.js':{upstream_sha256:hash(upstream),change:'Rebuilt from the official npm core entry with the locked fixed DOMPurify/KaTeX dependencies; no minified source editing. Producer and all emitted input/package/licence hashes are recorded in BUILD.json.'}};
 receipt.rebuild={producer:'tools/mermaid/rebuild.mjs',lock:'tools/mermaid/package-lock.json',record:'BUILD.json'};
-receipt.bundled={dompurify:'3.4.17',katex:'0.18.10',note:'These are actual emitted library versions, checked with the compiler input map and version markers. The existing strict renderer sanitizes labels and final SVG strings. Its default configuration does not request SAFE_FOR_TEMPLATES, IN_PLACE, DOM-returning output or an XHTML parser, and it does not supply attached-shadow DOM nodes or evaluate templates; the reported nondefault DOMPurify advisory paths are not exercised by this checked consumer. Other consumers/configurations are not qualified by that inspection. Mermaid uses KaTeX for mathematical labels, then sanitizes its output; no pre-existing prototype-pollution condition is asserted absent. Both libraries are updated rather than accepting their advisories. KaTeX0.18.11 is deliberately excluded because its registry metadata declares accidental breaking changes. The locked derived build preserves Mermaid11, adds no ELK and retains all emitted dependency notices.'};
+receipt.bundled={dompurify:'3.5.1',katex:'0.18.10',note:'These are actual emitted library versions, checked with the compiler input map and version markers. The existing strict renderer sanitizes labels and final SVG strings. Its default configuration does not request SAFE_FOR_TEMPLATES, IN_PLACE, DOM-returning output or an XHTML parser, and it does not supply attached-shadow DOM nodes or evaluate templates; the reported nondefault DOMPurify advisory paths are not exercised by this checked consumer. Other consumers/configurations are not qualified by that inspection. Mermaid uses KaTeX for mathematical labels, then sanitizes its output; no pre-existing prototype-pollution condition is asserted absent. Both libraries are updated rather than accepting their advisories. KaTeX0.18.11 is deliberately excluded because its registry metadata declares accidental breaking changes. The locked derived build preserves Mermaid11, adds no ELK and retains all emitted dependency notices.'};
 const generated={'mermaid.min.js':bundle,'BUILD.json':record,'THIRD-PARTY-LICENSES.txt':notices,'SOURCE.json':serialized(receipt)};
 for(const [name,bytes] of Object.entries(generated)){
  if(process.argv[2]==='--write')await writeFile(path.join(vendor,name),bytes);

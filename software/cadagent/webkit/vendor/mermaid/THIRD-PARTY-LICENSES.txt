@@ -1083,8 +1083,8 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
-=== dompurify@3.4.17 (node_modules/dompurify) ===
-https://registry.npmjs.org/dompurify/-/dompurify-3.4.17.tgz
+=== dompurify@3.5.1 (node_modules/dompurify) ===
+https://registry.npmjs.org/dompurify/-/dompurify-3.5.1.tgz
 
 --- node_modules/dompurify/LICENSE ---
 

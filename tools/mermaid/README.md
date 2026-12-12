@@ -39,7 +39,7 @@ expectations. The existing supply-chain audit checks this explicit second contex
 
 The first comparison rejected stock Mermaid 12.3's extra ELK/layout/licensing/size changes. Its bundled KaTeX 0.18.11
 also has a registry deprecation for accidental breaking changes. This build instead pins non-deprecated 0.18.10,
-above the advisory fix floor 0.18.2, and DOMPurify 3.4.17. Version declarations alone do not establish compatibility:
+above the advisory fix floor 0.18.2, and DOMPurify 3.5.1. Version declarations alone do not establish compatibility:
 normal math, hostile labels, the real diagram corpus, both browser engines and release/publication evidence remain
 required. The initial byte-repeat study covers Linux x64/Node 22.23.4; other build platforms are not qualified by it.
 

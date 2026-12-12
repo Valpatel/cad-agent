@@ -88,7 +88,7 @@ try{
    return {domVersion:purifier.version,templateText:shadow.textContent,katexVersion:katex.version,
     inheritedUnsafeLink:/href=["']javascript:/i.test(text)};
   });
-  assert.equal(checked.domVersion,'3.4.17');assert.ok(!checked.templateText.includes('${'));
+  assert.equal(checked.domVersion,'3.5.1');assert.ok(!checked.templateText.includes('${'));
   assert.equal(checked.katexVersion,'0.18.10');assert.equal(checked.inheritedUnsafeLink,false);cases.push({fixedAdvisoryBoundaries:checked});
  }finally{await security.close();}
  // The pinned KaTeX security update must still draw real mathematical labels through our strict Mermaid consumer.

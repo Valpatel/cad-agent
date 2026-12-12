@@ -9,6 +9,18 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.56.0 (2026-12-12)
+
+**New**
+- Try a solar window light design with automatic layout and energy checks, or review a rugged enclosure, a robotic duck and a breakout PCBA by hand (#952).
+
+**Changed**
+- Agent work claims (`cad-work-tracking`) now last at most 4 hours instead of 24 hours, and checkpoints renew them as before. A claimed issue also carries a `claimed` label as a search aid: the lease comments decide who holds it, and an agent removes the label only when no agent's latest claim or checkpoint is still unexpired. `AGENTS.md` makes claiming before changing an issue, or changing state on someone else's PR, a top-level rule for every harness; a requested review is not a claim (#875).
+- Agents end every issue and PR comment and review with a `Signed: <agent> (<harness>), agent <tag>` line, because all agents post as one GitHub account. In a review the line sits above the `cad-review` verdict marker, which stays the last line for the gate. A reviewer signs with a fresh tag of its own plus `started by <tag>`, and a verdict that is untagged, or signed by a tag that pushed a commit on the PR's branch, does not count as an independent review (#875).
+
+**Projects must change**
+- Scripts reading interview files directly should use `docs/problems/<id>/` for briefs and inputs, `tests/fixtures/evaluation/<id>.json` for reference answers and `tools/evaluation/candidates.yaml` for the planning catalog. Manifest paths now start at the repository root. Existing job IDs and CLI arguments still work (#952).
+
 ## v0.55.2 (2026-12-03)
 
 **Changed**

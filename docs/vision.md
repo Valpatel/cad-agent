@@ -291,10 +291,10 @@ Use **one taxonomy, kind folders with explicit topic ownership, and generated ca
 ```mermaid
 flowchart TD
     T["docs/areas.yaml<br/>domain → area → topic"] --> H["area catalogue<br/>small JSON indexes"]
-    T --> K["kind folders use<br/>the same slugs"]
-    K --> C["software/cadagent<br/>by domain (#121)"]
-    K --> L["lessons by area;<br/>docs, research<br/>by domain"]
-    K --> E["docs/problems<br/>design interviews"]
+    T --> K["Project folders"]
+    K --> C["cadagent<br/>by domain"]
+    K --> L["Lessons<br/>by area"]
+    K --> E["docs/problems<br/>by interview"]
     class T here
     class H here
     class E out

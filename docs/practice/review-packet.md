@@ -162,6 +162,8 @@ root. The file has no timestamp: an unchanged packet writes identical JSON.
 
 Field notes:
 
+- When the build declares components it does not draw, `geometry.not_drawn` lists their names, reasons and
+  neighbours in every section packet. This includes projects with only a wall measurement and no YAML dossier.
 - **`parts`** holds the section's parts and the placed fasteners that clamp or thread into them. `sha256` is the
   hash the geometry record holds for the part (`parts.<name>.sha256`, a hash of its instance hashes; for a
   fastener, of its placed instances): the same hash a reviewer record (`dossier/reviews/*.json`, T11) binds in its
@@ -178,7 +180,9 @@ Field notes:
   stale, and makes the packet stale); its `section_checks` are only those that are not passing. `section.status` and `blocked_by` come from
   the same lint run.
 - **`findings`** are the failing and warning checks among them (and every failing check that names no known part,
-  with `scope: "unattributed"`, since it may concern any part). `stale` is the stale reason of the verdict it comes
+  with `scope: "unattributed"`, since it may concern any part). A gate's `<gate>:not-drawn` warning and the lint's
+  `not-drawn` warnings are in every section's packet, with `scope: "section"`, whatever parts they name: a
+  component declared not drawn has no extent ([gates: not in the model](gates.md#not-in-the-model-not_drawn)). `stale` is the stale reason of the verdict it comes
   from (null when current). `views` names the views that show it (`findings` when it has a callout). `witness` collects the 3D points in the check's
   evidence (keys containing `point` or `centroid`, nested witnesses included), at most four per finding. The
   `findings` view numbers them F1, F2, ... as callouts; a finding without a point is listed, not drawn.
@@ -203,7 +207,8 @@ Field notes:
   declarations and options) and lint, one of them was rewritten, added or removed, or is stale now (a dossier edit
   that changes a gate's declarations makes the quoted verdicts stale without touching the geometry).
   With `current=` (the packet planned again), it is also stale when the dossier text it quotes changed:
-  `dossier_digest` covers the section's title, purpose and requirements, each part's function and decisions and the
+  `dossier_digest` includes `design_inputs`, which covers the resolved requirements (including their text,
+  checks and waivers), the section, interfaces, assembly steps and decisions. It also covers the quoted
   checklist questions (top-level `dossier_digest` in the manifest). `project_packet_stale(manifest, root)` gathers
   all of that for a project, kernel-free. A packet is evidence only
   for the hashes and verdicts it lists.
@@ -237,6 +242,9 @@ reviewer to read it from `measurements` instead. When a measurement and an image
 and the disagreement is itself a finding (a wrong declaration, or a view that misleads).
 
 ## How a reviewer uses it
+
+For a reviewed section, `section.binding` shows whether the decision still applies and why. Regenerate after a
+decision to refresh the displayed status. The decision excludes its own output from its input digests.
 
 The reviewer pass ([`dossier.md`](dossier.md#the-reviewer-pass), plan §5.3) copies this manifest and its images
 into the reviewer's bundle (`cad-agent review-section <section>`) with the section YAML, the gate verdicts and the

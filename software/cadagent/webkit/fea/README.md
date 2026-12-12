@@ -1,31 +1,42 @@
 # Analysis result viewer
 
-Read and inspect finite-element result artifacts. The viewer presents results and animation; it does not replace the solver or establish physical validity.
+Inspect a surface exported by `Study.export_viewer()` using the supplied field values, loads and deformation.
+
+The example pairs the original STL with an illustrative one-dimensional axial field. Under a 240 N pull,
+the moving grip travels 0.32 mm and the 8 mm gauge section reaches 10 MPa. The drawing exaggerates
+displacement 20×. The model omits shoulder stress concentrations.
+[Open the tensile specimen example](https://cad-agent.valpatel.com/kit/fea/example.html).
 
 ```mermaid
 flowchart LR
-  Results --> Viewer
-  Viewer --> Stage
-  Stage --> Canvas
+  Case[Result JSON] --> Viewer[FEA viewer]
+  Viewer --> Page[Standalone page]
+  Viewer --> Host[Contained host]
 ```
 
 | File | Responsibility |
 | --- | --- |
-| [fea-viewer.js](fea-viewer.js) | Result loading, field coloring and deformed-shape playback. |
+| [fea-viewer.js](fea-viewer.js) | Load a case, colour the surface and play back deformation in a standalone page or contained host. |
 | [fea.html](fea.html) | Standalone analysis result page with project navigation. |
+| [contained.css](contained.css) | Styles for the FEA overlays and controls inside the host. |
+| [example.html](example.html) and [example.js](example.js) | Mount independent FEA and original-file viewers and dispose them on page exit. |
+| [example.json](example.json) | Illustrative axial field on the original specimen, with displacements in millimetres and stresses in MPa. |
+| [example.stl](example.stl) | Original 72 × 18 × 3 mm dog-bone tensile coupon used by both viewers. |
 
-[Web kit](../README.md)
+## Embed a result
 
-## Integration boundary
+Include the kit's Three.js import map, `host/viewer-host.css` and `fea/contained.css`. Give the container a height before mounting it. Each instance owns its camera, inspector and lifetime.
 
-Use `fea.html` as the standalone result reader. It loads the domain viewer and shared stage;
-it is not yet a `createViewerHost` adapter. The implementation still has window-relative
-layout/tooltip calculations and a document-wide style identifier, so multiple contained
-instances do not have the same isolation contract as the model, file and recorded-replay adapters.
-Shared hosting and durable review identity remain tracked in
-[#682](https://github.com/Valpatel/cad-agent/issues/682).
+```js
+import { createFeaHost } from './kit/fea/fea-viewer.js';
 
-A rendered stress/deformation field is a visualization of supplied results, not a new solve
-or physical qualification. Preserve the input artifact, source model and units with the result.
-See the [contained-host contract](../host/README.md) and [toolkit map](../README.md)
-when choosing an integration surface.
+const results = createFeaHost(document.querySelector('#analysis'), {
+  caseUrl: './exports/fea/beam.json',
+  title: 'Beam displacement',
+});
+if (await results.ready) results.viewer.setField('disp');
+```
+
+Open **Inspector** to adjust the field, load factor and display exaggeration. Hover over the surface to read the local value or click to pin a probe. Exaggeration changes the drawing. The readouts retain the case units. The host shows **Retry viewer** when a load fails. Use `results.dispose()` to release this viewer when the application removes it. For standalone viewing, open `fea/fea.html?case=<url>`.
+
+[Contained-host lifecycle](../host/README.md) · [Web kit](../README.md)

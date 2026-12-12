@@ -27,10 +27,10 @@ statuses. Anyone with write access can, even through a workflow of their own, so
 boundary: only maintainers' verdicts count here, and the repository ruleset "Only maintainers merge into dev and main"
 lets only the admin role update those branches, so a collaborator cannot merge at all.
 
-Reviews do not trigger workflows that can post statuses, so a verdict posted after the last run is read by the next
-one: the reviewer's re-run (``workflow_dispatch``), the scheduled sweep (every 15 minutes; it posts only statuses that
-change, since GitHub keeps at most 1000 per commit and name), or a push. Just before merging, run ``all`` without
-``--post`` from an up-to-date dev checkout: it reads the reviews live and must exit 0.
+Reviews do not trigger workflows that can post statuses. After a verdict, the issue claim holder dispatches the
+gates (``workflow_dispatch``). The next PR push or scheduled sweep also reads the verdict. The sweep runs every
+15 minutes and posts only changed statuses because GitHub keeps at most 1000 per commit and name. Just before
+merging, run ``all`` without ``--post`` from an up-to-date dev checkout: it reads the reviews live and must exit 0.
 """
 from __future__ import annotations
 

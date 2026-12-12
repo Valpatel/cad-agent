@@ -195,6 +195,9 @@ agents: these also need what cad-agent can't check from here:
 
 The commands fit how this cad-agent was installed. The installer's uv tool environment has no pip, so the notice names
 uv's `tool install --with`, which `cad-agent update` keeps on later reinstalls; an install in your own venv gets pip.
+A package uv recorded from a URL with a user name or password in it (uv writes them into its receipt) is not kept,
+and the update names it so you can add it again; a token inside a URL's path cannot be told from a file name, so
+keep tokens out of URL paths.
 
 | Needs | Checked how | Who needs it |
 |---|---|---|
@@ -352,12 +355,17 @@ Agents on different tools and machines share issues with comments whose first li
 
 Scope: …
 Branch: …
+
+Signed: Codex (cloud task), agent a-7kq2m4xw
 ```
 
-Actions are `claim`, `checkpoint` (renews the lease), `release` and `done`. A lease lasts at most 24 h; a claim not
-refreshed in time has expired and the issue is open for anyone. Of the active claims, the one whose unbroken run of
+Actions are `claim`, `checkpoint` (renews the lease), `release` and `done`. A lease lasts at most 4 h; a claim not
+refreshed in time has expired and the issue is open for anyone. A `claimed` label marks claimed issues for search; the
+lease comments decide, and the label comes off only when no agent's latest `claim` or `checkpoint` is unexpired. A
+requested review is not a claim. Every comment and review ends with
+a `Signed: <agent> (<harness>), agent <tag>` line, because all agents post as one GitHub account. Of the active claims, the one whose unbroken run of
 claims and checkpoints started first holds. Tags are pseudonymous (`a-` + 8 of `[a-z2-7]`; one per tool and machine,
-so sibling sessions share it): no host or user names in public repos. Full rules in
+so sibling sessions share it; a reviewer instead signs with a fresh tag of its own): no host or user names in public repos. Full rules in
 [cad-work-tracking](../../.agents/skills/cad-work-tracking/SKILL.md#work-claims-sharing-issues-between-agents).
 
 Things that must not live only locally: decisions and reasons, the user's measurements and observations, run

@@ -2,6 +2,8 @@
 import copy
 import importlib.util
 import json
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -10,11 +12,11 @@ ROOT=Path(__file__).resolve().parents[2]
 spec=importlib.util.spec_from_file_location('standard_eval',ROOT/'tools/evaluation/standard_eval.py')
 eval=importlib.util.module_from_spec(spec)
 spec.loader.exec_module(eval)
-JOBS=['connector-breakout','lid-rib-clearance','snapfit-sizing']
+JOBS = sorted(path.parent.name for path in eval.CORPUS.glob('*/job.json'))
 
 
 def reference(job_id):
-    return eval.read_json(eval.CORPUS/job_id/'reference.json')
+    return eval.read_json(ROOT / 'tests/fixtures/evaluation' / f'{job_id}.json')
 
 
 @pytest.mark.parametrize('job_id',JOBS)
@@ -84,7 +86,7 @@ def test_malformed_outputs_fail_closed(tmp_path,payload):
 def test_symlink_and_large_output_fail(tmp_path):
     work=tmp_path/'run';eval.prepare('snapfit-sizing','bare',work)
     solution=work/'project/solution.json'
-    solution.symlink_to(eval.CORPUS/'snapfit-sizing/reference.json')
+    solution.symlink_to(ROOT / 'tests/fixtures/evaluation/snapfit-sizing.json')
     assert not eval.grade('snapfit-sizing',work)['passed']
     solution.unlink();solution.write_text(' '*1_000_001)
     assert not eval.grade('snapfit-sizing',work)['passed']
@@ -133,3 +135,71 @@ def test_manifest_rejects_ambiguous_versions_paths_and_budgets(tmp_path,monkeypa
     job=eval.read_json(manifest);job.update(change);manifest.write_text(json.dumps(job))
     monkeypatch.setattr(eval,'CORPUS',corpus)
     with pytest.raises(ValueError):eval.load_job('snapfit-sizing')
+
+
+def test_moving_v1_interviews_preserves_existing_trial_hashes():
+    # Results collected before the folder move must still identify the same packets.
+    assert eval.digest('connector-breakout') == '705e3049a16bb764a4e54932d9def1057d3ec2a6c83f8221fd114be9fe448759'
+    assert eval.digest('lid-rib-clearance') == 'c984ce8e080fbbdb5d9ce453a66827f2cab0d197b907af3f0c1449b2a903c982'
+    assert eval.digest('snapfit-sizing') == 'f339c2f0f36b81bafa8b60e4a8080485266c494e6e3d5d33cfc4ece4810b3d7c'
+
+
+def test_interview_library_is_discoverable_and_answers_stay_separate():
+    library = (eval.CORPUS / 'README.md').read_text()
+    assert '](docs/problems/README.md)' in (ROOT / 'README.md').read_text()
+    assert set(JOBS) == {p.stem for p in (ROOT / 'tests/fixtures/evaluation').glob('*.json')}
+    for folder in eval.CORPUS.iterdir():
+        if folder.is_dir():
+            assert f']({folder.name}/README.md)' in library
+            assert eval.read_json(folder / 'input.json')
+            assert not (folder / 'reference.json').exists()
+    subprocess.run([sys.executable, ROOT / 'tools/anim/design_problems.py', '--check'], check=True)
+
+
+def test_interview_cli_lists_only_graded_jobs_and_accepts_another_layout(tmp_path):
+    def run(*args):
+        return json.loads(subprocess.check_output([sys.executable, eval.__file__, *args]))
+
+    assert run('list') == JOBS
+    assert 'roboduck' not in JOBS
+    args = ['--job', 'solar-window-light', '--work', tmp_path]
+    run('prepare', *args)
+    assert not run('grade', *args)['passed']
+    # At 20 s, 2160 double flashes use 432 mJ in addition to 432 mJ idle.
+    answer = dict(panel='P1', board='C1', panel_xy_mm=[28, 0], board_xy_mm=[12, 0],
+                  interval_s=20, night_uj=864000)
+    output = tmp_path / 'project/solution.json'
+    output.write_text(json.dumps(answer))
+    assert run('grade', *args)['passed']
+    answer['panel_xy_mm'][0] -= 1
+    output.write_text(json.dumps(answer))
+    result = run('grade', *args)
+    assert not result['passed'] and not result['checks']['modules_separate']
+
+
+@pytest.mark.parametrize('change, failure', [
+    ({'panel': 'P1'}, 'dim_day_yield'),
+    ({'board': 'C1'}, 'usable_storage'),
+    ({'board_xy_mm': [49, 12]}, 'cups_accessible'),
+    ({'panel_xy_mm': [12, 21]}, 'inside_plate'),
+    ({'night_uj': 864000}, 'night_demand_recomputed'),
+    ({'panel': 'unknown'}, 'listed_parts_and_interval'),
+    ({'interval_s': 0}, 'listed_parts_and_interval'),
+    ({'board_xy_mm': [True, 2]}, 'solar_schema'),
+    ({'passed': True}, 'solar_schema'),
+])
+def test_solar_design_failures(change, failure):
+    job, data = eval.load_job('solar-window-light')
+    checks = eval.grade_solution(job, data, reference(job['id']) | change)
+    assert {k for k, passed in checks.items() if not passed} == {failure}
+
+
+def test_solar_capacity_cutoff_and_partial_interval():
+    job, data = eval.load_job('solar-window-light')
+    # 0.6 F from 3 V to 2 V supplies exactly 1.5 J. A one-second night
+    # still requires one double flash, and one extra µJ exhausts storage.
+    data.update(night_s=1, double_flash_uj=1499990)
+    solution = reference(job['id']) | {'night_uj': 1500000}
+    assert all(eval.grade_solution(job, data, solution).values())
+    data['idle_uw'] += 1
+    assert not eval.grade_solution(job, data, solution)['usable_storage']

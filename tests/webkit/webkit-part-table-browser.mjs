@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import { chromium, webkit } from '../site/npm-context.mjs';
 import { serveWebkit } from './webkit-server.mjs';
-const html = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/kit/assembly/part-table.css"><style>body{margin:16px;background:#fffaf2;color:#243f3a;font-family:system-ui}main{max-width:900px;margin:auto}table{min-width:640px}h1{font-size:24px}</style><main><h1>Fixture parts</h1><div id="progress"></div><div class="cad-table-scroll"><table id="parts"><caption>Assembly parts</caption><thead><tr><th data-sort="text">Part</th><th data-sort="number">Quantity</th><th data-sort="number">Cost</th></tr></thead><tbody>
+const html = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/kit/assembly/part-table.css"><style>body{margin:16px;background:#fffaf2;color:#243f3a;font-family:system-ui}main{max-width:900px;margin:auto}table{min-width:640px}h1{font-size:24px}</style><main><h1>Fixture parts</h1><div id="progress"></div><div class="cad-table-scroll"><table id="parts"><caption>Assembly parts</caption><thead><tr><th scope="col" data-sort="text">Part</th><th scope="col" data-sort="number">Quantity</th><th scope="col" data-sort="number">Cost</th></tr></thead><tbody>
 <tr data-part-key="a" data-part-label="Bolt 10"><td>Bolt 10</td><td data-sort-value="2">2 pieces</td><td data-sort-value="10">$10.00</td></tr>
 <tr data-part-key="b" data-part-label="Bolt 2"><td>Bolt 2</td><td data-sort-value="10">10 pieces</td><td data-sort-value="2">$2.00</td></tr>
 <tr data-part-key="c" data-part-label="Plate"><td>Plate</td><td data-sort-value="">Not specified</td><td data-sort-value="">Not priced</td></tr>
@@ -17,10 +17,37 @@ const engine = process.env.PLAYWRIGHT_BROWSER === 'webkit' ? webkit : chromium;
 const browser = await engine.launch(engine === chromium ? { channel: process.env.PLAYWRIGHT_CHANNEL === 'chromium' ? undefined : 'chrome', headless: true } : { headless: true });
 const errors = [], out = process.env.TEST_OUTPUT || '/tmp/cad-agent-part-table'; await mkdir(out, { recursive: true });
 try {
+  const noScript = await browser.newContext({ javaScriptEnabled: false });
+  const baseline = await noScript.newPage();
+  await baseline.goto(site.url + '/fixture');
+  assert.deepEqual(await baseline.locator('thead th[scope="col"]').allTextContents(), ['Part', 'Quantity', 'Cost']);
+  assert.equal(await baseline.locator('tbody tr').count(), 4);
+  await noScript.close();
   const context = await browser.newContext(), page = await context.newPage(); page.on('pageerror', error => errors.push(error.message));
   const visit = async page => { await page.goto(site.url + '/fixture'); await page.waitForFunction(() => document.body.dataset.ready === 'true'); };
   const ids = () => page.locator('tbody tr').evaluateAll(rows => rows.map(row => row.dataset.partKey));
   await page.goto(site.url + '/fixture?pagination'); await page.waitForFunction(() => document.body.dataset.ready === 'true');
+  assert.deepEqual(await page.locator('thead th').evaluateAll(cells => cells.map(cell => cell.scope)),
+    ['col', 'col', 'col', 'col', 'col']);
+  const scopes = await page.evaluate(async () => {
+    const { enhancePartTable } = await import('/kit/assembly/part-table.js');
+    const host = document.createElement('div');
+    host.innerHTML = '<table><thead><tr><th>Part</th><th colspan="2" scope="colgroup">Orders</th><td></td></tr></thead><tbody><tr><th scope="row">Bolt</th><td>2</td><td>1</td><td></td></tr></tbody></table>';
+    const table = host.querySelector('table');
+    const read = () => [...table.querySelectorAll('thead tr:first-child > *, tbody th')].map(cell => cell.getAttribute('scope'));
+    const api = enhancePartTable(table);
+    const mounted = read();
+    api.dispose();
+    const restored = read();
+    table.tHead.insertRow().innerHTML = '<th></th><th>Ordered</th><th>Received</th><th></th>';
+    const grouped = enhancePartTable(table);
+    const multiRow = read();
+    grouped.dispose();
+    return { mounted, restored, multiRow };
+  });
+  assert.deepEqual(scopes.mounted, ['col', 'colgroup', null, 'row']);
+  assert.deepEqual(scopes.restored, [null, 'colgroup', null, 'row']);
+  assert.deepEqual(scopes.multiRow, scopes.restored);
   const snap = scope => page.evaluate(scope => window.tableAPI.snapshot(scope), scope);
   const annotated=(await snap('all')).rows.find(row=>row[0]==='d');assert.equal(annotated[2],'1 piece\nbuy one length\ncut 4 per length');assert.equal(annotated[3],'$2.00\nper piece');
   assert.equal((await snap('matched')).rows.length, 4, 'pagination must not truncate printable matches');

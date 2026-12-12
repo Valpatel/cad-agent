@@ -98,20 +98,6 @@
   accepted: 2026-11-01
 
 - check: repo-stale
-  subject: webkit:occt-import-js
-  fp: eae928e0832442e4
-  reason: >-
-    Retain the existing STEP preview runtime 0.0.23 at c2148e54b456b571238d35cac037d304053d64b2, with OCCT
-    source d2abb6d844231cb8f29be6894440874a4700e4a5, exact npm integrity/file hashes and corresponding LGPL/exception
-    sources recorded in file-viewer-sources.json. Upstream last push 2024-12-03 and unverified maintenance are
-    visible in THIRD_PARTY_NOTICES.md. Same-origin/redirect/download limits, worker deadlines/cancellation and
-    existing real STEP/browser fixtures support bounded retention, not proof of safety or complete native advisory
-    coverage. No code change or advisory waiver. Prefer disabling affected preview with the original desktop-CAD
-    download route if a future security fix cannot be qualified. This age-only fingerprint binds package versions
-    and all recorded component file hashes; a changed runtime must be reviewed again.
-  accepted: 2026-11-07
-
-- check: repo-stale
   subject: url:https://github.com/AutodeskAILab/JoinABLe
   fp: 2b3dd90bfb3d6816
   reason: >-
@@ -242,18 +228,6 @@
     Existing unmaintained calculator warning retained; manufacturer ratings and standards remain the basis.
     Retain this exact age warning with that disposition; maintenance beyond the recorded activity is unverified.
     This does not accept a new advisory, archive/owner/licence change or any future adoption.
-  accepted: 2026-11-07
-
-- check: repo-stale
-  subject: url:https://github.com/kovacsv/occt-import-js
-  fp: f54b684d7011e10a
-  reason: >-
-    Checked 2026-11-07: last push 2024-12-03; visible maintenance warning in
-    software/vendor/THIRD_PARTY_NOTICES.md. Visible age of the actual retained 0.0.23 runtime, whose separate
-    webkit finding binds package/version/file hashes and records fallback/qualification limits. No advisory,
-    licence or integrity failure is accepted here. Retain this exact age warning with that disposition;
-    maintenance beyond the recorded activity is unverified. This does not accept a new advisory,
-    archive/owner/licence change or any future adoption.
   accepted: 2026-11-07
 
 - check: repo-stale

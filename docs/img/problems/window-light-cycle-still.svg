@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 168" width="640" height="168">
+<title>Daylight charges the store for a double flash after dark</title>
+<desc>Concept sketch for the design interview. Dimensions and timing are schematic.</desc>
+<style>
+text { font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #173d46 }
+</style>
+<rect width="640" height="168" rx="16" fill="#edf6f4"/>
+<g stroke="#173d46" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<defs>
+<g id="panel"><rect width="76" height="64" rx="5" fill="#29577a"/>
+<path d="M19 2v60m19 0V2m19 0v60M2 21h72M2 43h72" stroke="#b2dce9" stroke-width="2"/></g>
+<g id="led"><circle r="15" fill="#fff"/><circle class="light" r="12" fill="#ff9026" stroke="none"/></g>
+</defs>
+<circle cx="64" cy="70" r="26" fill="#ffbb48"/>
+<path d="M64 30v-9m0 98v-9M24 70H15m98 0h-9M35 41l-7-7m72 72-7-7M35 99l-7 7m72-72-7 7"/>
+<use href="#panel" x="146" y="38"/>
+<path d="M222 70h53m60 0h66m-12-10 12 10-12 10"/>
+<rect x="275" y="33" width="60" height="74" rx="9" fill="#fff"/>
+<path class="charge" d="M286 94h38V46h-38Z" fill="#22b689" stroke="none"/>
+<use href="#led" x="438" y="70"/><use href="#led" x="488" y="70"/>
+<path d="M571 35a36 36 0 1 0 27 54 38 38 0 0 1-27-54Z" fill="#ffcf70"/>
+<text x="146" y="145">Day</text><text x="305" y="145">Store</text><text x="500" y="145">Night</text>
+</g>
+</svg>

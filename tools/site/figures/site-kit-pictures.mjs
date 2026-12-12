@@ -60,7 +60,7 @@ const table = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="
 <link rel="stylesheet" href="/kit/vendor/fonts/fonts.css"><link rel="stylesheet" href="/kit/assembly/part-table.css">
 <style>body{margin:0;padding:18px 20px;background:#fffdf5;color:#173d3c;font:14px/1.5 Inter,system-ui,sans-serif}table{width:100%}h1{font-size:20px;margin:0 0 12px}</style>
 <main><h1>Gate bench parts</h1><div id="progress"></div><div class="cad-table-scroll"><table id="parts"><caption>Parts, from the bench's dossier and geometry record</caption>
-<thead><tr><th data-sort="text">Part</th><th data-sort="text">Section</th><th data-sort="text">What it does</th><th data-sort="number">Size, mm</th><th data-sort="number">Count</th></tr></thead><tbody>
+<thead><tr><th scope="col" data-sort="text">Part</th><th scope="col" data-sort="text">Section</th><th scope="col" data-sort="text">What it does</th><th scope="col" data-sort="number">Size, mm</th><th scope="col" data-sort="number">Count</th></tr></thead><tbody>
 ${rows.map(r => `<tr data-part-key="${esc(r.id)}" data-part-label="${esc(r.id)}"><td><b>${esc(r.id)}</b><br><small>${esc(r.material)}</small></td><td>${esc(r.section)}</td><td>${esc(r.what)}</td><td data-sort-value="${r.size ? r.size.reduce((a, b) => a * b, 1).toFixed(1) : ''}">${esc(mm(r))}</td><td data-sort-value="${r.count}">${r.count}</td></tr>`).join('\n')}
 </tbody></table></div></main><script type="module">
 import {createPartTracker} from '/kit/assembly/part-tracker.js';import {enhancePartTable,mountProgressTools} from '/kit/assembly/part-table.js';

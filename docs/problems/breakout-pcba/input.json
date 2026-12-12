@@ -1,0 +1,23 @@
+{
+  "board_xy_mm": [
+    40,
+    24
+  ],
+  "board_thickness_mm": 1.6,
+  "copper_layers": 2,
+  "min_trace_and_space_mm": 0.2,
+  "probe_diameter_mm": 2,
+  "signals_by_pin": {
+    "1": "VBUS",
+    "2": "GND",
+    "3": "TX",
+    "4": "RX"
+  },
+  "testpoints": {
+    "TP1": "VBUS",
+    "TP2": "GND",
+    "TP3": "TX",
+    "TP4": "RX"
+  },
+  "power_condition": "Unpowered continuity fixture only"
+}

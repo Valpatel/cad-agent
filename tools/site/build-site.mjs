@@ -25,7 +25,7 @@ import { ON, fold, pagePlacer } from './compiler/site-pages.mjs';    // docs/pag
 import { SECTIONS, createPublication, validateRedirects, folderMapSources } from './publication.mjs';
 import { loadReferences, referenceModel, referenceSite, linkTags, mdTags, healthOf } from './compiler/site-references.mjs';   // /references (#323)
 import { CARD, socialMeta, socialProblems, llmsProblems, servedFiles } from './compiler/site-checks.mjs';   // card tags and llms.txt links (#804)
-import {SCADA_INPUTS, TOOLKIT_ROUTES, scadaToolkitModel, toolkitPages, toolkitFullText, toolkitCapabilities, buildGuideCaptionMissing} from './compiler/site-toolkit.mjs';
+import {manifoldFile, SCADA_INPUTS, TOOLKIT_ROUTES, scadaToolkitModel, toolkitPages, toolkitFullText, toolkitCapabilities, buildGuideCaptionMissing} from './compiler/site-toolkit.mjs';
 
 // --root DIR builds another checkout of this repo (the tests use a scratch worktree); the build tools still run from here.
 const rootArg = process.argv.indexOf('--root');
@@ -53,6 +53,8 @@ if (RELEASE && !onReviewed('origin/main') && !onReviewed('origin/dev')) throw ne
 const tracked = (WORKTREE ? git('ls-files','-z') : git('ls-tree', '-r', '-z', '--name-only', 'HEAD')).split('\0').filter(Boolean);
 // Preserve the public image library; rendered pages also add their actual local illustrations below.
 const publishedImages = new Set(tracked.filter(f => /^docs\/img\/.*\.(svg|png|jpe?g|gif|webp)$/i.test(f)));
+// Publish only the question and supplied inputs from this revision.
+const problemFiles = new Set(tracked.filter(f => /^docs\/problems\/[a-z0-9-]+\/(job|input)\.json$/.test(f)));
 const head = git('rev-parse', 'HEAD');
 const revision = head;
 // The content is always HEAD's (or the working tree's with --worktree), but the build tools run from disk (from this
@@ -83,10 +85,14 @@ const copyTracked = async (f, dest) => { await mkdir(path.dirname(dest), { recur
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
+for (const file of problemFiles) await copyTracked(file, path.join(out, file));
 const ASSETS = 'tools/site/assets';
 // Owner maps are compiled below with source-relative links; only runtime assets belong under /web/.
 for (const f of tracked.filter(f => f.startsWith(ASSETS + '/') && !folderPaths.has(f)))
   await copyTracked(f, path.join(out, 'web', f.slice(ASSETS.length + 1)));
+// Publish the original STEP and its upstream licence directly from the pinned AgentCAD tree.
+await copyTracked(manifoldFile.source, path.join(out, manifoldFile.path));
+await copyTracked('software/vendor/agentcad/LICENSE', path.join(out, 'web/toolkit/agentcad-license.txt'));
 // Browsers ask for /favicon.ico on pages without an icon link (llms.txt, the .md twins).
 if (tracked.includes(ASSETS + '/favicon.ico')) await copyTracked(ASSETS + '/favicon.ico', path.join(out, 'favicon.ico'));
 // iOS asks for /apple-touch-icon.png whatever the page says; every page also links it (tools/site/figures/social-card.mjs draws it).
@@ -196,13 +202,14 @@ const KIT_DEMOS = { 'cad-cantilever': 'cantilever', 'cad-fourbar': 'fourbar', 'c
   'cad-torsion-snap': 'torsion-snap', 'cad-printed-boss': 'printed-boss' };
 const kitDemos = body => Object.entries(KIT_DEMOS).filter(([tag]) => body.includes(`<${tag}`))
   .map(([, f]) => `<link rel="stylesheet" href="/kit/calculators/${f}.css"><link rel="modulepreload" href="/kit/calculators/${f}.js">`).join('');
+const EXTERNAL_LINK_ARROW = '<svg class="external-link-arrow" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13 13 3M4 3h9v9"/></svg>';
 // The theme button (kit/ui/theme.js shows it and keeps aria-pressed true while the page is dark).
 const THEME_BUTTON = '<button type="button" class="theme-toggle" aria-pressed="false" title="Dark theme" hidden><span class="visually-hidden">Dark theme</span>' +
   '<svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>' +
   '<svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>';
 // A shared link shows a card (#804): the page's own title, description and address, and the one owned picture.
 // `missing` (the 404 page) has no address of its own: its feedback link names the address the reader asked for (web/site.js).
-function frame({ title, fullTitle, body, md, description = LEDE, current = '', page = 'doc', css = [], updated = committed, url = current || '/', missing = false }) {
+function frame({ title, fullTitle, body, md, description = LEDE, current = '', page = 'doc', css = [], updated = committed, url = current || '/', missing = false, hasDocOutline = false }) {
   const pageTitle = fullTitle || (title === TAGLINE ? 'cad-agent · ' + TAGLINE : title + ' · cad-agent');
   // Cloudflare's documented region guard preserves package@version code literals without changing zone settings,
   // compression or CSP. Keep the guard outside the authored elements; verify actual hosted bytes after release.
@@ -212,8 +219,8 @@ function frame({ title, fullTitle, body, md, description = LEDE, current = '', p
 <script src="/kit/ui/theme.js"></script><link rel="icon" href="/web/icon.svg"><link rel="apple-touch-icon" href="/apple-touch-icon.png"><link rel="preload" href="/kit/vendor/fonts/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="preload" href="/kit/vendor/fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/web/site.css"><link rel="stylesheet" href="/kit/documents/diagrams.css">${css.map(c => `<link rel="stylesheet" href="${c}">`).join('')}${kitDemos(body)}
 ${md ? `<link rel="alternate" type="text/markdown" href="${esc(md)}" title="Markdown for agents">` : ''}
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt"></head>
-<body class="${page}-page"><!--email_off--><a class="skip-link" href="#main:content">Skip to content</a><header class="site-header"><div class="wrap"><a class="wordmark" href="/"><img src="/web/icon.svg" alt="" width="34" height="34">cad-agent<b>.</b></a>
-<nav aria-label="Main">${NAV.map(([h, t, keep]) => `<a href="${h}"${keep ? ' data-keep' : ''}${h === current || (h === '/toolkit' && current.startsWith('/toolkit/')) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<a class="pill-link" href="${REPO}">GitHub ↗</a>${THEME_BUTTON}</nav></div></header>
+<body class="${page}-page"${hasDocOutline ? ' data-doc-outline' : ''}><!--email_off--><a class="skip-link" href="#main:content">Skip to content</a><header class="site-header"><div class="wrap"><a class="wordmark" href="/"><img src="/web/icon.svg" alt="" width="34" height="34">cad-agent<b>.</b></a>
+<nav aria-label="Main">${NAV.map(([h, t, keep]) => `<a href="${h}"${keep ? ' data-keep' : ''}${h === current || (h === '/toolkit' && current.startsWith('/toolkit/')) ? ' aria-current="page"' : ''}>${t}</a>`).join('')}<a class="pill-link" href="${REPO}">GitHub ${EXTERNAL_LINK_ARROW}</a>${THEME_BUTTON}</nav></div></header>
 <main class="${page === 'landing' ? '' : 'wrap'} ${page === 'doc' ? 'doc' : ''}"${body.includes('id="main:content"') ? '' : ' id="main:content" tabindex="-1"'}>${current === '/catalog' || current.startsWith('/references') || current === '/docs/common-issues' || current === '/research/landscape' ? `<p class="discovery-context"><a href="/explore${current.startsWith('/references') ? '?kind=references' + (current.split('/')[2] ? '&amp;area=' + encodeURIComponent(current.split('/')[2]) : '') : current === '/docs/common-issues' ? '?kind=lessons' : current === '/research/landscape' ? '?kind=external' : ''}">← Explore all knowledge${current.startsWith('/references') ? ' · search sources across topics' : current === '/docs/common-issues' ? ' · search individual lessons and pitfalls' : ''}</a></p>` : ''}${body}</main>
 <footer class="site-footer"><div class="wrap"><p>Created by <a href="https://valpatel.com">Valpatel Software LLC</a>. Project-owned toolkit code, documentation and artwork use the <a href="${REPO}/blob/dev/LICENSE">MIT licence</a>. Every third-party tool keeps its own licence and credit. ${updated ? `Last updated <time datetime="${esc(updateTime(updated).datetime)}">${esc(updateTime(updated).label)}</time>.` : 'This page has uncommitted changes.'} Built from <a href="${REPO}/commit/${revision}">${esc(revisionLabel)}</a>.</p>
 <div class="links"><a href="${esc(feedbackURL(title === TAGLINE ? 'home page' : title, url))}"${missing ? ' data-feedback-here' : ''}>Help us improve ↗</a><a href="/llms.txt">llms.txt</a><a href="/llms-full.txt">llms-full.txt</a><a href="/catalog.json">catalog.json</a>${md ? `<a href="${esc(md)}">this page .md</a>` : ''}</div></div></footer>
@@ -252,7 +259,7 @@ const rewriteMdURL = (file, url, absolute) => {
     const resolved = pathname.startsWith('/') ? pathname.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(file), pathname));
     const folder = folderPage(resolved);
     const destination = folder || resolved;
-    const published = pageFiles.has(destination) || publishedImages.has(destination);
+    const published = pageFiles.has(destination) || publishedImages.has(destination) || problemFiles.has(destination);
     let target;
     if (published) {
       const publicFile = publicPath(destination);
@@ -301,6 +308,7 @@ for (const p of allPages) {
     const resolved = pathname.startsWith('/') ? pathname.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(p.file), pathname));
     let target;
     if (pageFiles.has(resolved)) target = pageURL(resolved);
+    else if (problemFiles.has(resolved)) target = '/' + resolved;
     else if (folderPage(resolved)) target = pageURL(folderPage(resolved));
     else if ((attr === 'src' || attr === 'srcset') && tracked.includes(resolved) && /\.(svg|png|jpe?g|gif|webp)$/i.test(resolved)) {
       publishedImages.add(resolved);                    // embedded example images can live beside their source README
@@ -357,7 +365,7 @@ for (const p of allPages) {
     `<li class="h${h.level}"><a href="#${esc(encodeURIComponent(h.id))}">${h.text}</a></li>`).join('')}</ol>`;
   const nav = readerNav({areas:areaTree,pages,pageURL,current:pageURL(p.file),outlineHTML:outline('',true)});
   const rail = heads.length < 2 ? '' : `<nav class="doc-rail" aria-labelledby="rail-title"><p class="doc-rail-title" id="rail-title">On this page</p>${outline(' cad-nav-rail', false)}</nav>`;
-  docPages.push([dest, frame({ title: p.title, body: `<div class="doc-layout explore-reader">${nav}<div class="doc-main" id="main:content" tabindex="-1">${crumbs}<article class="prose">${html}</article>` + feedbackBox(p.title, pageURL(p.file), p.file) + `</div>${rail}</div>`, md: '/' + publicPath(p.file), description: p.summary, current: pageURL(p.file), updated: lastChange(p.file), css: ['/kit/documents/nav.css', '/web/catalog.css', '/web/discovery.css', ...(html.includes('class="ref-cite') ? ['/web/references.css'] : [])] })]);
+  docPages.push([dest, frame({ title: p.title, hasDocOutline: Boolean(rail), body: `<div class="doc-layout explore-reader">${nav}<div class="doc-main" id="main:content" tabindex="-1">${crumbs}<article class="prose">${html}</article>` + feedbackBox(p.title, pageURL(p.file), p.file) + `</div>${rail}</div>`, md: '/' + publicPath(p.file), description: p.summary, current: pageURL(p.file), updated: lastChange(p.file), css: ['/kit/documents/nav.css', '/web/catalog.css', '/web/discovery.css', ...(html.includes('class="ref-cite') ? ['/web/references.css'] : [])] })]);
   visuals.set(p.file, (html.match(VISUAL) || []).length);
   p.html = html;                                                      // the catalogue takes each page's first figure
   p.updated = lastChange(p.file);
@@ -427,7 +435,7 @@ const refsUpdated = WORKTREE && git('status', '--porcelain', '--', ...REF_SOURCE
 for (const p of refSite.pages) {
   const outline=articleOutline(p.body),rail=outline?`<nav class="doc-rail" aria-labelledby="rail-title"><p class="doc-rail-title" id="rail-title">On this page</p>${outline.replace('class="cad-nav-outline"','class="cad-nav-outline cad-nav-rail"')}</nav>`:'';
   await mkdir(path.dirname(path.join(out, p.file)), { recursive: true });
-  await writeFile(path.join(out, p.file), frame({ title: p.title, body: `<div class="doc-layout explore-reader">${readerNav({areas:areaTree,pages,pageURL,current:p.url,outlineHTML:outline})}<div class="doc-main" id="main:content" tabindex="-1">${p.body}</div>${rail}</div>`, md: '/' + p.md, description: p.description, current: p.url,
+  await writeFile(path.join(out, p.file), frame({ title: p.title, hasDocOutline: Boolean(rail), body: `<div class="doc-layout explore-reader">${readerNav({areas:areaTree,pages,pageURL,current:p.url,outlineHTML:outline})}<div class="doc-main" id="main:content" tabindex="-1">${p.body}</div>${rail}</div>`, md: '/' + p.md, description: p.description, current: p.url,
     page: 'references', css: ['/web/references.css','/kit/documents/nav.css','/web/catalog.css','/web/discovery.css'], updated: refsUpdated }));
   await writeFile(path.join(out, p.md), p.markdown);
 }
@@ -532,12 +540,12 @@ const absolute = h => /^https:/.test(h) ? h : h.startsWith('/') ? ORIGIN + h : O
 const trackedText = async f => (await readBuf(f)).toString('utf8');
 const countLines = async (files, re) => (await Promise.all(files.map(async f => ((await trackedText(f)).match(re) || []).length))).reduce((a, b) => a + b, 0);
 const processProfiles = YAML.parse(await read('docs/research/process-profiles.yaml'));
-const evalCandidates = YAML.parse(await read('tests/fixtures/evaluation/candidates.yaml'));
+const evalCandidates = YAML.parse(await read('tools/evaluation/candidates.yaml'));
 const COUNTS = {
   skills: pages.filter(p => p.section === 'skills').length,
   agents: pages.filter(p => p.section === 'agents').length,
-  'eval-jobs': new Set(tracked.filter(f => /^tests\/fixtures\/evaluation\/jobs\/[^/]+\/job\.json$/.test(f))).size,
-  'eval-tasks': (evalCandidates.tasks || evalCandidates.candidates || []).length,
+  'eval-jobs': [...problemFiles].filter(f => f.endsWith('/job.json')).length,
+  'eval-tasks': evalCandidates.tasks.filter(task => task.status === 'candidate').length,
   guides: pages.filter(p => p.section === 'docs').length,
   lessons: lessonCount,
   references: refModel.refs.records.size,
@@ -603,7 +611,7 @@ const turretStill = await homeImg(turret.still, 'showcase.turret.still', ` alt="
 if (!turretStill.includes(` width="${turretSize.width}" height="${turretSize.height}"`)) throw new Error('docs/home.yaml showcase.turret: the still and the animation must be the same size, so the swap moves nothing');
 // The links open the recorded model (#804: without ?design= the playground opens on its default robot).
 if (turret.href !== turretRec.public) throw new Error(`docs/home.yaml showcase.turret.href is ${turret.href}, not the recording's ${turretRec.public} (docs/img/gyropup/SOURCE.json)`);
-const turretHero = `<figure class="hero-run"><a class="run-media" href="${esc(homeHref(turret.href, 'showcase.turret'))}" tabindex="-1" aria-hidden="true"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/${esc(turret.still)}">${turretStill}</picture></a><figcaption><p class="run-kicker">Recorded in the browser · work in progress</p><h2 class="hero-run-title"><a href="${esc(turret.href)}">${esc(turret.title)} ↗</a></h2><p>${esc(turret.hero_caption)}</p><p class="run-links"><a href="${esc(turretRec.public)}">Open the playground</a> · <a href="https://github.com/${esc(turretRec.project)}/tree/${esc(turretRec.revision)}">Recorded from ${esc(turretRec.revision.slice(0, 7))}</a> · <a href="${REPO}/blob/dev/docs/img/gyropup/SOURCE.json">Recording record</a></p></figcaption><span class="visually-hidden">${esc(turret.alt)}</span></figure>`;
+const turretHero = `<figure class="hero-run"><a class="run-media" href="${esc(homeHref(turret.href, 'showcase.turret'))}" tabindex="-1" aria-hidden="true"><picture><source media="(prefers-reduced-motion: reduce)" srcset="/${esc(turret.still)}">${turretStill}</picture></a><figcaption><p class="run-kicker">Recorded in the browser · work in progress</p><h2 class="hero-run-title"><a href="${esc(turret.href)}">${esc(turret.title)} ${EXTERNAL_LINK_ARROW}</a></h2><p>${esc(turret.hero_caption)}</p><p class="run-links"><a href="${esc(turretRec.public)}">Open the playground</a> · <a href="https://github.com/${esc(turretRec.project)}/tree/${esc(turretRec.revision)}">Recorded from ${esc(turretRec.revision.slice(0, 7))}</a> · <a href="${REPO}/blob/dev/docs/img/gyropup/SOURCE.json">Recording record</a></p></figcaption><span class="visually-hidden">${esc(turret.alt)}</span></figure>`;
 const turretMd = `- [${turret.title}](${turret.href}): ${turretCaption}`;
 homeMd.run = [];
 const runCards = home.showcase.cards.map((c, i) => {
@@ -713,7 +721,7 @@ const landing = `<div class="wrap"><section class="hero learning-hero">
 <div class="hero-head"><p class="eyebrow"><span class="status-dot" aria-hidden="true"></span>Shared knowledge. Better things.</p>
 ${pixelHeading}
 <p class="intro">${HOME_LEDE.map(esc).join(' ')}</p></div>
-<div class="hero-actions"><div class="actions"><a class="button primary" href="#use-it">Build with your agent ↓</a><a class="button" href="/explore">Explore the knowledge</a><a class="button quiet" href="${REPO}">GitHub ↗</a></div></div>
+<div class="hero-actions"><div class="actions"><a class="button primary" href="#use-it">Build with your agent ↓</a><a class="button" href="/explore">Explore the knowledge</a><a class="button quiet" href="${REPO}">GitHub ${EXTERNAL_LINK_ARROW}</a></div></div>
 ${turretHero}
 </section>
 <figure class="learning-art learning-band"><picture><source media="(prefers-reduced-motion: reduce) and (max-width:600px)" srcset="/docs/img/hero/learning-loop-mobile-still.svg" width="956" height="710"><source media="(prefers-reduced-motion: reduce)" srcset="/docs/img/hero/learning-loop-still.svg" width="1536" height="768"><source media="(max-width:600px)" srcset="/docs/img/hero/learning-loop-mobile.svg" width="956" height="710"><img src="/docs/img/hero/learning-loop.svg" width="1536" height="768" decoding="async" alt="An original pixel-art orbital workshop: robots assemble, test and teach a new robot, which joins the builders as the next chassis arrives"></picture><figcaption>Every build can improve the shared knowledge and checks behind the next one.</figcaption></figure>
@@ -798,6 +806,7 @@ ${agentGuide}
 
 - [README](${ORIGIN}/README.md): what cad-agent is and how it grows
 - [Engineering toolkit](${ORIGIN}/toolkit.md): viewers, SCADA elements, simulations and build/review capabilities
+- Create a box with \`cad-agent init my-box\` and run \`cad-agent gates\` in it. [Try the starter box](${ORIGIN}/docs/gates#try-the-starter-box)
 - [SCADA elements](${ORIGIN}/toolkit/scada/elements.md): animated equipment, variants and editable visual states
 - [SCADA simulations](${ORIGIN}/toolkit/scada/simulations.md): target-owned process examples, including wastewater digestion
 - [Tools](${ORIGIN}/docs/toolkit.md): every command, the project contract and the Python API

@@ -5,4 +5,6 @@ const viewers = [
   createModelHost(assembly, { title: 'Assembly document', manifestUrl: new URL('./example.json', import.meta.url).href }),
   createFileHost(original, { title: 'Original STL', file: new URL('./example.stl', import.meta.url).href }),
 ];
-addEventListener('pagehide', () => viewers.forEach(viewer => viewer.dispose()), { once: true });
+addEventListener('pagehide', event => {
+  if (!event.persisted) viewers.forEach(viewer => viewer.dispose());
+});

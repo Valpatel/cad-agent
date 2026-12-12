@@ -244,7 +244,7 @@ facts are declared in code, next to the geometry (`cadagent.review.dossier.regis
 joined by id.
 
 ```python
-from cadagent.review.dossier import Axis, part, cavity, joint, fastener, assembly, build
+from cadagent.review.dossier import Axis, part, cavity, joint, fastener, assembly, not_drawn, build
 
 @part("bench_base", section="S1", grounded=True)       # ground for the connectivity gate
 def bench_base(p): ...
@@ -269,12 +269,15 @@ fastener("screw_m3x8", clamps="hopper", into="pan_base", via="I7", tool="hex_2.5
 
 assembly.step(1, fit="pan_base", onto="bench_base", direction="-Z", tool="hex_2.5", fasteners=["screw_m4x12"] * 3)
 
+not_drawn("flap_spring", reason="sized in analysis/spring.py; no solid yet",   # in the design, not in the model:
+          near=("hopper_flap", "hopper"))                                      # every gate verdict then names it
+
 if __name__ == "__main__":
     build()            # parameters from cad/parameters.json; writes exports/dossier-geometry.json
 ```
 
 <details>
-<summary>Each declaration's arguments: part, cavity, joint, fastener, assembly step</summary>
+<summary>Each declaration's arguments: part, cavity, joint, fastener, assembly step, not drawn</summary>
 
 | Declaration | Arguments | Notes |
 |---|---|---|
@@ -283,6 +286,7 @@ if __name__ == "__main__":
 | `joint(interface, kind="revolute", *, parts=(moving, fixed), axis, range_deg=None, range_mm=None, intended_contacts=(), samples=None, follows=None, closes=None)` | `kind`: `fixed`, `revolute` (needs `range_deg`), `slider` (`range_mm`), `cylindrical` (both), `planar`, `ball`. `follows`: a joint id, `(id, multiplier)` or `(id, multiplier, offset)`. `closes`: `{"parts": (a, b), "at": point, "tol_mm": 0.1}` or a list | the axis is in assembly coordinates; `axis` may be a function of the parameters. A revolute or slider joint with `follows` is driven (its value is `multiplier × the driver's + offset`, about its own axis) and needs no range; `closes` names a point two parts share. Both are the motion gate's: [driven joints](gates.md#motion-range-interference-cadagentreviewgatesmotion) |
 | `fastener(key, *, clamps, into, at, name="", via="", tool="", length_mm, diameter_mm, thread_start_mm, thread_depth_mm, min_engagement_mm, shape=None)` | `at`: one `Axis` per screw, from the head seat in the direction the screw advances | `thread_start_mm`: seat to first engaged thread; numbers may be functions; `shape` is placed at every axis (McMaster frame: origin on the seat, +Z out of the hole) |
 | `assembly.step(order, fit, onto=None, *, direction="", tool="", fasteners=(), access_check="", note="")` | `direction`: `+X`..`-Z` or `(x, y, z)` | steps may also be written in `project.yaml`; when both exist with the same order they must agree |
+| `not_drawn(name, *, reason, near=())` | `near`: a part name or a list or tuple of them (part names as `@part` registers them, not instance keys such as `ball#3`; a set or dict is refused) | a component of the design with no shape in this build: no geometry, so no gate sees it. `reason` is required and, like `near`, a keyword; `name` is not a part, fastener, cavity or joint; every `near` part is registered (checked at the build; a bad declaration is a `RegistryError`). The gates state it in every verdict: [not in the model](gates.md#not-in-the-model-not_drawn) |
 
 </details>
 
@@ -332,6 +336,7 @@ def dossier_items():
                     "axis": Axis(P["flap_pivot"], (0, 1, 0)), "range_deg": (0, 70)}],
         "fasteners": [{"key": "screw_m3x8", "clamps": "hopper", "into": "pan_base", "at": [...]}],
         "assembly": [{"order": 1, "fit": "pan_base", "onto": "bench_base", "direction": "-Z"}],
+        "not_drawn": [{"name": "flap_spring", "reason": "sized in analysis; no solid yet", "near": ["hopper_flap"]}],
     }
 ```
 
@@ -373,6 +378,10 @@ and takes `follows` and `closes` as `joint()` does).
 }
 ```
 
+- **`not_drawn`** is present only when the build declares components that are not drawn:
+  `{"flap_spring": {"reason": "...", "near": ["hopper_flap", "hopper"], "declared_at": "cad/build.py:42"}}`. It
+  holds no geometry; the gates read it to say what they did not see. `reason` and `near` are part of the gates'
+  geometry digest, so rewording a reason makes the verdicts stale.
 - **Hashes** are content hashes from one shared function, `cadagent.review.evidence.shape_content_hash(shape) -> str`
   (also exported as `cadagent.review.dossier.shape_content_hash` and `shape_sha256`): sha256 of the shape's BREP text,
   OCCT format version 1, without triangulation or normals, with the 7-digit per-shape flag lines removed. The registry
@@ -475,7 +484,7 @@ parts move with a joint.
 `Issue`s with `file:line` (the card's YAML line, or the build script's declaration line):
 
 <details>
-<summary>The join's eleven issue codes, their severity and when each is raised</summary>
+<summary>The join's thirteen issue codes, their severity and when each is raised</summary>
 
 | Code | Severity | When |
 |---|---|---|
@@ -486,10 +495,12 @@ parts move with a joint.
 | `contains-count` | error | `contains[].count` differs from the instances the build made |
 | `joint-without-interface`, `joint-parts-mismatch`, `joint-kind-mismatch` | error | a joint with no interface of its id, other parties, or another kind (`fixed` matches any rigid kind) |
 | `interface-without-joint` | error | a mechanism interface (`revolute`, `slider`, ...) with no `@joint` |
-| `unknown-part`, `unknown-interface`, `unknown-joint` | error | a joint, fastener, cavity or step names something that does not exist; a joint's `closes` names a part, or its `follows` a joint, that is not in the record |
+| `unknown-part`, `unknown-interface`, `unknown-joint` | error | a joint, fastener, cavity, step or `not_drawn` neighbour names something that does not exist; a joint's `closes` names a part, or its `follows` a joint, that is not in the record |
 | `fastener-count` | error | a card's `fasteners[].qty` differs from the axes `fastener()` places |
 | `fastener-not-registered`, `step-fastener-unregistered` | warning | declared in the card or a step, not yet in code |
 | `step-conflict` | error | a step in `project.yaml` and in code with the same order disagree |
+| `not-drawn` | warning | one per component the build declares with `not_drawn()`: it is in the design and no gate saw it. Its parts are the declaration's `near` parts (not names quoted in the reason); the site and the review packets list it on every section |
+| `duplicate-id` | error | a `not_drawn` name is also the id of a part, fastener, cavity, joint or interface |
 
 </details>
 
@@ -561,7 +572,7 @@ neither a known gate nor a written verdict) or the `id` of a `cad.checks` entry.
 | `review-same-actor` | error | the reviewer did not build any part of the section (`parts.<name>.actor`) and is not named as an `author` of the section, its cards or decisions; neither the reviewer nor a part's builder is `unknown` (while `gates: require_separate_reviewer`, plan §5.3) |
 | `review-builder-unknown` | warning | a current review is of a section whose parts were built by a known actor; otherwise nobody can be shown to be someone else, and the review does not count (a fresh checkout built without `CAD_AGENT_ACTOR`: the section stays `gated`, `check` still passes) |
 | `review-incomplete` | warning | a current review passes `check_record` against the dossier and the packet on disk (for a sign-off: every decision judged, every requirement traced, every question answered; for any record: no answer to a question the packet does not ask, nothing outside the section); otherwise a sign-off does not count, and a change request still counts (it voids an earlier sign-off of the same geometry) |
-| `review-stale` | warning | the latest review still matches the geometry; otherwise its sign-off no longer counts |
+| `review-stale` | warning | the latest review still matches the geometry and lists every component declared not drawn near the section's parts; otherwise its sign-off no longer counts |
 | `signoff-open-decision` | error | a section with an open decision is not signed off |
 | `geometry-missing` | warning | the geometry record exists (without it every card stays `draft`) |
 | `geometry-invalid`, `verdict-invalid` | error | the geometry record and the gate verdicts are readable |
@@ -580,7 +591,7 @@ says why it is not one step higher.
 | `draft` | the card exists; it stays here while it has a lint error, or the build registered no shape for it |
 | `built` | lint-clean, and the geometry record has its shape and content hash |
 | `gated` | every check that applies passes: the card's `checks` plus every gate verdict in `exports/gates/`. A gate counts against the part when a failing finding names it, an instance `name#i`, a fastener that clamps it or threads into it, or a cavity of it, and against every part when a failing finding names nothing known; at least one check must apply |
-| `reviewed` | a reviewer record for its section, by a separate actor, whose `hashes` match the current hash of every part in the section |
+| `reviewed` | a separate reviewer evaluated this section and the inputs covered by the record still match |
 | `signed_off` | that record says `signed_off: true` and the section has no open decision |
 
 A section's status is the lowest of its parts' (`draft` when it has no cards or a lint error of its own). Open
@@ -606,6 +617,14 @@ build (`built` if not), the status file shows the voided record under `invalidat
 the lint warns `review-stale`. A card that still says `status: signed_off` in its YAML is then `status-not-earned`:
 statuses are computed, so leave `status:` out of the cards.
 
+**So does a component declared not drawn.** A declaration changes no hash, so the record also lists (`not_drawn`)
+the components that were declared not drawn near the section's parts when the bundle was written. A component
+declared later with `near` naming a part of the section voids the review the same way (`invalidated.not_drawn`
+names it, the lint warns `review-stale`), and a record that leaves it out is refused at submission
+(`stale-not-drawn`): the reviewer signed off without knowing that part of the design was missing there. A
+declaration without `near` names no section, so it voids no review
+([gates: not in the model](gates.md#not-in-the-model-not_drawn)).
+
 ```mermaid
 flowchart TD
     D["draft<br/>the card exists"] -->|"lint-clean, shape and hash built"| B["built"]
@@ -625,7 +644,9 @@ flowchart TD
 *The status machine above, drawn: each step needs the one before it, and a rebuild that changes a part's geometry
 drops a reviewed or signed-off section back to `gated` (or `built`, if its gates no longer pass).*
 
-The status uses the newest record whose hashes match, so a revert to reviewed geometry restores its sign-off.
+For new reviews the latest decision controls. Changing R1 from “holds two balls” to “holds six balls” voids the
+sign-off even if R1 and every part hash stay the same. Restoring the reviewed inputs restores the decision.
+An older approval cannot take the place of a newer, stale decision.
 
 **Reviewer records** (`dossier/reviews/*.json`, [the reviewer pass](#the-reviewer-pass)) are validated whole; an
 invalid one is `review-invalid` and does not count. A record by a part's builder or the section's author, or by
@@ -715,7 +736,7 @@ refused, never wiped). It needs no CAD kernel: the packet must have been rendere
 | `packet/` | the review packet's `manifest.json` and every image it names |
 | `checklist.json` | the packet's checklist (questions, `measured_only`, instructions), the decisions to judge and the requirements to trace |
 | `diff.patch` | the section's sources (the dossier directory without `reviews/`, the build scripts that declared its geometry, the parameters file, `cad-agent.yaml`) in the working tree against the base: the commit the last sign-off names (`commit`), else the commit that added that record, or `--since`; untracked files under those paths are listed in `bundle.json`. No earlier sign-off: no diff, review all of it |
-| `record-template.json` | the record to fill in: the current hashes and where they were made (`bundle.hash_platform`), one entry per question, decision and requirement, every answer `null` |
+| `record-template.json` | the record to fill in: the current hashes and where they were made (`bundle.hash_platform`), the components declared not drawn near the section's parts (`not_drawn`, when there are any), one entry per question, decision and requirement, every answer `null` |
 
 </details>
 
@@ -725,6 +746,37 @@ request changes.
 
 ### The record (`cad-agent.review/1`)
 
+Existing v1 records retain the original geometry-based rule. The status row labels them `historical`. They cannot
+establish which requirement text or evidence was reviewed. For a new sign-off, run `cad-agent review-packet S1`,
+then `cad-agent review-section S1` and fill in the new **`cad-agent.review/2`** template. Keep `packet.inputs`
+unchanged. A v1 submission is refused instead of stamping today's evidence onto old answers.
+
+Read `sections.S1.binding` in `cad-agent dossier --json` or `exports/dossier-status.json`. The regenerated packet,
+bundle and its `status.json` carry the same object under `section.binding`. The site rechecks the source project
+when built. The binding names the actor, record, schema, state and reason. To require sign-off in CI, run
+`cad-agent dossier --min-status signed_off --json` (exit 1 below the threshold). Check the schema as well if
+your project requires v2.
+
+| State | What to do |
+|---|---|
+| `current` | Read `review.verdict`. A request for changes can also be current. |
+| `stale` | Read the changed input names, for example `requirement:R1`. Update the evidence and request another review. |
+| `unresolved` | Restore missing or unreadable evidence, including the original packet images. Recheck before relying on the decision. |
+| `historical` | Interpret a v1 decision under its original rule. Obtain a fresh review for broader coverage. |
+
+Each `packet.inputs` entry is a SHA-256 digest. Structured values use the gates' `digest_of` encoding
+(UTF-8 JSON, sorted keys, compact separators, ASCII escapes, array order retained). A reviewed empty collection
+has a digest. Missing evidence is `null` and cannot earn a sign-off. The section includes the resolved part cards,
+applicable requirements and parents, decisions, interfaces, assembly steps, gate conditions and exceptions.
+Geometry uses the gate's stable encoding for the section's parts, instances and attachments. The checks bind
+declared pass keys, results including units, evidence files, gate options and measurements. Image hashes cover the
+actual PNG bytes. A partial render can leave an earlier view out of the manifest if its original file still matches.
+Keep the project, configured evidence and exports together when moving a review to another machine.
+
+The decision itself, timestamps, the computed status and lint output are excluded. The reviewer policy is
+checked separately on every read. Regenerating the packet after signing therefore preserves the decision.
+
+
 `dossier/reviews/<section>-<date>.json` (`-2`, `-3`, ... for another record the same day). Written by `--submit`,
 which fills in `actor` (from `CAD_AGENT_ACTOR`), `date`, `timestamp`, `signed_off` (from `verdict`), `commit`,
 `build_actors`, `packet` and `toolkit`, and `bundle.hash_platform` when the template's is missing; the reviewer writes
@@ -732,14 +784,15 @@ the rest.
 
 ```jsonc
 {
- "schema": "cad-agent.review/1", "section": "S3",
+ "schema": "cad-agent.review/2", "section": "S3",
  "date": "2026-10-28", "timestamp": "2026-10-28T14:03:12Z", "actor": "review-agent-7",
  "verdict": "sign_off",                       // sign_off | changes_requested
  "signed_off": true,                          // verdict == sign_off
  "hashes": {"hopper": "<sha256>", "hopper_flap": "<sha256>"},     // every part of the section, as built now
  "build_actors": {"hopper": "agent-12", "hopper_flap": "agent-12"},
  "commit": "<git HEAD when submitted: the next bundle diffs from here>",
- "packet": {"manifest": "exports/review/S3/manifest.json", "sha256": "...", "section_hash": "...", "stale": null},
+ "packet": {"manifest": "exports/review/S3/manifest.json", "sha256": "...", "section_hash": "...", "stale": null,
+            "inputs": {"section": "<sha256>", "requirement:R1": "<sha256>", "...": "..."}},
  "bundle": {"hash_platform": {"machine": "x86_64", "...": "..."}},  // where `hashes` were made (geometry hash.platform)
  "checklist": [
   {"id": "contained-inside:hopper_cavity:ball", "question": "In the cut through hopper_cavity, ...",
@@ -762,7 +815,7 @@ the rest.
 
 | Field | Rule (`validate_record`) |
 |---|---|
-| top level | `schema`, `section`, `date` (YYYY-MM-DD), `timestamp` (ISO 8601 with a zone), `actor`, `verdict`, `signed_off`, `hashes` (part → sha256 hex), `checklist`, `decisions`, `requirements`, `findings` are required; `build_actors`, `commit`, `packet`, `bundle` (an object; its `hash_platform`, if given, an object of strings), `summary`, `toolkit`, `physical_fit_verified` (false only) may be given; any other key is refused (a typo such as `signed-off` must not pass silently) |
+| top level | `schema`, `section`, `date` (YYYY-MM-DD), `timestamp` (ISO 8601 with a zone), `actor`, `verdict`, `signed_off`, `hashes` (part → sha256 hex), `checklist`, `decisions`, `requirements`, `findings` are required; `build_actors`, `commit`, `packet`, `bundle` (an object; its `hash_platform`, if given, an object of strings), `summary`, `toolkit`, `physical_fit_verified` (false only), `not_drawn` (the names of the components declared not drawn near the section's parts, from the template) may be given; any other key is refused (a typo such as `signed-off` must not pass silently) |
 | `checklist[]` | `id`; `answer` `yes`, `no` or `unclear`; `evidence` (non-empty); `views` (view ids); `image_only`: `true` when the answer rests on the images alone (then `views` is not empty and `measurements` is), `false` when a measurement backs it (then `measurements` lists it: `gate:<name>`, a check id or a packet finding id) |
 | `decisions[]` | `id`; `verdict` `justified`, `weak` or `missing_alternative`; `evidence` |
 | `requirements[]` | `id`; `traced` `yes`, `no` or `unclear`; `evidence` |
@@ -779,7 +832,9 @@ the rest.
 
 | Code | Refused when |
 |---|---|
+| `inputs-stale`, `inputs-unresolved` | inputs changed since the bundle or the reviewed evidence cannot be verified |
 | `stale-hashes` | `hashes` is not exactly the current hash of every part of the section: **stale hashes never sign off** (nor request changes on geometry that is gone); make a new bundle |
+| `stale-not-drawn` | `not_drawn` leaves out a component the build declares not drawn near a part of the section: it was declared since the bundle; make a new bundle |
 | `same-actor` | while `gates: require_separate_reviewer`: the reviewer is `unknown`, a part's builder is `unknown`, the reviewer built a part of the section (`parts.<name>.actor`) or is the `author` of the section, a card or a decision |
 | `actor` | the record names an `actor` other than the submitting `CAD_AGENT_ACTOR` |
 | `unanswered`, `unknown-question`, `question-changed`, `unknown-view`, `unknown-measurement` | the checklist answers a question the packet does not ask, changes a question's text or bad answer, cites a view without an image or a gate the packet does not quote; a sign-off also leaves no question unanswered (`unanswered`), while a change request may stop at the first blocking flaw |
@@ -812,10 +867,9 @@ YAML (a gate exemption, a card) without building a part and without an `author:`
 and is not refused. The per-part builder is carried from the geometry record a build
 replaces: a build into a directory without that record (a fresh checkout where `exports/` is not committed) records
 its own actor for every part, so a reviewer who builds there becomes the builder and is refused (the safe direction;
-commit the record, or review without rebuilding). A sign-off binds part hashes, not the dossier text: editing a card's
-function or a decision after a sign-off does not void it (the packet goes stale, so the next sign-off needs a new
-one). The reviewer judged renders and measurements of the model; a signed-off section is not shown to fit, hold or
-work.
+commit the record, or review without rebuilding). A v2 binding detects changed inputs. It cannot authenticate a
+reviewer who edits the record or attest that a reviewer actually read the material. A sign-off covers the reviewed
+model. Physical fit, strength and performance still require their own evidence.
 
 ## On the review site
 

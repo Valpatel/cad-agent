@@ -4,25 +4,24 @@ Reusable viewers, controls and document enhancements for CAD, assembly instructi
 analysis and engineering calculations. Plain ES modules run in an application or
 standalone page and work with the kit's pinned local dependencies.
 
-The application supplies data and owns any simulation clock. Shared-host adoption is explicit;
-SCADA and FEA retain their own integration contracts. Arrows below show composition, not a universal renderer.
+The application supplies data and owns any simulation clock. FEA supports standalone and shared-host mounting. SCADA has its own mount contract.
 
 ```mermaid
 flowchart TD
   App[Application] --> Host[Contained host]
-  Host --> Adapters[Model / files / replay]
-  App --> Native["SCADA and FEA<br>Own mount contracts"]
+  Host --> Adapters[Model / files / replay / FEA]
+  App --> Native[SCADA application]
 ```
 
 | Owner | Responsibility |
 | --- | --- |
-| [host/](host/README.md) | Renderer-independent frame, accessible controls, mount/dispose for model, file and recorded-replay consumers. |
+| [host/](host/README.md) | Renderer-independent frame, accessible controls, mount/dispose for model, file, recorded-replay and FEA consumers. |
 | [scada/](scada/README.md) | Process symbols, shared diagram views, headless models, equation providers and owned galleries/examples |
 | [model/](model/README.md) | Ordinary assembly/STL viewer, inline packed model element and shared 3D stage. |
 | [files/](files/README.md) | Original CAD file viewer, parsers, workers and themes. |
 | [simulation/](simulation/README.md) | Recorded rigid-body pose playback and solver-bound examples. |
 | [assembly/](assembly/README.md) | Build instructions, playback, part tracking and part tables. |
-| [fea/](fea/README.md) | Analysis result viewing and deformed-shape playback. |
+| [fea/](fea/README.md) | Standalone and contained FEA result viewers and deformed-shape playback. |
 | [ui/](ui/README.md) | HUD, panel controls, app navigation and reusable galleries. |
 | [documents/](documents/README.md) | Page navigation, copy/review enhancements and Mermaid diagrams. |
 | [calculators/](calculators/README.md) | Formula-backed engineering elements and static drawing APIs. |

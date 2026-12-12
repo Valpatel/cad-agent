@@ -1,0 +1,61 @@
+/* The native result controls inherit the shared host's palette without applying the full-page HUD to the project. */
+.fea-host {
+  min-height: 0;
+  grid-template-rows: auto minmax(0, 1fr);
+  --font-mono: ui-monospace, monospace;
+  --card: var(--viewer-surface);
+  --surface-2: var(--viewer-bg);
+  --text: var(--viewer-text);
+  --text-dim: var(--viewer-text);
+  --muted: var(--viewer-muted);
+  --hairline: var(--viewer-line);
+  --cyan: var(--viewer-accent);
+  --amber: #ffda5e;
+  --magenta: #ff83a6;
+  --cream: #101b27;
+  --glow-06: #66e1ff14;
+}
+.fea-host .cad-viewer-selection { display: none; }
+.fea-contained, .fea-contained .fea-canvas, .fea-contained .fea-labels {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.fea-contained { container-type: size; isolation: isolate; }
+.fea-contained canvas { display: block; touch-action: none; }
+.fea-contained .fea-tip {
+  position: absolute;
+  max-width: min(270px, 100%);
+  overflow-wrap: anywhere;
+}
+.fea-contained .hud-card {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  max-width: calc(100% - 16px);
+  padding: 5px 8px;
+  border: 1px solid var(--hairline);
+  border-radius: 6px;
+  background: var(--card);
+}
+.fea-contained .fea-status { top: 6px; left: 8px; }
+.fea-contained .fea-legend { bottom: 6px; left: 8px; width: min(260px, calc(100% - 16px)); }
+.fea-host .fea-row .hud-btn { color: var(--text-dim); border: 1px solid var(--hairline); border-radius: 5px; background: var(--surface-2); cursor: pointer; }
+.fea-host .fea-row .hud-btn.on { color: var(--cyan); border-color: var(--cyan); }
+@container (max-height: 350px) {
+  .fea-contained .fea-status .l3, .fea-contained .fea-legend .keys { display: none; }
+}
+@container (max-height: 220px) {
+  .fea-contained .fea-status .l2 { display: none; }
+  .fea-contained .fea-status, .fea-contained .fea-legend { padding: 3px 5px; line-height: 1.2; }
+}
+.fea-host .fea-label {
+  font: 700 10px/20px var(--font-mono);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--amber);
+  color: var(--cream);
+}
+.fea-host .fea-label.fail { background: var(--magenta); }

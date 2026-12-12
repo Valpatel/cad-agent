@@ -101,8 +101,10 @@ domains:
       - slug: gears
         title: Gears
         scope: Spur, helical, planetary and printed gear trains.
-        maturity: idea
+        maturity: tooling
         priority: [demo]
+        topics:
+          - {slug: gear-solids, title: Gear solids, scope: "Involute spur, ring and straight bevel gear solids as the rack cuts them, undercut reported, and the centre distance of a pair; no helical, internal or planetary gears yet.", maturity: tooling, pages: [docs/mechanical/gears.md], api: [cadagent.mechanical.gears], issues: [723]}
       - slug: belt-and-chain-drives
         title: Belt and chain drives
         scope: Timing belts, chains, pulleys, sprockets and tensioning.
@@ -230,6 +232,7 @@ domains:
         title: Conduction and heat sinks
         scope: Heat paths from the chip to the air.
         maturity: tooling
+        pages: [docs/examples/thermal-pad/README.md]
         api: [cadagent.thermal.heatsink]
         projects: [j501-enclosure]
       - slug: airflow-and-fans
@@ -369,7 +372,7 @@ domains:
         maturity: tooling
         pages: [docs/practice/design-process-plan.md, docs/practice/dossier.md, docs/practice/gates.md, docs/practice/review-packet.md, docs/practice/volume-precision.md, docs/research/agent-workflow/design-workflows.md]
         cli: [init, build, check, report, all, dossier, gates, review-packet, review-section]
-        api: [cadagent.review.gates, cadagent.review.gates.playback, cadagent.review.dossier, cadagent.review.packet]
+        api: [cadagent.review.gates, cadagent.review.gates.playback, cadagent.review.gates.symmetry, cadagent.review.dossier, cadagent.review.packet]
         skills: [design-process]
         issues: [40, 41, 97]
       - slug: review-and-evidence
@@ -408,5 +411,5 @@ domains:
         title: Evaluation
         scope: Standard jobs and graders that measure models, harnesses and our tooling.
         maturity: tooling
-        pages: [docs/practice/standard-evaluation.md]
+        pages: [docs/problems/README.md, docs/practice/standard-evaluation.md]
         issues: [39, 142, 143, 612]

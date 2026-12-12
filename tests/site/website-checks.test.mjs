@@ -74,7 +74,8 @@ test('the layer cake opens the section a block names where its page has one', ()
   const blocks = Object.fromEntries(home.stack.flatMap(l => l.blocks).map(b => [b.label, b.href]));
   for (const label of ['Commands', 'Build and export', 'Check', 'Design rules', 'Reports and reviews', 'Print', 'Explore designs'])
     assert.equal(blocks[label], 'docs/toolkit.md#commands', label);
-  assert.notEqual(blocks['Eval jobs'], blocks['Candidate eval tasks'], 'two blocks, two sections');
+  assert.equal(blocks['Graded problems'], 'docs/problems/README.md');
+  assert.equal(blocks['Proposed problems'], 'docs/practice/standard-evaluation.md#candidate-task-catalog');
 });
 
 // A whole build of a scratch worktree with the planted section, as a draft and as a commit.

@@ -6,7 +6,8 @@ them (#283).
     sh.choose_rivet(3.2, 3.2)                       # 1/8 in rivets whose grip takes a 3.2 mm stack, cheapest first
     sh.cost({"S-632-1": 8, "mcmaster-97447A015": 24})   # loose parts, the packs to buy, and a shop's price to press in
 
-The data is ``docs/research/sheet-hardware.yaml``, in cad-agent's part-catalogue layout
+The data is ``docs/research/sheet-hardware.yaml`` in a checkout or ``share/cad-agent/research/sheet-hardware.yaml``
+in an installation. It uses cad-agent's part-catalogue layout
 (``cadagent.simulation.explore.catalogue``): one item per orderable part number, with the seller's price at its
 smallest quantity break, the day it was read, the stock shown, the seller's page and, for clinch parts a shop presses
 in, that shop's price per part from its ordering feed. Each item's ``part`` is the key of the part it is checked as:
@@ -77,8 +78,14 @@ def _item_problems(item: Mapping[str, Any]) -> List[str]:
 
 
 @lru_cache(maxsize=4)
-def _load(path: str) -> cat.Catalogue:
-    catalogue, issues = cat.load_catalogue([Path(path)])
+def _load(path: Optional[Path]) -> cat.Catalogue:
+    if path is None:
+        path = DATA
+        if not path.is_file():
+            from cadagent.project import installed_data_file
+
+            path = installed_data_file("research/sheet-hardware.yaml") or DATA
+    catalogue, issues = cat.load_catalogue([path])
     issues += cat.check_catalogue(catalogue, categories=CATEGORIES, max_price_age_days=None)
     errors = [str(i) for i in issues if i.level == "error"]
     for item in catalogue:
@@ -90,7 +97,7 @@ def _load(path: str) -> cat.Catalogue:
 
 def load(path: Any = None) -> cat.Catalogue:
     """The catalogue, checked: every item well formed, priced items dated, each ``part`` a part the checks know."""
-    return _load(str(Path(path) if path is not None else DATA))
+    return _load(Path(path) if path is not None else None)
 
 
 def each_usd(item: Mapping[str, Any]) -> Optional[float]:

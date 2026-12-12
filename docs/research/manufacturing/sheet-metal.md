@@ -576,6 +576,13 @@ Tabs can locate parts for welding. What locates the finished assembly? Suppose a
 after welding. Mark which operation creates datum A on the pad and which other features locate the hole pattern.
 Give the inspector the drawing revision, limits, measurement method and stage for each check.
 
+| Stage | Evidence to keep |
+|---|---|
+| Fit-up | Check alignment and gaps in the fixture before the joint becomes inaccessible. |
+| Weld inspection | Record the specified weld criteria and any required examinations separately from dimensions. |
+| After welding and machining | Record distortion in the specified restraint condition. Check the mounting pattern against the drawing datums once they exist. |
+| After coating | Verify masking, fastener clearance and fit with the mating part or an agreed gauge. |
+
 ```mermaid
 flowchart TD
   A["Frame aligned in the welding fixture"] --> B{"Has the pad been milled<br/>and datum A established?"}
@@ -583,13 +590,6 @@ flowchart TD
   B -->|Yes| D["Measure the mounting holes<br/>from the drawing datums"]
   D --> E["After coating, check fit<br/>with the mating plate or gauge"]
 ```
-
-| Stage | Evidence to keep |
-|---|---|
-| Fit-up | Check alignment and gaps in the fixture before the joint becomes inaccessible. |
-| Weld inspection | Record the specified weld criteria and any required examinations separately from dimensions. |
-| After welding and machining | Record distortion in the specified restraint condition. Check the mounting pattern against the drawing datums once they exist. |
-| After coating | Verify masking, fastener clearance and fit with the mating part or an agreed gauge. |
 
 A frame can pass visual inspection yet bind on the mating plate. If the only measurement came from the
 welding fixture, leave finished fit **unverified**. Zhengna's supplier guide covers inspection planning.

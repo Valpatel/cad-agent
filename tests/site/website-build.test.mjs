@@ -925,3 +925,23 @@ test('repository map publishes folder details without flooding the catalogue', a
   assert.doesNotMatch(inventory, /<details\b[^>]*\bopen(?:[ >])/);
 
 });
+
+test('the interview index leads to the matching published questions and inputs', async () => {
+  const llms = await readFile(path.join(out, 'llms.txt'), 'utf8');
+  const jobs = files.filter(f => f.startsWith('docs/problems/') && f.endsWith('/job.json'));
+  assert.ok(jobs.length > 0);
+  assert.ok(llms.includes(`[Graded problems (${jobs.length})](https://cad-agent.valpatel.com/docs/problems/README)`));
+  for (const name of ['solar-window-light', 'roboduck']) {
+    const folder = `docs/problems/${name}`;
+    const page = folderMapPath(folder + '/README.md');
+    const md = await readFile(path.join(out, page), 'utf8');
+    const html = await readFile(path.join(out, page.replace(/\.md$/, '.html')), 'utf8');
+    for (const file of name === 'roboduck' ? ['input.json'] : ['job.json', 'input.json']) {
+      const source = folder + '/' + file;
+      assert.ok(md.includes(`](${path.posix.relative(path.posix.dirname(page), source)})`));
+      assert.ok(html.includes(`href="/${source}"`));
+      assert.equal(await readFile(path.join(out, source), 'utf8'), git('show', 'HEAD:' + source));
+    }
+  }
+  assert.ok(!files.some(f => f.startsWith('tests/fixtures/evaluation/')));
+});

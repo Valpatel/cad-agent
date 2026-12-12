@@ -43,6 +43,12 @@ def test_the_catalogue_loads_and_every_item_is_a_checked_part():
             assert item["price_checked"] and item["buy"][0]["url"].startswith("https://")
 
 
+def test_an_explicit_missing_catalogue_never_uses_the_default(tmp_path):
+    missing = tmp_path / "private-offers.yaml"
+    with pytest.raises(sh.CatalogueError, match=str(missing)):
+        sh.load(missing)
+
+
 def test_a_bad_part_key_is_refused(tmp_path):
     p = tmp_path / "bad.yaml"
     p.write_text("items:\n  - {id: x, category: clinch_nut, part: S-M99-1, reference: bossard-pem-prices,"

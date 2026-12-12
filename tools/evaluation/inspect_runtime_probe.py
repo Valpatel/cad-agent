@@ -22,7 +22,7 @@ from urllib.request import HTTPRedirectHandler, HTTPSHandler, Request, build_ope
 INSPECT_REVISION = 'ff0acb3de3cb2fec0b1b35d0f46d40e234289dc8'
 HELPER_HASHES = {
     'runner.py': 'c7b4c303f7f5b655be6bfefec12324cf6e2e02ba8cbbe7bfe443439e726e3f94',  # reviewed in #666
-    'standard_eval.py': '289dc3b4dd30ed403432ae84f0be01da91ea7713f361a04fb5f033766a13bfa8',
+    'standard_eval.py': '6eaa8a4d2c70a28f8014759216cd31d71041ea20815f23a5d29cdcb5e7ded294',  # corpus and solar grader in #952
 }
 for name, expected in HELPER_HASHES.items():
     if hashlib.sha256(Path(__file__).with_name(name).read_bytes()).hexdigest() != expected:

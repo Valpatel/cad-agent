@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Correct only observed hosted Ubuntu runner apt mirror/source profiles.
+"""Correct only recognized hosted Ubuntu runner apt mirror/source profiles.
 
 Prefer the registered Pilot Fiber HTTPS mirror outside Canonical's DNS failure
 scope. Keep Canonical fallbacks and all source/signature settings; reject unknown
@@ -9,13 +9,21 @@ from pathlib import Path
 import json
 import re
 import sys
+import subprocess
+import tempfile
+import time
 import platform
 import hashlib
 from urllib.parse import urlsplit
 
 AZURE = "http://azure.archive.ubuntu.com/ubuntu/"
-# Exact observed EC2 regional URIs only: other regions or cloud-branded hosts are not inferred.
-# Each was captured by the rejection diagnostic of a hosted full job:
+# Canonical's EC2 regional mirror for an AWS region name with a two-letter area code: the code, one or more
+# hyphenated lowercase words of at most 16 letters, then the region number (us-east-1, ap-southeast-2,
+# us-gov-west-1). Longer area codes (eusc-de-east-1) are refused. Matched whole with fullmatch, ASCII classes
+# only: http, trailing slash, no userinfo, port, query or fragment (#942).
+EC2_MIRROR = re.compile(r"^http://[a-z]{2}(?:-[a-z]{1,16})+-[0-9]{1,2}\.ec2\.archive\.ubuntu\.com/ubuntu/$")
+# Provenance: the regions hosted full jobs actually handed out, each captured by the rejection diagnostic
+# of the job named beside it before the pattern replaced this exact list (#869, #942).
 EC2S = ("http://us-east-2.ec2.archive.ubuntu.com/ubuntu/",  # job 131436221538 (2026-11-12)
         "http://us-west-2.ec2.archive.ubuntu.com/ubuntu/",  # job 140752603300 (2026-11-27)
         "http://us-east-1.ec2.archive.ubuntu.com/ubuntu/")  # job 140825315655 (2026-11-28)
@@ -27,8 +35,14 @@ MIRROR = "mirror+file:/etc/apt/apt-mirrors.txt"
 SPLIT_SECURITY = "http://security.ubuntu.com/ubuntu"
 # Ubuntu Official Archive Mirrors: /ubuntu/+mirror/mirror.pilotfiber.com-archive.
 PREFERRED = "https://mirror.pilotfiber.com/ubuntu/"
-EXPECTED = {AZURE: "priority:1", PREFERRED: "priority:1", **{uri: "priority:1" for uri in EC2S},
-            ARCHIVE: "priority:2", SECURITY: "priority:3"}
+EXPECTED = {AZURE: "priority:1", PREFERRED: "priority:1", ARCHIVE: "priority:2", SECURITY: "priority:3"}
+
+
+def expected_priority(uri: str) -> str | None:
+    """The one priority a recognized mirror URI may carry, or None for any other URI."""
+    if EC2_MIRROR.fullmatch(uri):
+        return "priority:1"
+    return EXPECTED.get(uri)
 
 
 def mirror_profile(text: str) -> str:
@@ -150,7 +164,7 @@ def validate_source(text: str, codename: str) -> None:
         raise ValueError("expected the observed two-stanza split security source profile")
 
 
-def configure(path: Path, source: Path, codename: str = "noble") -> None:
+def hosted_profile(path: Path, source: Path, codename: str) -> tuple[str, str, str]:
     original = path.read_text()
     lines = original.splitlines(keepends=True)
     seen = set()
@@ -158,10 +172,11 @@ def configure(path: Path, source: Path, codename: str = "noble") -> None:
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         tokens = line.split()
-        if len(tokens) != 2 or EXPECTED.get(tokens[0]) != tokens[1] or tokens[0] in seen:
+        if len(tokens) != 2 or expected_priority(tokens[0]) != tokens[1] or tokens[0] in seen:
             raise ValueError("unexpected hosted runner mirror entry or priority; observed=" + mirror_profile(original))
         seen.add(tokens[0])
-    if seen not in [{primary, ARCHIVE, SECURITY} for primary in (AZURE, PREFERRED, *EC2S)]:
+    # Every entry passed the priority check, so exactly one priority:1 primary plus both fallbacks remains.
+    if len(seen) != 3 or not {ARCHIVE, SECURITY} <= seen:
         raise ValueError("runner mirror list lacks the expected Canonical HTTPS fallbacks; observed=" + mirror_profile(original))
     source_text = source.read_text()
     try:
@@ -169,7 +184,13 @@ def configure(path: Path, source: Path, codename: str = "noble") -> None:
     except ValueError:
         print("Rejected Ubuntu source; observed=" + source_profile(source_text), file=sys.stderr)
         raise
-    primary = next(uri for uri in (AZURE, *EC2S, PREFERRED) if uri in seen)
+    (primary,) = seen - {ARCHIVE, SECURITY}
+    return original, source_text, primary
+
+
+def configure(path: Path, source: Path, codename: str = "noble") -> None:
+    original, _, primary = hosted_profile(path, source, codename)
+    lines = original.splitlines(keepends=True)
     updated = "".join(line.replace(primary, PREFERRED, 1) if line.strip() and line.split()[0] == primary else line
                       for line in lines)
     if updated != original:
@@ -178,9 +199,67 @@ def configure(path: Path, source: Path, codename: str = "noble") -> None:
           "registered HTTPS mirror preferred, Canonical fallbacks retained")
 
 
+APT_OPTIONS = ("-o", "Acquire::Retries=0", "-o", "Acquire::http::Timeout=5", "-o", "Acquire::https::Timeout=5")
+LIBRARIES = ("libglu1-mesa", "libxrender1", "libxcursor1", "libxft2", "libxinerama1", "libgl1", "libegl1")
+
+
+def report_transport() -> None:
+    # Exact package from the affected Noble runner logs (#914). HTTP status is diagnostic only.
+    package = "pool/main/libg/libglvnd/libegl1_1.7.0-1build1_amd64.deb"
+    for origin in (PREFERRED, ARCHIVE, SECURITY):
+        result = subprocess.run(
+            ["curl", "-q", "--silent", "--noproxy", "*", "--proto", "=https", "--connect-timeout", "3",
+             "--max-time", "5", "--range", "0-0", "--output", "/dev/null", "--write-out",
+             "http=%{http_code} time=%{time_total}s", origin + package], capture_output=True, text=True)
+        print(f"Direct HTTPS {origin}{package} {result.stdout} curl={result.returncode}", flush=True)
+
+
+def canonical_source(path: Path, source: Path, directory: Path, codename: str, origin: str) -> Path:
+    if origin not in (ARCHIVE, SECURITY):
+        raise ValueError("expected a Canonical HTTPS archive from the verified mirror list")
+    _, source_text, _ = hosted_profile(path, source, codename)
+    # Use the direct APT method on this retry. Both validated fallbacks mirror all four Noble suites.
+    direct = directory / source.name
+    direct.write_text(source_text.replace(MIRROR, origin).replace(SPLIT_SECURITY, origin))
+    return direct
+
+
+def install_libraries(path: Path, source: Path, codename: str) -> int:
+    configure(path, source, codename)
+    report_transport()
+    for attempt, origin in enumerate((None, ARCHIVE, SECURITY), 1):
+        with tempfile.TemporaryDirectory(prefix="cad-apt-", dir="/tmp") as scratch:
+            options = list(APT_OPTIONS)
+            update = ["update", "-q"]
+            if origin:
+                directory = Path(scratch)
+                directory.chmod(0o755)  # APT drops privileges to _apt for downloads.
+                direct = canonical_source(path, source, directory, codename, origin)
+                lists = directory / "lists"
+                lists.mkdir()
+                options.extend(("-o", f"Dir::Etc::sourcelist={direct}", "-o", "Dir::Etc::sourceparts=-",
+                                "-o", f"Dir::State::lists={lists}", "-o", "Dir::Cache::pkgcache=",
+                                "-o", "Dir::Cache::srcpkgcache="))
+                update.append("--error-on=any")
+            print(f"APT attempt {attempt} using {origin or 'the validated runner mirror list'}", flush=True)
+            apt = ["timeout", "90", "apt-get", *options]
+            if (subprocess.run([*apt, *update]).returncode == 0 and
+                    subprocess.run([*apt, "install", "-yq", "--no-install-recommends", *LIBRARIES]).returncode == 0):
+                return 0
+            print(f"APT attempt {attempt} failed or timed out", flush=True)
+        if attempt < 3:
+            time.sleep(10)
+        subprocess.run(["timeout", "60", "dpkg", "--configure", "-a"])
+    return 1
+
+
 if __name__ == "__main__":
+    paths = (Path("/etc/apt/apt-mirrors.txt"), Path("/etc/apt/sources.list.d/ubuntu.sources"))
+    codename = runner_codename(platform.freedesktop_os_release())
+    if sys.argv[1:] == ["--install"]:
+        raise SystemExit(install_libraries(*paths, codename))
     if len(sys.argv) not in (1, 3):
-        raise SystemExit("usage: apt_mirror.py [MIRROR_FILE UBUNTU_SOURCES]")
-    paths = tuple(map(Path, sys.argv[1:])) if len(sys.argv) == 3 else (
-        Path("/etc/apt/apt-mirrors.txt"), Path("/etc/apt/sources.list.d/ubuntu.sources"))
-    configure(*paths, codename=runner_codename(platform.freedesktop_os_release()))
+        raise SystemExit("usage: apt_mirror.py [--install | MIRROR_FILE UBUNTU_SOURCES]")
+    if len(sys.argv) == 3:
+        paths = tuple(map(Path, sys.argv[1:]))
+    configure(*paths, codename=codename)

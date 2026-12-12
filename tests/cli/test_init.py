@@ -220,10 +220,16 @@ from importlib import metadata
 import cadagent
 from cadagent import project
 from cadagent.manufacturing import process
-from cadagent.mechanical import inserts
+from cadagent.mechanical import inserts, sheet_hardware
 profiles = process.load()
 assert all(profile.sources[rule.source].resolved for profile in profiles for rule in profile.rules)
 assert inserts.hole_design(inserts.insert("mcmaster-94459A140"))["diameter_mm"] == 4.2
+nut = sheet_hardware.choose_clinch("632", "5052-h32", 1.6)[0]
+rivet = sheet_hardware.choose_rivet(3.2, 3.2)[0]
+assert nut["part"]["key"] == "S-632-1" and nut["offer"]["price_checked"] == "2026-11-02"
+assert rivet["part"]["key"] == "pop-AD41-43-mg" and rivet["offer"] is None
+cost = sheet_hardware.cost({nut["part"]["key"]: 8, rivet["part"]["key"]: 24})
+assert cost["pieces_usd"] == 0.6776 and cost["unpriced"] == [rivet["part"]["key"]]
 dist = metadata.distribution("cad-agent")
 records = [p for p in dist.files or () if p.as_posix().endswith("share/cad-agent/starter-box/cad-agent.yaml")]
 assert len(records) == 1

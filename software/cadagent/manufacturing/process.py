@@ -204,6 +204,8 @@ class Limit:
             out["window"] = True
         if self.variant:
             out["variant"] = self.variant
+        if self.env:
+            out["env"] = dict(self.env)
         out["text"] = self.text
         return out
 

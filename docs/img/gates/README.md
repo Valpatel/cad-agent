@@ -17,11 +17,21 @@ flowchart TD
     class B,C near
 ```
 
+### Starter lid wall check
+
+![Cross sections of the starter lid at 3 mm and 1.5 mm against its 2 mm wall requirement.](starter-lid.svg)
+
+The [starter exercise](../../practice/gates.md#try-the-starter-box) rebuilds the lid after each edit.
+The drawing follows the [lid model](../../examples/starter-box/cad/build.py) and the
+[project wall requirement](../../examples/starter-box/cad-agent.yaml). The
+[CLI regression](../../../tests/cli/test_init.py) checks the failed measurement and the restored pass.
+
 <details>
 <summary>Files and sources</summary>
 
 | File or folder | Purpose |
 |---|---|
+| [starter-lid.svg](starter-lid.svg) | Section drawing of the starter lid before and after the thickness edit. |
 | [bench-connectivity.svg](bench-connectivity.svg) | Recorded output: A graph of the gate bench's parts linked by contacts and fasteners, grouped into the static frame and the arm's body |
 | [bench-part-card.webp](bench-part-card.webp) | Recorded output: The review site's card for the gate bench's arm part, with its status steps, function, material, interfaces, six passing gate checks and the reason it is not higher |
 | [bench-requirements.webp](bench-requirements.webp) | Recorded output: The review site's requirements table for the gate bench, three requirements marked verified, each with its traced sections, its verifying gate check and its source |

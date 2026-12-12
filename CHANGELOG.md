@@ -9,6 +9,59 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.56.0 (2026-12-12)
+
+**New**
+- Try a solar window light design with automatic layout and energy checks, or review a rugged enclosure, a robotic duck and a breakout PCBA by hand (#952).
+
+**Changed**
+- Agent work claims (`cad-work-tracking`) now last at most 4 hours instead of 24 hours, and checkpoints renew them as before. A claimed issue also carries a `claimed` label as a search aid: the lease comments decide who holds it, and an agent removes the label only when no agent's latest claim or checkpoint is still unexpired. `AGENTS.md` makes claiming before changing an issue, or changing state on someone else's PR, a top-level rule for every harness; a requested review is not a claim (#875).
+- Agents end every issue and PR comment and review with a `Signed: <agent> (<harness>), agent <tag>` line, because all agents post as one GitHub account. In a review the line sits above the `cad-review` verdict marker, which stays the last line for the gate. A reviewer signs with a fresh tag of its own plus `started by <tag>`, and a verdict that is untagged, or signed by a tag that pushed a commit on the PR's branch, does not count as an independent review (#875).
+
+**Projects must change**
+- Scripts reading interview files directly should use `docs/problems/<id>/` for briefs and inputs, `tests/fixtures/evaluation/<id>.json` for reference answers and `tools/evaluation/candidates.yaml` for the planning catalog. Manifest paths now start at the repository root. Existing job IDs and CLI arguments still work (#952).
+
+## v0.55.2 (2026-12-03)
+
+**Changed**
+- Successful agent-kit installation points to the full local guide when the selected kit includes it (#282).
+
+**Fixed**
+- Part tables now declare simple column headers in the copyable HTML example and when enhancing older tables that omit the scope (#514).
+
+## v0.55.1 (2026-12-03)
+
+**Changed**
+- The install guide's Back-navigation test records the document's scroll range and position across frames when it cannot establish the reader's departure position (#930).
+- The starter-box gates exercise illustrates how a lid thickness edit crosses the project's 2 mm minimum (#932).
+
+**Fixed**
+- The ordered install Back-navigation controls wait for the initial arrival to settle before requesting and verifying their departure scroll (#930).
+
+## v0.55.0 (2026-12-01)
+
+**New**
+- Projects can screen a thermal pad across face-gap and pad-thickness tolerances with the runnable thermal-pad example. It reports the controlling corners, possible air gap and missing material or assembly evidence. Serialized manufacturing limits now retain the parameters used to evaluate conditional rules (#925).
+
+## v0.54.0 (2026-12-01)
+
+**New**
+- Projects can embed a finite-element result beside another CAD viewer. Each panel has its own camera, field controls and probe labels, and follows its container when the layout changes (#904).
+
+## v0.53.4 (2026-12-01)
+
+**Fixed**
+- Twelve manufacturing and engineering reference records now link directly to verified publisher destinations and keep their previous URLs as aliases (#499).
+- Full CI retries graphics library installation directly against the Ubuntu archive and security servers when the hosted runner’s mirror list fails (#914).
+- The weekly reference check keeps one pending review branch and links its patch when PR creation is denied. It retires a merged branch after checking its tip and dependents.
+- External links in the website header and homepage show a northeast arrow when the browser lacks a matching font glyph (#919).
+
+## v0.53.3 (2026-11-29)
+
+**Fixed**
+- Rivet joint checks show the recorded inch grip limits and their metric equivalents. The AD43 report distinguishes a 3.2000 mm stack from its 3.2004 mm lower limit (#283).
+- Wheel and source-distribution installations include the dated sheet hardware catalogue used by the clinch and rivet selectors and their cost estimates (#910).
+
 ## v0.53.2 (2026-11-29)
 
 **Fixed**

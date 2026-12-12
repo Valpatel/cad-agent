@@ -1,6 +1,6 @@
 # Evaluation controllers
 
-`standard_eval.py` prepares and grades the versioned analytical starter corpus. It does not run subject code while grading. See [design and testing](../../docs/practice/standard-evaluation.md).
+`standard_eval.py` prepares and grades the [design problems](../../docs/problems/README.md). It does not run subject code while grading. See [design and testing](../../docs/practice/standard-evaluation.md).
 
 Its whole-checkout kit access is legacy smoke-test behavior. New controlled CAD studies need the
 [planned subject boundary and qualification tests](../../docs/practice/standard-evaluation.md#planned-cad-design-evaluations);
@@ -42,6 +42,7 @@ flowchart TD
 | File | Purpose |
 |---|---|
 | [standard_eval.py](standard_eval.py) | Validate the corpus, prepare subject inputs, independently grade artifacts and ingest run metadata. |
+| [candidates.yaml](candidates.yaml) | Planning catalog. Each runnable entry links its repository-relative manifest. |
 | [runner.py](runner.py) | Collect fresh Codex or Claude CLI conversations; finalize outside the retained service only after its cgroup stops, then grade settled artifacts and transcript bytes. |
 | [inspect_runner.py](inspect_runner.py) | Read-only prerequisite diagnostics and draft optional inert Inspect collector/finalizer, bounded stopped-container snapshots and loopback-provider controls; requires the full retained negative-control suite before qualification. |
 | [inspect_runtime_profile.py](inspect_runtime_profile.py) | Generate the platform-specific Inspect and OpenAI registry requirements from verified phase-one artifacts. |

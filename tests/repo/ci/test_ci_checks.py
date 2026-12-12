@@ -73,7 +73,7 @@ SETUP = {
     r"^(?:python3?\s+-m\s+)?pip install\b": "installs Python packages",
     r"^python -m playwright install chromium --only-shell$": "installs the capture scripts' pinned browser",
     r"^git config --global --add safe\.directory\b": "trusts the checkout inside the test container",
-    r"^sudo python3 tools/ci/apt_mirror\.py$": "corrects the runner's apt mirror list",
+    r"^sudo python3 tools/ci/apt_mirror\.py --install$": "installs the runner's system libraries",
     r"^sudo timeout \d+ (?:apt-get|dpkg)\b": "installs the runner's system libraries",
     r"^node --version$": "prints the toolchain",
     r"""^node -e "if \(Number\(process\.versions\.node\.split\('\.'\)\[0\]\) !== \d+\) process\.exit\(1\)"$""":

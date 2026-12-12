@@ -1,0 +1,8 @@
+{
+  "panel": "P2",
+  "board": "C2",
+  "panel_xy_mm": [12, 10],
+  "board_xy_mm": [48, 12],
+  "interval_s": 10,
+  "night_uj": 1296000
+}

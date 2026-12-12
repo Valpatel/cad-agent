@@ -23,9 +23,9 @@
 
 ## What is it?
 
-An open-source stack of CAD libraries, simulators, deterministic checks, web widgets and command-line tools, with
-knowledge and an agent kit on top. It is headed toward free, open and local models doing the CAD work frontier
-models do today ([where it is headed](docs/vision.md#from-frontier-to-local)).
+Design hardware with an agent, check the result in code and inspect the evidence together.
+
+**[Try a design problem](docs/problems/README.md)** · [Check a starter box](docs/practice/gates.md#try-the-starter-box) · [Project goals](docs/vision.md#from-frontier-to-local)
 
 <img src="docs/img/gyropup/turret-playground-still.webp" alt="Gyropup's turret playground: a foam-ball turret on a compute box firing at targets" width="420">
 

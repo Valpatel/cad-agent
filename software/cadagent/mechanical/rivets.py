@@ -285,8 +285,10 @@ def check_joint(rivet: str, sheets: Sequence[Tuple[str, float]], edge_mm: float,
         v, why = "fail", "the stack is outside the rivet's grip band"
     if v != "pass":
         fits = [x["key"] for x in rivets_for(D, max(g_lo, 1e-6), g_hi, r.body)]
-        why += f"; rivets that cover {max(g_lo, 0.0):.3f}-{g_hi:.3f} mm: {', '.join(fits) or 'none listed'}"
-    checks.append(_check("grip", v, round(grip, 4), f"{b_lo:.3f}-{b_hi:.3f} mm", r.part, r.source, why))
+        why += f"; rivets that cover {max(g_lo, 0.0):.12g}-{g_hi:.12g} mm: {', '.join(fits) or 'none listed'}"
+    # A recorded 0.001 in step converts to 0.0254 mm.
+    band = f"{b_lo:.4f}-{b_hi:.4f} mm ({r.grip_in[0]:.3f}-{r.grip_in[1]:.3f} in)"
+    checks.append(_check("grip", v, round(grip, 4), band, r.part, r.source, why))
 
     # Hole.
     if hole_mm is not None:

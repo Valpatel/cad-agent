@@ -69,6 +69,9 @@ def test_every_rule_evaluates_with_its_variables(profiles):
                texture=0.05, area=36.0, die=16.0, BA=2.5, E=6.9, hole=5.4, grip=3.2, track=0.42, facets=12)
     for r in profiles.rules():
         lim = r.limit(**{k: env[k] for k in r.variables})
+        serialized = lim.as_dict()
+        assert serialized.get("env", {}) == {k: env[k] for k in r.variables}
+        assert ("env" in serialized) == bool(r.variables)
         assert lim.rule == r.id and lim.source == r.source and lim.verified == r.verified
         assert any(v is not None for v in (lim.min, lim.max, lim.value))
         assert all(math.isfinite(v) for v in (lim.min, lim.max, lim.value) if v is not None)

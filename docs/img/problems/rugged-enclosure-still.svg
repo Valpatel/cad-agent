@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 168" width="640" height="168">
+<title>Removable cover above a protected board and accessible USB port</title>
+<desc>Concept sketch for the design interview. Dimensions and timing are schematic.</desc>
+<style>
+text { font: bold 20px sans-serif; text-anchor: middle; stroke: none; fill: #173d46 }
+</style>
+<rect width="640" height="168" rx="16" fill="#edf6f4"/>
+<g stroke="#173d46" stroke-width="3" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<defs>
+<g id="panel"><rect width="76" height="64" rx="5" fill="#29577a"/>
+<path d="M19 2v60m19 0V2m19 0v60M2 21h72M2 43h72" stroke="#b2dce9" stroke-width="2"/></g>
+<g id="led"><circle r="15" fill="#fff"/><circle class="light" r="12" fill="#ff9026" stroke="none"/></g>
+</defs>
+<path d="M184 88h272v48H184Z" fill="#77ceb9"/>
+<path d="M172 79h26v64h-26Zm270 0h26v64h-26Z" fill="#f9ac47"/>
+<path d="M210 92h220V74H210Z" fill="#1ea283"/>
+<rect x="190" y="70" width="46" height="28" rx="4" fill="white"/>
+<path d="M116 84h60m-10-10 10 10-10 10"/>
+<g class="lift"><rect x="174" y="44" width="292" height="20" rx="9" fill="#a4e3db"/>
+<path d="M196 36v16m248-16v16"/></g>
+</g>
+</svg>

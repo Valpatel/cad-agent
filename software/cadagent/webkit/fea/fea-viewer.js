@@ -8,8 +8,10 @@
 //   v.setLoad(1.5); v.setField('sf'); v.flyTo(0); v.setClip('x', 0.4);
 //
 // The element gets the kit's page layout (#app stage, #hud with a top bar, overlays and a side panel; hud.css), so it
-// is meant to own the page: kit/fea/fea.html?case=<url> is a ready page.
+// is meant to own the page: kit/fea/fea.html?case=<url> is a ready page. Use createFeaHost for a project panel.
 import * as THREE from 'three';
+import { createViewerHost } from '../host/viewer-host.js';
+import { bindStageControls, captureCamera, restoreCamera, validateCamera } from '../host/stage-controls.js';
 import { createStage } from '../model/stage.js';
 import { section, slider, toggle, readouts, collapsiblePanel, overlayInsets } from '../ui/panel.js';
 
@@ -99,10 +101,62 @@ border:1px solid var(--hairline);border-radius:6px;background:var(--surface-2);c
 .fea-row .hud-btn{padding:7px 10px}
 .fea-row .hud-btn.on{border-color:var(--cyan);color:var(--cyan);background:var(--glow-06)}
 .fea-note{font-size:12px;color:var(--muted);margin:0;line-height:1.5}
+`;
+const PAGE_CSS = `
 @media (max-width:820px){.fea-status{font-size:10px;line-height:1.4;padding:6px 8px;top:8px;left:8px}.fea-legend{bottom:8px;left:8px;padding:6px 8px}
 .fea-legend .keys{gap:2px 8px;margin-top:4px} #stage-overlay .hud-hint{display:none}
 #hud{grid-template-rows:auto minmax(0,1fr) 38vh}}
 `;
+
+function addSkin(root, page = false) {
+  const style = document.createElement('style');
+  // An implicit @scope is rooted at this style element's parent, including the host inspector.
+  style.textContent = `@scope {
+${CSS}
+${page ? PAGE_CSS : ''}
+}`;
+  root.prepend(style);
+}
+
+const hosts = new WeakMap();
+
+/** Mount an independently resizable FEA result using the shared viewer toolbar, inspector and retry flow.
+ * Include host/viewer-host.css and fea/contained.css. The native FEA handle is available as host.viewer while ready.
+ * Calling createFeaHost again for the same container disposes the previous host, including a pending fetch.
+ */
+export function createFeaHost(container, { caseUrl, title = 'FEA results', signal } = {}) {
+  hosts.get(container)?.abort();
+  const replacement = new AbortController();
+  const hostSignal = signal ? AbortSignal.any([signal, replacement.signal]) : replacement.signal;
+  let viewer = null;
+  const host = createViewerHost(container, { title, signal: hostSignal,
+    async mount({ viewport, inspector, signal: attempt }) {
+      const documentId = THREE.MathUtils.generateUUID();
+      const { viewer: instance, restorePose } = await mountCase(viewport, caseUrl, { title, signal: attempt }, inspector);
+      attempt.throwIfAborted();
+      const result = { ...instance, dispose() { if (viewer === result) host.dispose(); } };
+      viewer = result;
+      return {
+        fit: () => instance.fit(),
+        getViewState: () => ({ version: 1, kind: 'fea', documentId, camera: captureCamera(instance.stage) }),
+        restoreViewState(state) {
+          if (state?.version !== 1 || state.kind !== 'fea' || state.documentId !== documentId)
+            throw new Error('View state belongs to another FEA result');
+          restorePose(state.camera);
+        },
+        dispose() {
+          if (viewer === result) viewer = null;
+          instance.dispose();
+        },
+      };
+    },
+  });
+  host.root.classList.add('fea-host');
+  addSkin(host.root);
+  Object.defineProperty(host, 'viewer', { get: () => viewer });
+  hosts.set(container, replacement);
+  return host;
+}
 
 /**
  * mountFeaViewer(element, url, { title, back, backLabel, panel }) -> Promise<{ stage, data, setLoad, setField,
@@ -115,17 +169,29 @@ border:1px solid var(--hairline);border-radius:6px;background:var(--surface-2);c
  * ignored.
  */
 export async function mountFeaViewer(element, url, opts = {}) {
-  const resp = await fetch(url, { cache: 'no-store' });
-  if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
-  const data = await resp.json();
-  if (data.format !== 'cadagent-fea-viewer') throw new Error('not a cad-agent FEA viewer file (Study.export_viewer)');
+  const { viewer } = await mountCase(element, url, opts);
+  return viewer;
+}
 
-  if (!document.getElementById('fea-viewer-css')) {
-    const st = document.createElement('style');
-    st.id = 'fea-viewer-css';
-    st.textContent = CSS;
-    document.head.appendChild(st);
+async function mountCase(element, url, opts, inspector = null) {
+  const lifetime = new AbortController();
+  const dispose = () => lifetime.abort();
+  opts.signal?.throwIfAborted();
+  opts.signal?.addEventListener('abort', dispose, { once: true, signal: lifetime.signal });
+  try {
+    const resp = await fetch(url, { cache: 'no-store', signal: lifetime.signal });
+    if (!resp.ok) throw new Error(`${resp.status} ${resp.statusText}`);
+    const data = await resp.json();
+    lifetime.signal.throwIfAborted();
+    if (data?.format !== 'cadagent-fea-viewer') throw new Error('not a cad-agent FEA viewer file (Study.export_viewer)');
+    return renderCase(element, data, opts, inspector, lifetime.signal, dispose);
+  } catch (error) {
+    dispose();
+    throw error;
   }
+}
+
+function renderCase(element, data, opts, inspector, signal, dispose) {
   // everything from the file is data: numbers are coerced, strings are escaped or set as text
   const num = (v, d = 0) => (v !== null && v !== '' && Number.isFinite(+v) ? +v : d);
   const vec = (v, d = [0, 0, 0]) => (Array.isArray(v) && v.length === 3 ? v.map((x, i) => num(x, d[i])) : d.slice());
@@ -144,22 +210,34 @@ export async function mountFeaViewer(element, url, opts = {}) {
     stress_mpa: num(h?.stress_mpa), of_strength: num(h?.of_strength), fails_at: num(h?.fails_at, Infinity),
     smoothed_mpa: h?.smoothed_mpa == null ? null : num(h.smoothed_mpa), hint: String(h?.hint ?? ''), mesh_note: String(h?.mesh_note ?? '') }));
 
-  element.innerHTML = `<div id="app"></div><div id="hud">
-    <header id="topbar"><span class="glyph"></span><h1>${esc(title)}</h1>
-      <span class="hud-tag">${esc(mat.name)}</span><span class="hud-tag">SF ${fmt(res.safety_factor)}</span><span class="spacer"></span>
-      ${backHref ? `<a class="hud-tag" href="${esc(backHref)}">${esc(opts.backLabel ?? 'Back')}</a>` : ''}</header>
-    <main id="stage-overlay">
-      <div class="hud-card fea-status"><div class="l1"></div><div class="l2"></div><div class="l3"></div></div>
+  const cards = `<div class="hud-card fea-status"><div class="l1"></div><div class="l2"></div><div class="l3"></div></div>
       <div class="hud-card fea-legend"><div class="name"></div><div class="bar"></div><div class="ticks"></div><div class="keys">
         <span><i class="sw" style="background:#9ea3ad"></i>held</span><span><i class="sw" style="background:#0d0d0d;border:1px solid #444"></i>past the strength</span>
         <span><i class="sw" style="background:#ff2a6d"></i>loads</span><span><i class="sw" style="background:#fcee0a"></i>hot spots</span>
-        <span class="sup" hidden><i class="sw" style="background:#59606b"></i>support patch (not checked)</span></div></div>
-      <div class="hud-hint">DRAG · ORBIT // SCROLL · ZOOM // HOVER · VALUE // CLICK · PIN</div>
-    </main>
-    <aside id="panel"></aside></div><div class="fea-labels"></div><div class="fea-tip" hidden></div>`;
-  const app = element.querySelector('#app'), hud = element.querySelector('#hud'), panel = element.querySelector('#panel');
-  const statusEl = element.querySelector('.fea-status'), legendEl = element.querySelector('.fea-legend');
-  const labelsEl = element.querySelector('.fea-labels'), tipEl = element.querySelector('.fea-tip');
+        <span class="sup" hidden><i class="sw" style="background:#59606b"></i>support patch (not checked)</span></div></div>`;
+  const labels = `<div class="fea-labels"></div><div class="fea-tip" hidden></div>`;
+  const root = document.createElement('div');
+  const inspectorBody = inspector ? document.createElement('div') : null;
+  if (inspector) {
+    root.className = 'fea-contained';
+    root.innerHTML = `<div class="fea-canvas"></div>${cards}${labels}`;
+    inspector.appendChild(inspectorBody);
+  } else {
+    root.innerHTML = `<div id="app"></div><div id="hud">
+      <header id="topbar"><span class="glyph"></span><h1>${esc(title)}</h1>
+        <span class="hud-tag">${esc(mat.name)}</span><span class="hud-tag">SF ${fmt(res.safety_factor)}</span><span class="spacer"></span>
+        ${backHref ? `<a class="hud-tag" href="${esc(backHref)}">${esc(opts.backLabel ?? 'Back')}</a>` : ''}</header>
+      <main id="stage-overlay">${cards}
+        <div class="hud-hint">DRAG · ORBIT // SCROLL · ZOOM // HOVER · VALUE // CLICK · PIN</div>
+      </main><aside id="panel"></aside></div>${labels}`;
+    addSkin(root, true);
+  }
+  element.replaceChildren(root);
+  signal.addEventListener('abort', () => { root.remove(); inspectorBody?.remove(); }, { once: true });
+  const app = root.querySelector(inspector ? '.fea-canvas' : '#app'), hud = root.querySelector('#hud');
+  const panel = inspectorBody ?? root.querySelector('#panel');
+  const statusEl = root.querySelector('.fea-status'), legendEl = root.querySelector('.fea-legend');
+  const labelsEl = root.querySelector('.fea-labels'), tipEl = root.querySelector('.fea-tip');
 
   // --- the surface: one vertex per triangle corner, so a triangle can turn black on its own (element stress)
   const surf = data.surface;
@@ -198,6 +276,16 @@ export async function mountFeaViewer(element, url, opts = {}) {
   model.position.set(-(lo[0] + hi[0]) / 2000, -lo[2] / 1000 + 0.12 * sizeM, (lo[1] + hi[1]) / 2000);
   model.add(back, front, wire);
   const stage = createStage(app, { height: sizeM * 1.1, screenshots: true });
+  const owned = [model];
+  signal.addEventListener('abort', () => {
+    const seen = new Set();
+    for (const object of owned) object.traverse(node => {
+      for (const resource of [node.geometry, ...[].concat(node.material || [])]) {
+        if (resource && !seen.has(resource)) { seen.add(resource); resource.dispose(); }
+      }
+    });
+    stage.dispose();
+  }, { once: true });
   const floor = stage.scene.children.filter((o) => o.isMesh || o.isLine);   // ground, grid, glow: hidden from below
   stage.renderer.localClippingEnabled = true;
   stage.controls.maxPolarAngle = Math.PI;              // look from underneath too
@@ -263,10 +351,12 @@ export async function mountFeaViewer(element, url, opts = {}) {
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.8, 1, 48), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, depthTest: false, side: THREE.DoubleSide }));
   ring.renderOrder = 11;
   ring.visible = false;
+  owned.push(ring);
   stage.scene.add(ring);
   const probeDot = new THREE.Mesh(new THREE.SphereGeometry(1, 16, 12), new THREE.MeshBasicMaterial({ color: 0x00f0ff, depthTest: false }));
   probeDot.renderOrder = 11;
   probeDot.visible = false;
+  owned.push(probeDot);
   stage.scene.add(probeDot);
 
   // --- state and the update of the surface
@@ -314,6 +404,7 @@ export async function mountFeaViewer(element, url, opts = {}) {
     for (const L of loads) {
       L.at = L.base.clone().add(new THREE.Vector3(...L.ld.disp).multiplyScalar(k));
       L.g.position.copy(L.at);
+      L.label.textContent = L.text(lam);
     }
     for (const s of spots) s.at = s.h.vertex >= 0 ? new THREE.Vector3(PX[3 * s.h.vertex], PX[3 * s.h.vertex + 1], PX[3 * s.h.vertex + 2]) : s.p.clone();
     paintStatus();
@@ -388,8 +479,8 @@ export async function mountFeaViewer(element, url, opts = {}) {
   lsec.appendChild(marks);
   const lrow = document.createElement('div');
   lrow.className = 'fea-row';
-  lrow.innerHTML = `<button class="hud-btn primary" data-a="play">▶ Play</button><button class="hud-btn" data-a="design">Design</button>`
-    + `<button class="hud-btn" data-a="fail">First failure</button><button class="hud-btn" data-a="max">Max</button>`;
+  lrow.innerHTML = `<button type="button" class="hud-btn primary" data-a="play">▶ Play</button><button type="button" class="hud-btn" data-a="design">Design</button>`
+    + `<button type="button" class="hud-btn" data-a="fail">First failure</button><button type="button" class="hud-btn" data-a="max">Max</button>`;
   lsec.appendChild(lrow);
   const playBtn = lrow.querySelector('[data-a=play]');
   lrow.querySelector('[data-a=design]').onclick = () => { stopPlay(); setLoad(1); };
@@ -408,14 +499,14 @@ export async function mountFeaViewer(element, url, opts = {}) {
   const csec = section(panel, 'Colour by');
   const crow = document.createElement('div');
   crow.className = 'fea-row';
-  crow.innerHTML = Object.entries(FIELDS).map(([k, f]) => `<button class="hud-btn" data-f="${k}" title="${esc(f.note)}">${esc(f.label.replace(' (MPa)', '').replace(' (mm)', ''))}</button>`).join('');
+  crow.innerHTML = Object.entries(FIELDS).map(([k, f]) => `<button type="button" class="hud-btn" data-f="${k}" title="${esc(f.note)}">${esc(f.label.replace(' (MPa)', '').replace(' (mm)', ''))}</button>`).join('');
   csec.appendChild(crow);
   crow.querySelectorAll('button').forEach((b) => { b.onclick = () => setField(b.dataset.f); });
 
   const ssec = section(panel, 'Where it fails first', { note: `${spots.length} hot spots` });
   const list = document.createElement('div');
   list.className = 'fea-spots';
-  list.innerHTML = spots.length ? spots.map((s, i) => `<button class="fea-spot${s.h.fails_at < 1 ? ' fail' : ''}" data-i="${i}">`
+  list.innerHTML = spots.length ? spots.map((s, i) => `<button type="button" class="fea-spot${s.h.fails_at < 1 ? ' fail' : ''}" data-i="${i}">`
     + `<span class="n">${i + 1}</span><span>${fmt(s.h.stress_mpa, 1)} MPa · ${fmt(s.h.of_strength * 100, 0)} % of strength</span>`
     + `<span class="f">fails ×${fmt(s.h.fails_at)}</span><span class="h">${esc(s.h.hint)}</span>`
     + `${s.h.mesh_note ? `<span class="m">${esc(s.h.mesh_note)}</span>` : ''}</button>`).join('')
@@ -435,7 +526,7 @@ export async function mountFeaViewer(element, url, opts = {}) {
   const xsec = section(panel, 'Section cut', { note: 'see inside', open: false });
   const xrow = document.createElement('div');
   xrow.className = 'fea-row';
-  xrow.innerHTML = ['off', 'x', 'y', 'z'].map((a) => `<button class="hud-btn${a === 'off' ? ' on' : ''}" data-x="${a}">${a.toUpperCase()}</button>`).join('');
+  xrow.innerHTML = ['off', 'x', 'y', 'z'].map((a) => `<button type="button" class="hud-btn${a === 'off' ? ' on' : ''}" data-x="${a}">${a.toUpperCase()}</button>`).join('');
   xsec.appendChild(xrow);
   const cut = { axis: 'off', f: 0.5, flip: false };
   const xSlider = slider(xsec, { label: 'Position', min: 0, max: 1, step: 0.005, value: 0.5, fmt: (v) => `${Math.round(v * 100)} %`,
@@ -451,7 +542,7 @@ export async function mountFeaViewer(element, url, opts = {}) {
   const vrow = document.createElement('div');
   vrow.className = 'fea-row';
   const VIEWS = { iso: [1, 0.6, 1.4], front: [0, 0.12, 1], side: [1, 0.12, 0], top: [0.001, 1, 0.001], under: [0.001, -1, 0.001] };
-  vrow.innerHTML = Object.keys(VIEWS).map((k) => `<button class="hud-btn" data-v="${k}">${k.toUpperCase()}</button>`).join('');
+  vrow.innerHTML = Object.keys(VIEWS).map((k) => `<button type="button" class="hud-btn" data-v="${k}">${k.toUpperCase()}</button>`).join('');
   vsec.appendChild(vrow);
   vrow.querySelectorAll('button').forEach((b) => { b.onclick = () => fit(b.dataset.v); });
   toggle(vsec, 'Mesh edges', false, (on) => { wire.visible = on; });
@@ -511,6 +602,11 @@ export async function mountFeaViewer(element, url, opts = {}) {
   }
   // the stage area the overlays leave free; on a phone the status card and the legend count too
   function insets() {
+    if (inspector) {
+      const a = app.getBoundingClientRect();
+      return { top: statusEl.getBoundingClientRect().bottom - a.top + 4,
+               bottom: a.bottom - legendEl.getBoundingClientRect().top + 4 };
+    }
     const ins = overlayInsets(hud);
     if (window.innerWidth <= 820) {
       const a = app.getBoundingClientRect(), st = statusEl.getBoundingClientRect(), lg = legendEl.getBoundingClientRect();
@@ -520,13 +616,30 @@ export async function mountFeaViewer(element, url, opts = {}) {
     return ins;
   }
   let lastView = 'iso', userMoved = false;
-  stage.controls.addEventListener('start', () => { userMoved = true; });
+  const fitPosition = new THREE.Vector3(), fitTarget = new THREE.Vector3();
+  let fitZoom;
+  const moved = () => { userMoved = true; };
+  stage.controls.addEventListener('start', moved);
+  signal.addEventListener('abort', () => stage.controls.removeEventListener('start', moved), { once: true });
   function fit(view = 'iso') {
     fly = null;
     lastView = view;
     userMoved = false;
     stage.setInsets(insets());
     stage.fitView(partBox(), { direction: new THREE.Vector3(...(VIEWS[view] ?? VIEWS.iso)), margin: 1.08 });
+    fitPosition.copy(stage.camera.position); fitTarget.copy(stage.controls.target); fitZoom = stage.camera.zoom;
+  }
+  function restorePose(camera) {
+    validateCamera(camera);
+    fly = null;
+    userMoved = true; // preserve the restored view through a queued resize
+    const controls = stage.controls;
+    if (controls.enableDamping) {
+      // Consume a preceding drag's remaining pan and rotation before applying the saved pose.
+      controls.enableDamping = false;
+      try { controls.update(); } finally { controls.enableDamping = true; }
+    }
+    restoreCamera(stage, camera);
   }
   let picked = -1;
   function flyTo(i, { instant = false } = {}) {
@@ -668,15 +781,17 @@ export async function mountFeaViewer(element, url, opts = {}) {
     }
     if (!quiet) probeSec.closest('details').open = true;
   }
-  canvas.addEventListener('pointermove', (e) => { hover = { x: e.clientX, y: e.clientY, type: e.pointerType }; });
-  canvas.addEventListener('pointerleave', () => { hover = null; tipEl.hidden = true; });
-  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+  canvas.addEventListener('pointermove', (e) => { hover = { x: e.clientX, y: e.clientY, type: e.pointerType }; }, { signal });
+  canvas.addEventListener('pointerleave', () => { hover = null; tipEl.hidden = true; }, { signal });
+  canvas.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; }, { signal });
   canvas.addEventListener('pointerup', (e) => {
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 5) return;
+    const start = down; down = null;
+    if (!start || Math.hypot(e.clientX - start.x, e.clientY - start.y) > 5) return;
     const p = pick(e.clientX, e.clientY);
     pinned = p;
     if (p) showProbe(p); else { probeDot.visible = false; probeOut.set([['', 'click a point to pin its values']]); }
-  });
+  }, { signal });
+  canvas.addEventListener('pointercancel', () => { down = null; }, { signal });
 
   // --- per frame: the ramp, the camera flight, the pulse, labels and the hover readout
   const v3 = new THREE.Vector3();
@@ -685,7 +800,7 @@ export async function mountFeaViewer(element, url, opts = {}) {
     const r = canvas.getBoundingClientRect();
     if (v3.z > 1 || v3.z < -1 || clip.distanceToPoint(world) < 0) { el.style.display = 'none'; return; }
     el.style.display = '';
-    el.style.transform = `translate(${r.left + (v3.x + 1) / 2 * r.width}px, ${r.top + (1 - v3.y) / 2 * r.height}px)${el.classList.contains('fea-load') ? ' translate(-50%, -140%)' : ''}`;
+    el.style.transform = `translate(${(inspector ? 0 : r.left) + (v3.x + 1) / 2 * r.width}px, ${(inspector ? 0 : r.top) + (1 - v3.y) / 2 * r.height}px)${el.classList.contains('fea-load') ? ' translate(-50%, -140%)' : ''}`;
     if (dimIfBack) el.classList.toggle('dim', hidden || dimIfBack.dot(v3.copy(stage.camera.position).sub(world)) < 0);
   }
   const q = new THREE.Quaternion();
@@ -728,7 +843,6 @@ export async function mountFeaViewer(element, url, opts = {}) {
     for (const s of spots) if (!s.b.hidden) placeLabel(s.b, model.localToWorld((s.at ?? s.p).clone()), s.n.clone().applyQuaternion(q), s.occluded);
     for (const L of loads) {
       if (L.label.hidden) continue;
-      L.label.textContent = L.text(S_.lam);
       placeLabel(L.label, model.localToWorld(L.at.clone()));
     }
     if (hover && hover.type === 'mouse' && !fly) {
@@ -737,43 +851,41 @@ export async function mountFeaViewer(element, url, opts = {}) {
         tipEl.innerHTML = tipHtml(valuesAt(p));
         tipEl.hidden = false;
         const w = tipEl.offsetWidth, h = tipEl.offsetHeight;
-        tipEl.style.left = `${Math.min(hover.x + 14, window.innerWidth - w - 8)}px`;
-        tipEl.style.top = `${Math.min(hover.y + 14, window.innerHeight - h - 8)}px`;
+        const bounds = inspector ? app.getBoundingClientRect() : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+        tipEl.style.left = `${Math.max(0, Math.min(hover.x - bounds.left + 14, bounds.width - w - 8))}px`;
+        tipEl.style.top = `${Math.max(0, Math.min(hover.y - bounds.top + 14, bounds.height - h - 8))}px`;
       } else tipEl.hidden = true;
       hover = { ...hover, type: 'done' };
     }
   });
 
   // panel: false (a link that hides the panel) must not change what later visits remember
-  const collapse = collapsiblePanel(hud, panel, { key: opts.panel === false ? 'fea-panel-collapsed-by-link' : 'fea-panel-collapsed',
-                                                  onChange: () => stage.setInsets(insets()) });
-  if (opts.panel === false) collapse.set(true);
-  const onResize = () => {                            // a resized or rotated screen: refit unless the user has moved the view
-    if (!userMoved && !fly && picked < 0) fit(lastView); else stage.setInsets(insets());
+  const collapse = inspector ? null : collapsiblePanel(hud, panel, {
+    key: opts.panel === false ? 'fea-panel-collapsed-by-link' : 'fea-panel-collapsed',
+    onChange: () => { if (!signal.aborted) stage.setInsets(insets()); },
+  });
+  if (opts.panel === false) collapse?.set(true);
+  const onResize = () => {
+    // A keyboard gesture or restored camera can move the view without starting an OrbitControls drag.
+    const epsilonSq = (1e-8 * sizeM) ** 2;
+    const stillFitted = !inspector || (stage.camera.position.distanceToSquared(fitPosition) < epsilonSq
+      && stage.controls.target.distanceToSquared(fitTarget) < epsilonSq && stage.camera.zoom === fitZoom);
+    if (stillFitted && !userMoved && !fly && picked < 0) fit(lastView); else stage.setInsets(insets());
   };
-  window.addEventListener('resize', onResize);
+  if (inspector) {
+    const observer = new ResizeObserver(onResize);
+    observer.observe(app); observer.observe(statusEl); observer.observe(legendEl);
+    const unbind = bindStageControls(element, stage, fit);
+    signal.addEventListener('abort', () => { observer.disconnect(); unbind(); }, { once: true });
+  } else {
+    window.addEventListener('resize', onResize, { signal });
+  }
   setField('ratio');
   update();
   S_.dirty = false;
   fit('iso');
   stage.start();
-  let disposed = false;
-  function dispose() {                                // free the GPU and the listeners, empty the element
-    if (disposed) return;
-    disposed = true;
-    stopPlay();
-    window.removeEventListener('resize', onResize);
-    const seen = new Set();
-    for (const root of [model, ring, probeDot]) {
-      root.traverse((o) => {
-        if (o.geometry && !seen.has(o.geometry)) { seen.add(o.geometry); o.geometry.dispose(); }
-        for (const m of [].concat(o.material || [])) if (!seen.has(m)) { seen.add(m); m.dispose(); }
-      });
-    }
-    if (stage.dispose) stage.dispose();
-    else { stage.renderer.dispose(); stage.renderer.forceContextLoss(); }
-    element.innerHTML = '';
-  }
-  return { stage, data, setLoad, setField, setExaggeration, setClip, flyTo, fit, collapse, dispose,
-           play: (on = true) => (on ? startPlay() : stopPlay()) };
+  const viewer = { stage, data, setLoad, setField, setExaggeration, setClip, flyTo, fit, collapse, dispose,
+                   play: (on = true) => (on ? startPlay() : stopPlay()) };
+  return { viewer, restorePose };
 }

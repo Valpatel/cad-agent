@@ -527,12 +527,179 @@ def test_the_pr_job_applies_only_in_place_shard_edits(tmp_path, probe, ok):
         assert sh("git", "status", "--porcelain") == ""              # refused before anything was applied
 
 
-def test_the_state_comes_only_from_the_weekly_runs_and_stale_bot_prs_close_anyway():
+def test_the_state_comes_only_from_the_weekly_runs():
     yaml = pytest.importorskip("yaml")
     jobs = yaml.safe_load((ROOT / ".github/workflows/supply-chain.yml").read_text())["jobs"]
     state = next(s for s in jobs["references"]["steps"] if s.get("name") == "The last run's state")
     assert '--branch "$DEFAULT"' in state["run"] and '.event == "schedule"' in state["run"]
     assert state["env"]["DEFAULT"] == "${{ github.event.repository.default_branch }}"
-    pr_run = "\n".join(s.get("run", "") for s in jobs["references-pr"]["steps"])
-    assert "exit 0" not in pr_run                                   # no early exit before the clean-up loop
-    assert pr_run.index("git ls-remote --heads origin") > pr_run.index("No evidence changes this week")
+
+
+@pytest.fixture
+def weekly_review(tmp_path):
+    """Exercise the exact workflow shell with a bare Git remote and a controlled PR service."""
+    import os
+    import shutil
+    import subprocess
+    import sys
+
+    if not shutil.which("bash") or not shutil.which("git"):
+        pytest.skip("requires bash and git")
+    yaml = pytest.importorskip("yaml")
+    steps = yaml.safe_load((ROOT / ".github/workflows/supply-chain.yml").read_text())["jobs"]["references-pr"]["steps"]
+    shell = next(step["run"] for step in steps if step.get("name") == "Open the weekly bot PR")
+    assert steps[0]["with"]["fetch-depth"] == 0
+    remote, admin = tmp_path / "remote.git", tmp_path / "maintainer"
+    branch = "research/weekly-reference-health"
+    path = Path("docs/research/references/fixture.yaml")
+
+    def git(*args, cwd=admin):
+        return subprocess.check_output(["git", *args], cwd=cwd, text=True).strip()
+
+    admin.mkdir()
+    git("init", "-q", "--bare", str(remote))
+    git("init", "-q", "-b", "dev")
+    git("config", "user.name", "fixture")
+    git("config", "user.email", "fixture@example.invalid")
+    (admin / path).parent.mkdir(parents=True)
+    (admin / path).write_text("value: unpublished\n")
+    (admin / ".gitignore").write_text("build/\n")
+    git("add", ".")
+    git("commit", "-qm", "fixture")
+    git("remote", "add", "origin", str(remote))
+    git("push", "-q", "origin", "dev")
+
+    stub = tmp_path / "gh"
+    stub.write_text(f"#!{sys.executable}\n" + '''
+import json, os, subprocess, sys
+from pathlib import Path
+state = json.loads(Path(os.environ["SERVICE"]).read_text())
+args = sys.argv[1:]
+branch = "research/weekly-reference-health"
+def option(name):
+    return args[args.index(name) + 1]
+if args[:2] == ["pr", "create"]:
+    assert option("--head") == branch and option("--base") == "dev"
+    if not state.get("allow"):
+        sys.exit("GitHub Actions is not permitted to create pull requests")
+    print("https://example.invalid/pull/1")
+elif args[:2] == ["pr", "list"]:
+    assert option("--limit") == "1"
+    if option("--state") == "merged":
+        assert option("--base") == "dev" and option("--head") == branch
+        sha, merge = state.get("merged", ("", ""))
+        if sha and sha in option("--jq"):
+            if "concurrent" in state:
+                sha, target = state["concurrent"]
+                subprocess.run(["git", "push", "-q", "origin", sha + ":refs/heads/" + target],
+                               cwd=os.environ["MAINTAINER"], check=True)
+            print(merge)
+    else:
+        assert option("--state") == "open"
+        key = "--head" if "--head" in args else "--base"
+        assert option(key) == branch
+        if state.get(key):
+            print("https://example.invalid/pull/2")
+else:
+    sys.exit("unexpected gh invocation: " + str(args))
+''')
+    stub.chmod(0o755)
+    service = tmp_path / "service.json"
+    count = 0
+
+    def weekly(patch_value=None, **state):
+        nonlocal count
+        count += 1
+        work = tmp_path / f"run-{count}"
+        git("clone", "-q", "--branch", "dev", str(remote), str(work))
+        build = work / "build"
+        build.mkdir()
+        patch = ""
+        if patch_value:
+            (work / path).write_text(f"value: {patch_value}\n")
+            patch = subprocess.check_output(["git", "diff"], cwd=work, text=True)
+            git("restore", ".", cwd=work)
+        (build / "references-health.patch").write_text(patch)
+        (build / "references-health-pr.md").write_text("fixture")
+        if "late_tip" in state:
+            # Move the live ref after the final fetch and just before the real deletion command observes it.
+            real_git = shutil.which("git")
+            git_wrapper = tmp_path / "git"
+            git_wrapper.write_text(f"#!{sys.executable}\n" + f"git = {real_git!r}\n" + '''
+import os, subprocess, sys
+if sys.argv[1:2] == ["push"] and ":refs/heads/research/weekly-reference-health" in sys.argv:
+    subprocess.run([git, "push", "-q", "origin", os.environ["LATE_TIP"] + ":refs/heads/research/weekly-reference-health"],
+                   cwd=os.environ["MAINTAINER"], check=True)
+os.execv(git, [git, *sys.argv[1:]])
+''')
+            git_wrapper.chmod(0o755)
+        service.write_text(json.dumps(state))
+        summary = tmp_path / f"summary-{count}"
+        env = {**os.environ, "PATH": str(tmp_path) + os.pathsep + os.environ["PATH"], "SERVICE": str(service),
+               "MAINTAINER": str(admin), "GITHUB_STEP_SUMMARY": str(summary), "GITHUB_SERVER_URL": "https://example.invalid",
+               "GITHUB_RUN_ID": str(count), "REPO": "fixture/repo", "LATE_TIP": state.get("late_tip", "")}
+        proc = subprocess.run(["bash", "-eo", "pipefail", "-c", shell], cwd=work, env=env, capture_output=True, text=True)
+        return proc, summary.read_text()
+
+    def refs():
+        return {name.removeprefix("refs/heads/"): sha for sha, name in
+                (line.split() for line in git("ls-remote", "--heads", "origin").splitlines())}
+
+    return weekly, refs, git, branch
+
+
+def test_weekly_review_preserves_pending_branch_and_hands_off_new_artifact(weekly_review):
+    weekly, refs, git, branch = weekly_review
+    first, summary = weekly("one")
+    assert first.returncode == 0 and "PR creation failed" in first.stdout
+    assert "compare/dev..." + branch in summary and "/runs/1#artifacts" in summary
+    retained = refs()
+    assert set(retained) == {"dev", branch}
+    legacy = "bot/references-health-2026-11-30-12345"
+    git("push", "-q", "origin", "dev:refs/heads/" + legacy)
+    for number, value in enumerate(("different", None), 2):
+        result, summary = weekly(value)
+        assert result.returncode == 0, result.stderr
+        assert retained[branch] in summary and f"/runs/{number}#artifacts" in summary
+        assert refs() == {**retained, legacy: retained["dev"]}
+
+
+@pytest.mark.parametrize("pending", ["clean", "next-patch", "open-head", "open-base", "descendant", "new-descendant", "moved-tip", "racing-push"])
+def test_weekly_review_retires_only_a_preserved_and_unused_tip(weekly_review, pending):
+    weekly, refs, git, branch = weekly_review
+    first, summary = weekly("one", allow=True)
+    assert first.returncode == 0 and "https://example.invalid/pull/1" in summary
+    tip = refs()[branch]
+    git("fetch", "-q", "origin")
+    git("merge", "-q", "--no-ff", "-m", "merge reviewed update", tip)
+    merged = git("rev-parse", "HEAD")
+    git("push", "-q", "origin", "dev")
+    state = {"merged": (tip, merged)}
+    if pending in ("open-head", "open-base"):
+        state["--" + pending.removeprefix("open-")] = True
+    if pending in ("descendant", "new-descendant", "moved-tip", "racing-push"):
+        change = git("commit-tree", tip + "^{tree}", "-p", tip, "-m", "maintainer work")
+        if pending == "descendant":
+            git("push", "-q", "origin", change + ":refs/heads/fix/ongoing-work")
+        elif pending == "racing-push":
+            state["late_tip"] = change
+        else:
+            state["concurrent"] = (change, branch if pending == "moved-tip" else "fix/ongoing-work")
+    proc, summary = weekly("two" if pending == "next-patch" else None, **state)
+    if pending in ("racing-push", "moved-tip"):
+        assert proc.returncode != 0 and refs()[branch] == change
+    elif pending == "next-patch":
+        assert proc.returncode == 0, proc.stderr
+        new_tip = refs()[branch]
+        git("fetch", "-q", "origin")
+        assert git("rev-parse", new_tip + "^") == merged
+        assert new_tip != tip and refs()["dev"] == merged
+    elif pending == "clean":
+        assert proc.returncode == 0, proc.stderr
+        assert refs() == {"dev": merged}
+        git("merge-base", "--is-ancestor", tip, merged)
+    else:
+        assert proc.returncode == 0, proc.stderr
+        assert refs()[branch] == tip
+        if pending in ("descendant", "new-descendant"):
+            assert refs()["fix/ongoing-work"] == change

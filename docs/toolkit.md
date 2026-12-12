@@ -1363,9 +1363,12 @@ The viewer has:
 Links and screenshots can set the state: `&load=1.5&field=ratio|stress|sf|disp&spot=1&clip=x:0.4&exag=20&panel=0&play=1`.
 Values that do not parse are ignored, and `panel=0` hides the panel for that visit only. The page loads only cases
 and `back` links on its own origin, and `root` must be a relative path.
-From your own page, call `mountFeaViewer(element, url, { title, back, panel })`. It builds the kit layout inside the
-element and returns `setLoad`, `setField`, `setExaggeration`, `setClip`, `flyTo`, `play`, `fit` and `dispose` (call it
-before mounting another viewer on the same page).
+For an application that owns the full page, `await mountFeaViewer(element, url, { title, back, panel })`
+returns the field, load, playback and camera controls. To place a result beside another viewer, give each
+container a height, load `host/viewer-host.css` and `fea/contained.css`, and call
+`createFeaHost(element, { caseUrl, title })`. After `await host.ready` succeeds, use `host.viewer.setField('disp')`
+to show displacement. Call `host.dispose()` to release that viewer.
+[Try the tensile specimen beside its original STL](https://cad-agent.valpatel.com/kit/fea/example.html).
 
 ### Robot export (`cadagent.simulation.robot`, optional)
 
@@ -1483,7 +1486,7 @@ again on it.*
 `ThermalCase(name, domain, cell_mm, ambient_c)` takes CAD (CadQuery shapes, trimesh meshes or STL), in mm:
 - `wall(name, shape, level)`: no-slip adiabatic obstacles (enclosure, boards);
 - `solid(name, shape, material, power_w, level)`: a conducting region, optionally a heat source (`SOLIDS` table);
-- `contact(a, b, thickness_mm, k)`: a thermal pad or paste as an interface resistance;
+- `contact(a, b, thickness_mm, k)`: a thermal pad or paste as an interface resistance. For a pad on fixed stops, check its installed compression with the [thermal-pad example](examples/thermal-pad/README.md).
 - `fan(Fan(...))`: an actuator disc with a straight-line fan curve between the datasheet's free-air flow and zero-flow
   pressure, so the operating point comes out of the simulation;
 - `porous_box(name, lo, hi, d, f, e1, e2, heat_w)`: a compact fin block (Darcy-Forchheimer, nearly closed across the

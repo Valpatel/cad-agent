@@ -20,10 +20,9 @@ name: Supply-chain report
 #   the last run's state (its artifact); lychee checks every link in the published Markdown. It uploads the state and
 #   a patch from tools/references_health_apply.py: only evidence-class changes, never the health itself (Q5).
 # - references-issue (issues: write) keeps ONE issue, "Reference health: open findings", from that JSON alone.
-# - references-pr (contents: write, pull-requests: write) applies the patch on a fresh bot/references-health-* branch
-#   from dev and opens one PR into dev, closing last week's. It refuses a patch that touches anything but the shards.
-#   A PR the workflow's token opens does not start CI: close and reopen it to run the checks. If the repository does
-#   not let Actions open PRs, the branch is pushed and the job says so.
+# - references-pr (contents: write, pull-requests: write) offers one pending review branch into dev. The run
+#   summary links the weekly artifact and pending review even when Actions cannot open a PR. The patch guard
+#   permits in-place shard edits only. A maintainer can reopen a token-created PR to trigger normal CI.
 on:
   schedule:
     - cron: "41 6 * * 1"         # Mondays 06:41 UTC
@@ -177,11 +176,11 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
-      contents: write          # push the bot/references-health-* branch (dev and main are protected by rulesets)
+      contents: write          # create or retire the single reference review branch
       pull-requests: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
-        with: {ref: dev}
+        with: {ref: dev, fetch-depth: 0}  # merge ancestry and other branch tips for safe retirement
       # No Python here: git applies a patch whose paths are checked first, and gh opens the PR.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
         with: {name: references-health, path: build}
@@ -191,8 +190,44 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           patch=build/references-health.patch
-          branch=
-          note="No evidence changes this week: its conditions cleared, or dev has them already."
+          branch=research/weekly-reference-health
+          ref="refs/heads/$branch"
+          compare="$GITHUB_SERVER_URL/$REPO/compare/dev...$branch?expand=1"
+          echo "[Weekly report and patch]($GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID#artifacts)" >> "$GITHUB_STEP_SUMMARY"
+
+          # Retire only the exact tip merged through its dev PR, after checking PRs and other branch history.
+          # Ignore old bot/* topics. They have no proven integration and need individual disposition.
+          old=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch" || true)
+          if [ -n "$old" ]; then
+            merged=$(gh pr list -R "$REPO" --state merged --base dev --head "$branch" --limit 1 \
+              --json headRefOid,mergeCommit --jq ".[0] | select(.headRefOid == \"$old\") | .mergeCommit.oid // empty")
+            review=$(gh pr list -R "$REPO" --state open --head "$branch" --limit 1 --json url --jq '.[0].url // empty')
+            dependent=$(gh pr list -R "$REPO" --state open --base "$branch" --limit 1 --json url --jq '.[0].url // empty')
+            if [ -n "$review$dependent" ]; then
+              echo "Open PRs using the existing branch: $review $dependent" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # PR queries and checkout observe different times. Refresh all heads for the dependency check.
+            # Git's lease below also detects a later change to the target; other refs are checked as a snapshot.
+            git fetch -q --no-tags --prune origin '+refs/heads/*:refs/remotes/origin/*'
+            current=$(git rev-parse --verify --quiet "refs/remotes/origin/$branch" || true)
+            if [ "$current" != "$old" ]; then
+              echo "::warning::The weekly branch moved during the review check. Retaining the current state."
+              exit 1
+            fi
+            if [ -z "$merged" ] || ! git merge-base --is-ancestor "$old" "$merged" || ! git merge-base --is-ancestor "$merged" origin/dev; then
+              echo "[Review the preserved branch]($compare) at \`$old\`. This run's patch is in the artifact." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # A branch based on the pending tip can still be active. Branches based on its integrated dev merge are safe.
+            descendants=$(git for-each-ref --contains "$old" --no-contains "$merged" --no-merged origin/dev \
+              --format='%(refname:short)' refs/remotes/origin/)
+            if [ -n "$descendants" ]; then
+              echo "Retained the integrated branch because another branch still depends on its pre-merge tip." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            git push -q "--force-with-lease=$ref:$old" origin ":$ref"
+          fi
           if [ -s "$patch" ]; then
             # guard: the bot only ever edits existing shards in place. --summary prints nothing for that and a line for
             # every rename, copy, create, delete or mode change (a symlink included); --numstat names every path.
@@ -206,26 +241,17 @@ jobs:
             if [ -n "$bad" ]; then echo "::error::after the patch, more than shard edits: $bad"; exit 1; fi
             # end guard
             day=$(date -u +%F)
-            branch="bot/references-health-$day-$GITHUB_RUN_ID"
             git switch -c "$branch"
             git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
               commit -qam "Reference health: evidence changes from the checks of $day (#323)"
-            git push -q origin "$branch"
+            git push -q "--force-with-lease=$ref:" origin "HEAD:$ref"
+            echo "[Review branch]($compare) at \`$(git rev-parse HEAD)\`." >> "$GITHUB_STEP_SUMMARY"
             if url=$(gh pr create -R "$REPO" --base dev --head "$branch" --body-file build/references-health-pr.md \
                        --title "Reference health: evidence changes ($day)"); then
-              echo "opened $url"; note="Superseded by $url: the edits are worked out again from dev each week."
+              echo "PR $url. Reopen it with a maintainer account to trigger normal CI." >> "$GITHUB_STEP_SUMMARY"
             else
-              echo "::warning::Actions may not open PRs in this repository; the edits are on branch $branch"
-              note="Superseded by branch $branch."
+              echo "::warning::PR creation failed. The run summary links the pending review branch and patch."
             fi
           else
-            echo "$note"
+            echo "The generated patch is empty." >> "$GITHUB_STEP_SUMMARY"
           fi
-          # last week's bot PR and branch go, with or without a patch this week
-          for old in $(git ls-remote --heads origin 'refs/heads/bot/references-health-*' | cut -f2 | sed 's#refs/heads/##'); do
-            [ "$old" = "$branch" ] && continue
-            for n in $(gh pr list -R "$REPO" --state open --head "$old" --json number -q '.[].number'); do
-              gh pr close "$n" -R "$REPO" --comment "$note"
-            done
-            git push -q origin --delete "$old"
-          done

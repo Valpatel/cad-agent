@@ -1843,7 +1843,7 @@ sources:
     tested: 'no'
     authority: primary
   verified: '2026-12-12: read the supplier guide dated 2026-07-21, including its inspection stages and datum example.'
-  summary: Name the operation that establishes a datum and the stage for each measurement. Check weld quality,
-    post-weld dimensions and finished fit separately. Supplier guidance only, with no default limits or qualification.
+  summary: Name the operation that establishes a datum and the stage for each measurement. Check weld quality, post-weld dimensions
+    and finished fit separately. Supplier guidance only, with no default limits or qualification.
   used_for:
   - docs/research/manufacturing/sheet-metal.md

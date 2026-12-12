@@ -570,6 +570,23 @@ powder on every coated face.*
 - **Disagree** on tab length: 1.0–1.2T (Willson) against 0.5–0.75 of the mating depth (SendCutSend). They may
   measure different things; neither defines the datum.
 
+### Will the welded frame still fit?
+
+Tabs can locate parts for welding. What locates the finished assembly? Suppose a frame sits on a pad milled
+after welding. Mark which operation creates datum A on the pad and which other features locate the hole pattern.
+Give the inspector the drawing revision, limits, measurement method and stage for each check.
+
+| Stage | Evidence to keep |
+|---|---|
+| Fit-up | Check alignment and gaps in the fixture before the joint becomes inaccessible. |
+| Weld inspection | Record the specified weld criteria and any required examinations separately from dimensions. |
+| After welding and machining | Record distortion in the specified restraint condition. Check the mounting pattern against the drawing datums once they exist. |
+| After coating | Verify masking, fastener clearance and fit with the mating part or an agreed gauge. |
+
+A frame can pass visual inspection yet bind on the mating plate. If the only measurement came from the
+welding fixture, leave finished fit **unverified**. Zhengna's supplier guide covers inspection planning.
+It supplies no tolerance or qualification for this example [ref:zhengna-weld-inspection].
+
 ## B9. Laser and waterjet: kerf and the smallest features
 
 **Kerf.**

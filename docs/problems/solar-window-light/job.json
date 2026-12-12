@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "solar-window-light",
+  "version": 1,
+  "domain": "electrical",
+  "area": "circuit-boards",
+  "grader": "solar-v1",
+  "task": "Build a suction-mounted window light that flashes a pair of LEDs all night after one dim day. Read input.json. Choose one panel, one supercapacitor board and one listed interval between double flashes. Give the lower-left corner of each module in whole mm from the plate's lower left. All rectangles are [x, y, width, height] or sizes [width, height], in mm. No rotation. Keep both footprints inside the plate, clear of each other and both cup service rectangles. Footprints include clearance, so touching edges are allowed.\n\nStart the day at the cutoff voltage. Panel yield is net energy available to store after all daytime losses. At night the continuous draw includes leakage and the flash energy is additional, both measured at storage. Flash at dusk and repeat strictly before dawn. Use minimum capacitance and the usable voltage swing. Report the full night's demand in microjoules and require both usable storage and daily yield to cover it. Equality passes.\n\nWrite only solution.json in the current project. Use exactly these keys: panel and board (part IDs), panel_xy_mm and board_xy_mm (integer pairs), interval_s and night_uj (integers). No network or installs.",
+  "input_file": "input.json",
+  "output_file": "solution.json",
+  "budget": {
+    "wall_seconds": 300,
+    "max_output_tokens": 4000
+  },
+  "limits": "Synthetic planar layout and stored energy only. Adhesion, wiring, peak current, charging behavior and brightness require separate checks."
+}

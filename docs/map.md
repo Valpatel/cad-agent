@@ -412,7 +412,7 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 </details>
 
 <details>
-<summary>docs — 56 folders</summary>
+<summary>docs — 65 folders</summary>
 
 <details>
 <summary><code>docs/README.md</code> — 1 folders</summary>
@@ -857,6 +857,19 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 </details>
 
 <details>
+<summary><code>docs/img/problems/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-img/d-problems/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/img/problems/README.md)
+
+- Each folder has its own human map; recorded data retains its producer-owned layout and historical contents.
+
+| Folder |
+|---|
+| `docs/img/problems` |
+
+</details>
+
+<details>
 <summary><code>docs/img/process/README.md</code> — 1 folders</summary>
 
 [Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-img/d-process/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/img/process/README.md)
@@ -1048,6 +1061,110 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 | Folder |
 |---|
 | `docs/practice/scada` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/README.md</code> — 1 folders</summary>
+
+[Published owner](problems/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/breakout-pcba/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-breakout-pcba/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/breakout-pcba/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/breakout-pcba` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/connector-breakout/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-connector-breakout/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/connector-breakout/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/connector-breakout` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/lid-rib-clearance/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-lid-rib-clearance/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/lid-rib-clearance/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/lid-rib-clearance` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/roboduck/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-roboduck/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/roboduck/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/roboduck` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/rugged-enclosure/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-rugged-enclosure/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/rugged-enclosure/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/rugged-enclosure` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/snapfit-sizing/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-snapfit-sizing/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/snapfit-sizing/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/snapfit-sizing` |
+
+</details>
+
+<details>
+<summary><code>docs/problems/solar-window-light/README.md</code> — 1 folders</summary>
+
+[Published folder map](https://cad-agent.valpatel.com/repo/folders/d-docs/d-problems/d-solar-window-light/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/docs/problems/solar-window-light/README.md)
+
+- Owned folder map.
+
+| Folder |
+|---|
+| `docs/problems/solar-window-light` |
 
 </details>
 
@@ -9595,7 +9712,7 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 </details>
 
 <details>
-<summary>tests — 366 folders</summary>
+<summary>tests — 362 folders</summary>
 
 <details>
 <summary><code>tests/README.md</code> — 1 folders</summary>
@@ -9637,7 +9754,7 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 </details>
 
 <details>
-<summary><code>tests/fixtures/README.md</code> — 337 folders</summary>
+<summary><code>tests/fixtures/README.md</code> — 333 folders</summary>
 
 [Published folder map](https://cad-agent.valpatel.com/repo/folders/d-tests/d-fixtures/README) · [Canonical source owner](https://github.com/Valpatel/cad-agent/blob/dev/tests/fixtures/README.md)
 
@@ -9961,10 +10078,6 @@ Guides explain how to use the toolkit. Folder maps lead into its code, tests and
 | `tests/fixtures/cfd_runs/solids-short-then-full-continuation/postProcessing/plate/T_volAverage_plate/0` |
 | `tests/fixtures/cfd_runs/solids-short-then-full-continuation/postProcessing/plate/T_volAverage_plate/100` |
 | `tests/fixtures/evaluation` |
-| `tests/fixtures/evaluation/jobs` |
-| `tests/fixtures/evaluation/jobs/connector-breakout` |
-| `tests/fixtures/evaluation/jobs/lid-rib-clearance` |
-| `tests/fixtures/evaluation/jobs/snapfit-sizing` |
 | `tests/fixtures/file-viewer` |
 | `tests/fixtures/gate_bench` |
 | `tests/fixtures/gate_bench/project` |

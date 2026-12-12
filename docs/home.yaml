@@ -16,10 +16,10 @@ stack:
   - label: Subagents
     count: agents
     href: .agents/agents/README.md
-  - label: Eval jobs
+  - label: Graded problems
     count: eval-jobs
-    href: docs/practice/standard-evaluation.md#jobs-and-what-they-prove
-  - label: Candidate eval tasks
+    href: docs/problems/README.md
+  - label: Proposed problems
     count: eval-tasks
     href: docs/practice/standard-evaluation.md#candidate-task-catalog
   - label: Local and lower-cost model evals
@@ -234,7 +234,7 @@ arc:
   next: A confidence level on every rule and tool.
   href: docs/research/README.md
 - title: Measure smaller models
-  today: Three analytical jobs with independent graders. Three recorded attempts passed, all on one hosted frontier
+  today: Design interviews with independent graders. Three recorded attempts passed, all on one hosted frontier
     model; two CLI attempts produced no artifact. No baseline without cad-agent.
   next: Paired trials with and without cad-agent on a local model first, then a lower-cost hosted one. No local or
     open model has been measured yet.

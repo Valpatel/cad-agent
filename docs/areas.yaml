@@ -410,5 +410,5 @@ domains:
         title: Evaluation
         scope: Standard jobs and graders that measure models, harnesses and our tooling.
         maturity: tooling
-        pages: [docs/practice/standard-evaluation.md]
+        pages: [docs/problems/README.md, docs/practice/standard-evaluation.md]
         issues: [39, 142, 143, 612]

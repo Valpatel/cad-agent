@@ -1,0 +1,12 @@
+{
+  "max_swept_xyz_mm": [
+    140,
+    90,
+    120
+  ],
+  "min_foot_travel_mm": 8,
+  "min_running_clearance_mm": 1,
+  "cycle_degrees": 360,
+  "opposite_foot_phase_degrees": 180,
+  "max_sample_step_degrees": 5
+}

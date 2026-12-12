@@ -53,6 +53,8 @@ if (RELEASE && !onReviewed('origin/main') && !onReviewed('origin/dev')) throw ne
 const tracked = (WORKTREE ? git('ls-files','-z') : git('ls-tree', '-r', '-z', '--name-only', 'HEAD')).split('\0').filter(Boolean);
 // Preserve the public image library; rendered pages also add their actual local illustrations below.
 const publishedImages = new Set(tracked.filter(f => /^docs\/img\/.*\.(svg|png|jpe?g|gif|webp)$/i.test(f)));
+// Publish only the question and supplied inputs from this revision.
+const problemFiles = new Set(tracked.filter(f => /^docs\/problems\/[a-z0-9-]+\/(job|input)\.json$/.test(f)));
 const head = git('rev-parse', 'HEAD');
 const revision = head;
 // The content is always HEAD's (or the working tree's with --worktree), but the build tools run from disk (from this
@@ -83,6 +85,7 @@ const copyTracked = async (f, dest) => { await mkdir(path.dirname(dest), { recur
 
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
+for (const file of problemFiles) await copyTracked(file, path.join(out, file));
 const ASSETS = 'tools/site/assets';
 // Owner maps are compiled below with source-relative links; only runtime assets belong under /web/.
 for (const f of tracked.filter(f => f.startsWith(ASSETS + '/') && !folderPaths.has(f)))
@@ -256,7 +259,7 @@ const rewriteMdURL = (file, url, absolute) => {
     const resolved = pathname.startsWith('/') ? pathname.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(file), pathname));
     const folder = folderPage(resolved);
     const destination = folder || resolved;
-    const published = pageFiles.has(destination) || publishedImages.has(destination);
+    const published = pageFiles.has(destination) || publishedImages.has(destination) || problemFiles.has(destination);
     let target;
     if (published) {
       const publicFile = publicPath(destination);
@@ -305,6 +308,7 @@ for (const p of allPages) {
     const resolved = pathname.startsWith('/') ? pathname.slice(1) : path.posix.normalize(path.posix.join(path.posix.dirname(p.file), pathname));
     let target;
     if (pageFiles.has(resolved)) target = pageURL(resolved);
+    else if (problemFiles.has(resolved)) target = '/' + resolved;
     else if (folderPage(resolved)) target = pageURL(folderPage(resolved));
     else if ((attr === 'src' || attr === 'srcset') && tracked.includes(resolved) && /\.(svg|png|jpe?g|gif|webp)$/i.test(resolved)) {
       publishedImages.add(resolved);                    // embedded example images can live beside their source README
@@ -536,12 +540,12 @@ const absolute = h => /^https:/.test(h) ? h : h.startsWith('/') ? ORIGIN + h : O
 const trackedText = async f => (await readBuf(f)).toString('utf8');
 const countLines = async (files, re) => (await Promise.all(files.map(async f => ((await trackedText(f)).match(re) || []).length))).reduce((a, b) => a + b, 0);
 const processProfiles = YAML.parse(await read('docs/research/process-profiles.yaml'));
-const evalCandidates = YAML.parse(await read('tests/fixtures/evaluation/candidates.yaml'));
+const evalCandidates = YAML.parse(await read('tools/evaluation/candidates.yaml'));
 const COUNTS = {
   skills: pages.filter(p => p.section === 'skills').length,
   agents: pages.filter(p => p.section === 'agents').length,
-  'eval-jobs': new Set(tracked.filter(f => /^tests\/fixtures\/evaluation\/jobs\/[^/]+\/job\.json$/.test(f))).size,
-  'eval-tasks': (evalCandidates.tasks || evalCandidates.candidates || []).length,
+  'eval-jobs': [...problemFiles].filter(f => f.endsWith('/job.json')).length,
+  'eval-tasks': evalCandidates.tasks.filter(task => task.status === 'candidate').length,
   guides: pages.filter(p => p.section === 'docs').length,
   lessons: lessonCount,
   references: refModel.refs.records.size,

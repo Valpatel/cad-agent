@@ -22,7 +22,7 @@ cheaper, open and local models can do the same work with that help (#748).
   - Today: the catalogue, cited references, process profiles and skills, each area with its maturity.
   - Next: a confidence level on every rule and tool (#143).
 - **Measure smaller models.**
-  - Today: three analytical jobs with independent graders and a 28-entry candidate catalogue
+  - Today: [design problems](problems/README.md) with independent graders and a separate candidate catalogue
     ([standard evaluation](practice/standard-evaluation.md)). Three recorded attempts passed, all on one hosted
     frontier model; two CLI attempts produced no artifact. No baseline without cad-agent.
   - Next: paired trials with and without cad-agent on a local model first, then a lower-cost hosted one (#142). No
@@ -240,13 +240,12 @@ flowchart TD
     classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
 ```
 
-A first slice exists: three analytical jobs in `tests/fixtures/evaluation/jobs/`, their graders and a CLI collector in
+A first slice exists: [design interviews](problems/README.md), their graders and a CLI collector in
 [`tools/evaluation/`](../tools/evaluation/README.md) ([what they prove](practice/standard-evaluation.md)). The rest below is the plan #142 builds from.
 
 - **Survey first.** Before building a runner, #142 will survey existing evaluation harnesses and CAD benchmarks (some
   are already listed in `docs/research/landscape.json`) and record adopt-vs-build, as for any new capability.
-- **Jobs** will live at `evals/jobs/<domain>/<area>/<job>/`: the task as the user would write it, input files, a time
-  and token budget, and a reference solution that passes.
+- **Jobs** live in `docs/problems/<job>/` with inputs and a budget. Reference answers live in `tests/fixtures/evaluation/`.
 - **Graders** will be code, not opinions. They measure geometry, read `cad-agent` check results, or compare numbers
   within a stated tolerance. Each says what it cannot see.
 - **The runner** will try a job with a harness (Claude Code, Codex, Hermes and others) and a model (hosted, or local
@@ -295,7 +294,7 @@ flowchart TD
     T --> K["kind folders use<br/>the same slugs"]
     K --> C["software/cadagent<br/>by domain (#121)"]
     K --> L["lessons by area;<br/>docs, research<br/>by domain"]
-    K --> E["evals/jobs<br/>by area"]
+    K --> E["docs/problems<br/>design interviews"]
     class T here
     class H here
     class E out
@@ -315,7 +314,7 @@ flowchart TD
   - `docs/lessons/` has six collections. The explicit `lessons:` mapping names each collection's owner; a folder
     need not repeat that node's slug. Keep a useful existing name unless a reviewed content move warrants a change.
   - `docs/` and `docs/research/` gain domain folders once an area has a few pages (#145).
-  - Planned `evals/jobs/` uses domain and area names (#142); that folder and general runner do not exist yet.
+  - The interview catalog uses domain and area names to group problems (#142).
 - **The taxonomy ties them together.** Each node lists its pages, commands, modules (its own under `api:`, other
   domains' under `uses:`), skills, lessons and issues. Existing catalogue views expose the mapped entries, scope,
   maturity and issue links without duplicating source files; confidence and evaluation results retain their own work.
@@ -372,7 +371,7 @@ Existing content moves in small batches, never in one big reorganisation (#145):
    - State required consumer changes in the CHANGELOG and track unresolved repairs in bounded issues. v0.22.0 moved the old knowledge roots
      into `docs/` without recreating them as stub folders; scripts using those source paths must update.
    - Update every reference and `docs/areas.yaml`, and give each new folder a README and map (#113).
-5. **As jobs land:** `evals/jobs/` fills in area by area, starting with areas at `tooling`, since those have something
+5. **As jobs land:** `docs/problems/` fills in area by area, starting with areas at `tooling`, since those have something
    to measure.
 
 <details>

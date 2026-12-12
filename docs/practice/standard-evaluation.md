@@ -1,15 +1,11 @@
 # Standard analytical evaluations
 
-The initial corpus for [#142](https://github.com/Valpatel/cad-agent/issues/142), scoped by [#612](https://github.com/Valpatel/cad-agent/issues/612), measures three small jobs with independently recomputed checks. These are analytical calculations and explicit geometry/connectivity declarations. They do not establish that an agent can produce working CAD or a routed PCB.
+[Choose a design problem](../problems/README.md) to give a person or model an interview. Automatic jobs check submitted dimensions, energy budgets and connections. The hands-on briefs ask a reviewer to inspect the actual design files. [Evaluation program](https://github.com/Valpatel/cad-agent/issues/142) · [Original jobs](https://github.com/Valpatel/cad-agent/issues/612)
 
 ## Candidate task catalog
 
-The versioned [YAML catalog](../../tests/fixtures/evaluation/candidates.yaml) extends the task list for [#657](https://github.com/Valpatel/cad-agent/issues/657),
-under the existing [#142](https://github.com/Valpatel/cad-agent/issues/142) program. Its initial 28 entries cover
-setup/discovery, cloud capability recovery, mobile artifact review, mechanical modeling and editing, manufacturing,
-PCB work, simulation, assembly/service and release integrity. Three entries link the existing analytical jobs;
-25 are **candidate briefs, not runnable or qualified evaluations**. These counts describe the initial catalog,
-not completed trials or coverage of every engineering task.
+The versioned [YAML catalog](../../tools/evaluation/candidates.yaml) extends the task list for [#657](https://github.com/Valpatel/cad-agent/issues/657),
+under the existing [#142](https://github.com/Valpatel/cad-agent/issues/142) program. Entries marked `existing-v1` link runnable problems. The other entries describe proposed trials. Several require external hardware, measurements or native CAD tools.
 
 <details>
 <summary>Sources, YAML fields, qualification and repeated-series measurements</summary>
@@ -45,7 +41,7 @@ The `sources` mapping holds stable IDs with a URL, reuse decision and license no
 | `status` | `candidate` or `existing-v1`; never infer execution readiness from the presence of a prompt. |
 | `domain`, `area` | Existing `docs/areas.yaml` vocabulary. The index maps legacy v1 `housings`/`pcb` to current areas without changing those manifests. |
 | `difficulty` | Editorial `starter`, `intermediate`, `advanced` or `expert`; not an empirically calibrated model ranking. |
-| `job_manifest` | Existing v1 manifest path relative to the evaluation fixture directory, or null for candidates. |
+| `job_manifest` | Existing v1 manifest path relative to the repository root, or null for candidates. |
 | `prompt` | Original subject-facing brief for a candidate; null for existing jobs so their canonical `job.json` remains authoritative. |
 | `required_inputs` | Facts/assets/environment conditions to freeze before execution; unresolved required facts block launch. |
 | `success_criteria` | Controller-side acceptance intentions, not implemented graders or subject self-report fields. |
@@ -56,7 +52,7 @@ The `sources` mapping holds stable IDs with a URL, reuse decision and license no
 To promote a candidate, freeze its prompt/input packet, budgets, permitted tools and measurable acceptance bounds;
 qualify independent positive and negative controls (including distinct valid designs where applicable), then use
 the explicit v2 dispatch plan below or an existing compatible v1 job. Do not rename YAML to `job.json` or relax the
-v1 loader: it accepts exact fields and three allowlisted graders. New formats need explicit version dispatch and
+v1 loader: it accepts exact fields and allowlisted graders. New formats need explicit version dispatch and
 compatibility tests. A changed benchmark gets a new task version; retain old attempts against their original hash.
 
 The catalog is controller material. Subject preparation exposes **only** the frozen task prompt and approved
@@ -220,7 +216,7 @@ one local pair, improve a demonstrated gap, then repeat and test transfer. Imple
 
 ## Design
 
-The corpus lives in `tests/fixtures/evaluation/jobs/`, the existing shared-data owner. A job directory contains `job.json`, `input.json` and `reference.json`. Reference solutions and graders stay in the controller checkout. The evaluation subject receives only task text and the input file in a fresh project directory; its output is `solution.json`. Run the subject outside the controller checkout, with a separately pinned released toolkit checkout for kit mode. A subject that reads the controller corpus invalidates the trial. A directory boundary is not OS security isolation: the CLI runs as the existing OS user and can access other paths.
+The [problem library](../problems/README.md) holds each runnable brief in `job.json` with its `input.json`. Keep [reference answers](../../tests/fixtures/evaluation/README.md) and [graders](../../tools/evaluation/README.md) in the controller checkout. The evaluation subject receives only task text and the input file in a fresh project directory; its output is `solution.json`. Run the subject outside the controller checkout, with a separately pinned released toolkit checkout for kit mode. A subject that reads the controller corpus invalidates the trial. A directory boundary is not OS security isolation: the CLI runs as the existing OS user and can access other paths.
 
 Whole-checkout kit access below is legacy v1 smoke-test behavior, **deprecated for new controlled studies**.
 Those require the qualified subject bundle and access boundary described above.
@@ -304,7 +300,7 @@ The manifest has exactly these fields:
 | `id`, `domain`, `area` | Stable job ID and the toolkit's area vocabulary |
 | `task` | Subject-visible instructions, including output schema and assumptions |
 | `input_file`, `output_file` | Fixed `input.json` and `solution.json`; no arbitrary grader paths |
-| `grader` | Allowlisted versioned name: `snapfit-v1`, `lid-v1`, `breakout-v1` |
+| `grader` | Allowlisted versioned name: `snapfit-v1`, `lid-v1`, `breakout-v1`, `solar-v1` |
 | `budget` | Positive integer `wall_seconds` and requested `max_output_tokens`; collectors must say if their CLI cannot enforce the token cap |
 | `limits` | Plain-language scope of what passing proves |
 
@@ -318,6 +314,7 @@ A subject trial must start a new CLI session without resume/history. Bare and ki
 
 ## Jobs and what they prove
 
+- [Solar window light](../problems/solar-window-light/README.md) accepts any listed parts and positions that fit the plate, leave both cups accessible and support the chosen heartbeat. It recomputes the flash count and continuous load and compares them with both dim-day harvest and usable capacitor energy, ½ C (V²charged − V²cutoff). The exercise uses synthetic component envelopes and net energy at the storage terminals.
 - `snapfit-sizing`: independently recomputes the rounded guide-model coefficient (0.67), repeated-use/process allowable, minimum valid discrete length, root radius and hook force. The kit's `mechanical.compliant.snapfit` functions can solve this model. No contact, large deflection, creep, fatigue, manufacturing strength or coupon validation is tested.
 - `lid-rib-clearance`: enumerates allowed rib center pairs and recomputes rectangular strip versus cylindrical keepout separation in XY, retained dimensions, minimum movement and deterministic tie break. It grades declarations, not STEP geometry, topology or full 3D tool accessibility.
 - `connector-breakout`: recomputes the exact pin/net graph from explicit authoritative pin numbers, including the wire-side view. It catches mirror swaps, omissions, shorts and duplicates. It does not parse KiCad files or prove routing, DRC, signal integrity or electrical safety.
@@ -343,7 +340,7 @@ An artifact passing its checks does not by itself establish a usable trial or ac
 <details>
 <summary>Negative controls, process teardown and initial test evidence</summary>
 
-`tests/repo/test_standard_eval.py` validates every manifest and all three reference solutions. Negative controls alter length, reported strain, allowable factors, force, fillet and section; collide, overlap, move off-grid or overmove ribs; and mirror, short, omit or duplicate electrical endpoints. Reordered valid nets remain positive. Invalid JSON, duplicate keys, NaN, wrong schemas, symlinks and oversized files fail. Preparation refuses reuse; ingestion preserves unknown metrics and distinguishes an otherwise correct artifact from a timed-out trial. `tests/repo/test_standard_eval_runner.py` checks adapters, transcript accounting, inert real subprocess completion and timeout, plus active/wrong/unknown units and retained terminal failures. The opt-in `CAD_EVAL_SYSTEMD_CONTROL=1` test creates an actual user service with a detached child, proves the child survives the collector, then proves finalization stops it before grading. Default CI skips this service test explicitly; mocked unit tests are not teardown evidence.
+`tests/repo/test_standard_eval.py` validates every manifest and every reference solution. Negative controls alter length, reported strain, allowable factors, force, fillet and section; collide, overlap, move off-grid or overmove ribs; and mirror, short, omit or duplicate electrical endpoints. Reordered valid nets remain positive. Invalid JSON, duplicate keys, NaN, wrong schemas, symlinks and oversized files fail. Preparation refuses reuse; ingestion preserves unknown metrics and distinguishes an otherwise correct artifact from a timed-out trial. `tests/repo/test_standard_eval_runner.py` checks adapters, transcript accounting, inert real subprocess completion and timeout, plus active/wrong/unknown units and retained terminal failures. The opt-in `CAD_EVAL_SYSTEMD_CONTROL=1` test creates an actual user service with a detached child, proves the child survives the collector, then proves finalization stops it before grading. Default CI skips this service test explicitly; mocked unit tests are not teardown evidence.
 
 On 2026-11-12 the focused suite passed 25 focused tests using an existing Python environment, without new packages. All three reference artifacts pass; these controller controls are not fresh model results. Actual CLI trials and any aggregate table are reported separately with model, harness, mode, observed kit use, errors and session limits. A single trial has no useful population pass-rate estimate; do not infer reliability or toolkit benefit from these controls.
 

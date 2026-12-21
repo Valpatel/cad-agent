@@ -7,7 +7,7 @@ Arrows: what a test imports, runs or reads.
 
 ```mermaid
 flowchart TD
-    D["test_dossier_*.py"] -->|"imports"| DO["review/dossier/"]
+    D["dossier/"] -->|"imports"| DO["review/dossier/"]
     G["test_gate_*.py<br/>test_gates_cli.py"] -->|"imports"| GA["review/gates/"]
     B["fixtures/gate_bench/<br/>seeded defects"] --> G
     GA --> V["verdict files<br/>and packets"]
@@ -22,10 +22,7 @@ flowchart TD
 | File | What it tests |
 |---|---|
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
-| `test_dossier_lint.py` | The dossier lint and status machine: a failing and a passing case per rule |
-| `test_dossier_load.py` | The design dossier's schema and loader |
-| `test_dossier_registry.py` | The build-script registry: `@part`, `@cavity`, `@joint`, `fastener()`, `not_drawn()`, the geometry export |
-| `test_dossier_review.py` | The reviewer pass and its hash-bound sign-off; a component declared not drawn after a sign-off voids it |
+| [`dossier/`](dossier/README.md) | The design dossier: schema, registry, lint and the reviewer pass |
 | `test_gate_assembly.py` | Assembly access and finite source-bound guide playback/preflight/progress, on box worlds and real geometry |
 | `test_gate_bench.py` | The gate bench: the clean fixture and each seeded defect |
 | `test_gate_connectivity.py` | Connectivity and floating-parts gate |

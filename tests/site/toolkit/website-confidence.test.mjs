@@ -49,7 +49,9 @@ test('the built catalogue, area files and area pages show the stored confidence'
   const [snap, holes] = ['tool-snapfit', 'tool-holes'].map(id => tools.find(x => x.id === id).confidence);
   assert.deepEqual([snap.level, snap.estimate, snap.sources], ['medium', 0.7, ['covestro-snapfit']]);
   assert.deepEqual([holes.level, holes.estimate], ['low', 0.4]);
-  for (const page of [explore, await readFile(path.join(dir, 'catalog.html'), 'utf8')]) {
+  const catalogue = await readFile(path.join(dir, 'catalog.html'), 'utf8');
+  assert.ok(catalogue.includes('Confidence: low (0.4). Our own method'), 'the entry says why');
+  for (const page of [explore, catalogue]) {
     assert.equal((page.match(/Command · Confidence: /g) || []).length, tools.length, 'each command row states it');
     assert.match(page, /Command · Confidence: medium \(0\.7\)/);
   }

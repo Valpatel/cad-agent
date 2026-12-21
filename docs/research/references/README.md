@@ -88,6 +88,7 @@ A shard record has the core entry's fields (`id`, `title`, `authors`, `org`, `ye
 | `projects` | Optional join: a `docs/areas.yaml` project key mapped to that project's mechanism slugs |
 | `rules`, `checks` | The profile rules and cad-agent checks that encode the record |
 | `archive` | A pointer for the offline mirror: `sha256`, `kind`, `fetched`, `redistribute`. Never a path or a host |
+| `gone` | `YYYY-MM-DD: what was found`, once a person confirmed the link is dead and found no live copy. Keep the dead `url`: the site and citations stop linking it, and the link check reports it only if it answers again |
 | `summary` | One or two plain sentences, in our words |
 | `imported` | Written by `tools/import_refmap.py`: a digest of the record's text as it wrote it. Edit the record freely and leave this line; a record whose text no longer matches it is yours, and a re-import keeps it as written |
 | `extends: true` | The record adds these fields to the core *read source* with the same id, instead of being a record of its own |

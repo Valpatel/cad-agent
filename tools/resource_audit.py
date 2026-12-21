@@ -2297,7 +2297,7 @@ def registry_records(root):
         lic = ref.get('licence') if isinstance(ref.get('licence'), dict) else {}
         out.append(dict(id=ref.id, url=url, file=ref.file, kind=ref.kind, evidence=ref.evidence_class,
                         activity=(ref.get('assessment') or {}).get('activity') if isinstance(ref.get('assessment'), dict) else None,
-                        spdx=lic.get('spdx'), claims=bool(ref.get('claims'))))
+                        spdx=lic.get('spdx'), claims=bool(ref.get('claims')), gone=ref.get('gone')))
     return out
 
 
@@ -2355,6 +2355,11 @@ def health_findings(rep, records, state, accepted, lychee=None):
         cited = r['kind'] == 'source'
         if e.get('url') and e['url'] != url:
             continue                     # the record's link changed since: the old answer says nothing about the new one
+        if r.get('gone'):                # a person marked the link dead: report only that it answers again
+            if effective_status(r['id'], e, accepted) in ('ok', 'moved', 'changed'):
+                rep.add('ref-gone-answers', 'info', sid, f"{r['id']}: marked gone, but {url} answers", where,
+                        'Open it: if the document is back, remove `gone` from the record.')
+            continue
         if st == 'gone' and not e.get('soft404'):
             rep.add('ref-gone', 'high' if cited else 'medium', sid, f"{r['id']}: {url} is gone{runs}", where,
                     'Link a live copy (an archive.org snapshot, said so) or a successor, or drop the link. A shard record '

@@ -118,6 +118,8 @@ export async function loadReferences({ files, read }) {
       }
     }
   }
+  // A link the record marks `gone` is never offered as a link: the dead address moves to `former_url`.
+  for (const r of records.values()) if (r.gone) { r.former_url = r.url; r.url = null; }
   // Aliases of every entry, after every id (the registry's order): an alias never shadows an id.
   for (const e of [...records.values(), ...others.values()])
     for (const a of Array.isArray(e.aliases) ? e.aliases : [])
@@ -252,6 +254,7 @@ const FIELDS = {
   evidence_class: 'its rung on the evidence ladder, lowest first: ' + LADDER.join(', '),
   confidence: '#143: {level, estimate, sources}, derived from the evidence; `unknown` when the record has no evidence block',
   licence: '{spdx, class, read, note}: `read: false` means the licence text was not read, only stated by the survey',
+  gone: 'the link is dead: the day it was checked and the answer; `url` is then null and `former_url` the dead address',
   placed: 'the docs/areas.yaml areas the record is listed in (`unplaced` when its areas match none)',
   placed_note: 'its row on the site, which [ref:<id>] in any page links to, is /references/<first placed area>#<id>',
   vocab: `every coded value is explained in ${DIR}vocab.yaml`,
@@ -259,7 +262,7 @@ const FIELDS = {
 
 /** What each entry of index.json's `records` says (the area files carry every field of a record). */
 const RECORD_FIELDS = {
-  id: 'the record id, as [ref:<id>] cites it', title: 'as the source titles itself', url: 'where it is (https), or null; a book has `isbn`',
+  id: 'the record id, as [ref:<id>] cites it', title: 'as the source titles itself', url: 'where it is (https), or null; a book has `isbn`', gone: 'when the link is dead, the day it was checked and the answer; else null',
   status: FIELDS.status, kind: 'what the source is (vocab.yaml `kind`), `source` for a read source from before schema 2',
   licence: 'licence class (vocab.yaml `licence_class`), `unrecorded` when none is set', licence_read: 'false: the class is as the survey stated it, the licence text unread',
   evidence: 'its rung on the evidence ladder',
@@ -303,7 +306,7 @@ export function referenceJson(m, { ORIGIN, revision, built, health = null }) {
   // Every record in one fetch, for an offline mirror (val-ark), one per line in id order. Its own file, so the
   // index an agent reads first stays a few KB.
   const brief = [...m.refs.records.values()].sort((a, b) => byText(a.id, b.id)).map(r => '    ' + JSON.stringify({
-    id: r.id, title: r.title ?? null, url: httpUrl(r.url), ...(r.isbn ? { isbn: String(r.isbn) } : {}), status: r.status,
+    id: r.id, title: r.title ?? null, url: httpUrl(r.url), gone: r.gone ?? null, ...(r.isbn ? { isbn: String(r.isbn) } : {}), status: r.status,
     kind: kindOf(r), licence: licenceOf(r), licence_read: isObj(r.licence) ? r.licence.read ?? null : null,
     evidence: evidenceOf(r), areas: m.placed.get(r.id), ...(H?.has(r.id) ? { health: H.get(r.id).status } : {}) }));
   files.push(['catalog/references/records.json', JSON.stringify({ schema: SCHEMA, built, revision,
@@ -413,6 +416,7 @@ function recordRow(r, m, L) {
   return `<tr id="${esc(r.id)}" data-kind="${esc(kindOf(r))}" data-evidence="${esc(ev || '')}" data-confidence="${esc(conf.level)}" data-licence="${esc(lic)}" data-process="${esc(groups.join(' '))}" data-role="${esc(role || '')}" data-text="${esc(text)}">`
     + `<td class="refs-rec">${url ? `<a class="refs-title" href="${esc(url)}">${esc(r.title)} <span class="refs-note">Read original</span></a>` : `<span class="refs-title">${esc(r.title)}</span>${r.isbn ? ` <span class="refs-who">ISBN ${esc(r.isbn)}</span>` : ''}`}`
     + `${who || r.year ? `<span class="refs-who">${esc(who)}${who && r.year ? ' · ' : ''}${r.year ? esc(r.year) : ''}</span>` : ''}`
+    + `${r.gone ? `<p class="refs-sum"><b>Link gone:</b> ${esc(one(r.gone))}</p>` : ''}`
     + `${r.summary ? `<p class="refs-sum">${esc(one(r.summary))}</p>` : ''}`
     + `${read ? `<p class="refs-sum"><b>Read:</b> ${esc(read.length > 240 ? read.slice(0, 239) + '…' : read)}</p>` : ''}`
     + claims.map(c => `<p class="refs-claim">${badge(`cl-${esc(c.status)}`, L.claim(c.status), L.claimMeans(c.status))} ${esc(one(c.text))}</p>`).join('')
@@ -517,7 +521,7 @@ function areaMd(slug, m, ORIGIN) {
       const url = httpUrl(r.url), conf = confidenceOf(r), lic = isObj(r.licence) ? r.licence : {};
       const who = creatorText(r);
       const cells = [
-        `${url ? `[${mdText(r.title)} — Read original](${mdUrl(url)})` : mdText(r.title)}${who ? ` · ${mdText(who)}` : ''} · \`${r.id}\``,
+        `${url ? `[${mdText(r.title)} — Read original](${mdUrl(url)})` : mdText(r.title)}${who ? ` · ${mdText(who)}` : ''} · \`${r.id}\`${r.gone ? ` · link gone (${mdText(one(r.gone))})` : ''}`,
         mdText(L.kind(kindOf(r))),
         mdText(L.evidence(evidenceOf(r))) + (isObj(r.evidence) && r.evidence.numbers === 'claimed' ? ' (authors\' claim)' : ''),
         mdText(`${conf.level}${conf.estimate == null ? '' : ' ' + conf.estimate}`),

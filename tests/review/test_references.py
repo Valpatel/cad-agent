@@ -717,3 +717,25 @@ def test_joint_interface_readings_preserve_exact_documents_without_numerical_cla
     assert "7/10000" in nsk.data["verified"] and "not corroborated" in nsk.data["verified"]
     general = registry.resolve("skf-shaft-and-housing-fits-skf-catalog-excerpt")
     assert "General Bearing" in general.data["org"] and "not a complete" in general.data["summary"]
+
+
+def test_a_link_marked_gone_is_cited_without_it(tmp_path):
+    """`gone` keeps the dead url in the record and out of the citation (#499)."""
+    gone = {**GUIDE, "gone": "2026-01-02: HTTP 404; no live copy found."}
+    root = _planted2(tmp_path / "ok", {"guides-inserts": _shard([gone])})
+    assert not _problems(root), _problems(root)
+    ref = load(root / "docs" / "research" / "references.yaml").resolve("maker-insert-guide")
+    assert ref.get("url") == GUIDE["url"] and ref.link == ""
+    assert ref.citation() == "Maker, Insert guide, n.d. (original link gone) (snippet-only)"
+
+
+@pytest.mark.parametrize("change, says", [
+    ({"gone": True}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "HTTP 404"}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "2026-13-40: HTTP 404"}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "2999-01-01: HTTP 404"}, "in the future"),
+    ({"gone": "2026-01-02: HTTP 404", "url": None}, "keep the dead url"),
+])
+def test_a_gone_mark_says_when_and_what(tmp_path, change, says):
+    root = _planted2(tmp_path, {"guides-inserts": _shard([{**GUIDE, **change}])})
+    assert any(says in p for p in _problems(root)), _problems(root)

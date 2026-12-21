@@ -13,7 +13,7 @@ const POSITIONS = '8c54cc945b0c202747d9e74a7b5769ae60fe7efb1c78d44bc6a4285f047e6
 const INDICES = '5058d621a8bc00a4e4910e1129661df462c3d2fa15390a4d4789eff48d16c023';
 
 async function open(bytes, { evidence, refuseGrowth } = {}) {
-  const worker = new Worker(new URL('./worker-node.mjs', import.meta.url), { workerData: { format: 'step', refuseGrowth } });
+  const worker = new Worker(new URL('../../webkit/files/worker-node.mjs', import.meta.url), { workerData: { format: 'step', refuseGrowth } });
   try {
     const buffer = Uint8Array.from(bytes).buffer;
     return await new Promise((resolve, reject) => {

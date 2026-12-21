@@ -104,7 +104,7 @@ sees nothing different, and an ordinary successful open hashes nothing.
 
 - **Refused memory growth is not reported by the reader itself.** Emscripten's `growMemory` drops the browser's error,
   and the reader goes on after a failed allocation. Planted refusals gave both an "out of bounds" trap and a mesh with
-  the right triangle count but other indices ([test](../../tests/webkit/files/step-evidence.test.mjs)). Read
+  the right triangle count but other indices ([test](../../tests/site/toolkit/website-step-evidence.test.mjs)). Read
   `memory.growthRefused` first.
 - **Limits:** the hashes are taken after the import, from the worker's own arrays, so they do not show the reader's
   internal copy. SHA-256 needs HTTPS or localhost; elsewhere only lengths are kept. A worker that crashed or timed out

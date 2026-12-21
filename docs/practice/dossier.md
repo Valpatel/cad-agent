@@ -591,7 +591,7 @@ says why it is not one step higher.
 | `draft` | the card exists; it stays here while it has a lint error, or the build registered no shape for it |
 | `built` | lint-clean, and the geometry record has its shape and content hash |
 | `gated` | every check that applies passes: the card's `checks` plus every gate verdict in `exports/gates/`. A gate counts against the part when a failing finding names it, an instance `name#i`, a fastener that clamps it or threads into it, or a cavity of it, and against every part when a failing finding names nothing known; at least one check must apply |
-| `reviewed` | a reviewer record for its section, by a separate actor, whose `hashes` match the current hash of every part in the section |
+| `reviewed` | a separate reviewer evaluated this section and the inputs covered by the record still match |
 | `signed_off` | that record says `signed_off: true` and the section has no open decision |
 
 A section's status is the lowest of its parts' (`draft` when it has no cards or a lint error of its own). Open
@@ -644,7 +644,9 @@ flowchart TD
 *The status machine above, drawn: each step needs the one before it, and a rebuild that changes a part's geometry
 drops a reviewed or signed-off section back to `gated` (or `built`, if its gates no longer pass).*
 
-The status uses the newest record whose hashes match, so a revert to reviewed geometry restores its sign-off.
+For new reviews the latest decision controls. Changing R1 from “holds two balls” to “holds six balls” voids the
+sign-off even if R1 and every part hash stay the same. Restoring the reviewed inputs restores the decision.
+An older approval cannot take the place of a newer, stale decision.
 
 **Reviewer records** (`dossier/reviews/*.json`, [the reviewer pass](#the-reviewer-pass)) are validated whole; an
 invalid one is `review-invalid` and does not count. A record by a part's builder or the section's author, or by
@@ -744,6 +746,37 @@ request changes.
 
 ### The record (`cad-agent.review/1`)
 
+Existing v1 records retain the original geometry-based rule. The status row labels them `historical`. They cannot
+establish which requirement text or evidence was reviewed. For a new sign-off, run `cad-agent review-packet S1`,
+then `cad-agent review-section S1` and fill in the new **`cad-agent.review/2`** template. Keep `packet.inputs`
+unchanged. A v1 submission is refused instead of stamping today's evidence onto old answers.
+
+Read `sections.S1.binding` in `cad-agent dossier --json` or `exports/dossier-status.json`. The regenerated packet,
+bundle and its `status.json` carry the same object under `section.binding`. The site rechecks the source project
+when built. The binding names the actor, record, schema, state and reason. To require sign-off in CI, run
+`cad-agent dossier --min-status signed_off --json` (exit 1 below the threshold). Check the schema as well if
+your project requires v2.
+
+| State | What to do |
+|---|---|
+| `current` | Read `review.verdict`. A request for changes can also be current. |
+| `stale` | Read the changed input names, for example `requirement:R1`. Update the evidence and request another review. |
+| `unresolved` | Restore missing or unreadable evidence, including the original packet images. Recheck before relying on the decision. |
+| `historical` | Interpret a v1 decision under its original rule. Obtain a fresh review for broader coverage. |
+
+Each `packet.inputs` entry is a SHA-256 digest. Structured values use the gates' `digest_of` encoding
+(UTF-8 JSON, sorted keys, compact separators, ASCII escapes, array order retained). A reviewed empty collection
+has a digest. Missing evidence is `null` and cannot earn a sign-off. The section includes the resolved part cards,
+applicable requirements and parents, decisions, interfaces, assembly steps, gate conditions and exceptions.
+Geometry uses the gate's stable encoding for the section's parts, instances and attachments. The checks bind
+declared pass keys, results including units, evidence files, gate options and measurements. Image hashes cover the
+actual PNG bytes. A partial render can leave an earlier view out of the manifest if its original file still matches.
+Keep the project, configured evidence and exports together when moving a review to another machine.
+
+The decision itself, timestamps, the computed status and lint output are excluded. The reviewer policy is
+checked separately on every read. Regenerating the packet after signing therefore preserves the decision.
+
+
 `dossier/reviews/<section>-<date>.json` (`-2`, `-3`, ... for another record the same day). Written by `--submit`,
 which fills in `actor` (from `CAD_AGENT_ACTOR`), `date`, `timestamp`, `signed_off` (from `verdict`), `commit`,
 `build_actors`, `packet` and `toolkit`, and `bundle.hash_platform` when the template's is missing; the reviewer writes
@@ -751,14 +784,15 @@ the rest.
 
 ```jsonc
 {
- "schema": "cad-agent.review/1", "section": "S3",
+ "schema": "cad-agent.review/2", "section": "S3",
  "date": "2026-10-28", "timestamp": "2026-10-28T14:03:12Z", "actor": "review-agent-7",
  "verdict": "sign_off",                       // sign_off | changes_requested
  "signed_off": true,                          // verdict == sign_off
  "hashes": {"hopper": "<sha256>", "hopper_flap": "<sha256>"},     // every part of the section, as built now
  "build_actors": {"hopper": "agent-12", "hopper_flap": "agent-12"},
  "commit": "<git HEAD when submitted: the next bundle diffs from here>",
- "packet": {"manifest": "exports/review/S3/manifest.json", "sha256": "...", "section_hash": "...", "stale": null},
+ "packet": {"manifest": "exports/review/S3/manifest.json", "sha256": "...", "section_hash": "...", "stale": null,
+            "inputs": {"section": "<sha256>", "requirement:R1": "<sha256>", "...": "..."}},
  "bundle": {"hash_platform": {"machine": "x86_64", "...": "..."}},  // where `hashes` were made (geometry hash.platform)
  "checklist": [
   {"id": "contained-inside:hopper_cavity:ball", "question": "In the cut through hopper_cavity, ...",
@@ -798,6 +832,7 @@ the rest.
 
 | Code | Refused when |
 |---|---|
+| `inputs-stale`, `inputs-unresolved` | inputs changed since the bundle or the reviewed evidence cannot be verified |
 | `stale-hashes` | `hashes` is not exactly the current hash of every part of the section: **stale hashes never sign off** (nor request changes on geometry that is gone); make a new bundle |
 | `stale-not-drawn` | `not_drawn` leaves out a component the build declares not drawn near a part of the section: it was declared since the bundle; make a new bundle |
 | `same-actor` | while `gates: require_separate_reviewer`: the reviewer is `unknown`, a part's builder is `unknown`, the reviewer built a part of the section (`parts.<name>.actor`) or is the `author` of the section, a card or a decision |
@@ -832,10 +867,9 @@ YAML (a gate exemption, a card) without building a part and without an `author:`
 and is not refused. The per-part builder is carried from the geometry record a build
 replaces: a build into a directory without that record (a fresh checkout where `exports/` is not committed) records
 its own actor for every part, so a reviewer who builds there becomes the builder and is refused (the safe direction;
-commit the record, or review without rebuilding). A sign-off binds part hashes, not the dossier text: editing a card's
-function or a decision after a sign-off does not void it (the packet goes stale, so the next sign-off needs a new
-one). The reviewer judged renders and measurements of the model; a signed-off section is not shown to fit, hold or
-work.
+commit the record, or review without rebuilding). A v2 binding detects changed inputs. It cannot authenticate a
+reviewer who edits the record or attest that a reviewer actually read the material. A sign-off covers the reviewed
+model. Physical fit, strength and performance still require their own evidence.
 
 ## On the review site
 

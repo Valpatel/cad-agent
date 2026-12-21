@@ -180,10 +180,13 @@ def test_a_peak_in_a_thin_wall_is_flagged(thick, mesh, resolved):
 
 
 def test_a_peak_on_a_fillet_with_elements_larger_than_its_radius_is_flagged():
-    """The wall count passes a fillet the mesh does not resolve: at 4 mm, the step's R0.5 fillet peak has 5 elements
-    across its 8 mm wall but 1.5 mm elements on a 0.5 mm radius, and reads about 9 % low (604 MPa against about 660
-    refined). One 0.75 x step moves it only 2.3 %, so the radius check flags it, and converge() does not call two
-    under-resolved meshes converged. Refined to elements under the radius, an R1 fillet passes both."""
+    """The wall count passes a fillet the mesh does not resolve: at 4 mm, the step's R0.5 fillet peak has 5 to 7
+    elements across its 8 mm wall but 1.1 to 1.5 mm elements on a 0.5 mm radius, and reads 5 to 9 % low (604 MPa on
+    Gmsh 4.15.2 and 626 MPa on 5.0.0, against about 660 refined). The radius check flags it, and converge() does not
+    call two under-resolved meshes converged. Whether those two agree is up to the mesher: one 0.75 x step moves the
+    peak -2.3 % on 4.15.2 and -6.6 % on 5.0.0 (#963). So the check runs at the default tolerance, where it must refuse
+    on any mesh, and with the change limit out of the way, where only the radius check can refuse. Refined to elements
+    under the radius, an R1 fillet passes both."""
     def study(fillet, mesh, size=None):
         mid = (15 + fillet * (1 - math.sqrt(0.5)), 5.0, 8 + fillet * (1 - math.sqrt(0.5)))
         st = Study(_step(fillet), STEEL, mesh_mm=mesh, name='step', refine=[(mid, 2.5, size)] if size else None)
@@ -194,9 +197,13 @@ def test_a_peak_on_a_fillet_with_elements_larger_than_its_radius_is_flagged():
     assert 'R0.5 inside fillet' in peak['where'] and peak['wall_resolved'] and peak['radius_mm'] == pytest.approx(0.5)
     assert peak['element_mm'] > MAX_ELEMENT_OVER_RADIUS * 0.5 and peak['radius_resolved'] is False
     assert 'refine=' in peak['note'] and 'settles' in peak['note']
+    with pytest.warns(MeshWarning, match='not converged'):
+        assert not coarse.converge()['converged']
     with pytest.warns(MeshWarning, match='does not resolve it either'):
-        rec = coarse.converge()
-    assert abs(rec['change']) < rec['tolerance'] and not rec['converged']
+        rec = coarse.converge(tolerance=1.0)          # any change passes: the radius check alone refuses
+    fine = coarse.finer.result['mesh']['peak']
+    assert abs(rec['change']) <= rec['tolerance'] and not rec['converged']
+    assert fine['radius_resolved'] is False and fine['wall_resolved'] and 'sharp inside corner' not in fine['where']
     fine = study(1.0, 4.0, 0.5)
     with warnings.catch_warnings(record=True) as got:
         warnings.simplefilter('always')

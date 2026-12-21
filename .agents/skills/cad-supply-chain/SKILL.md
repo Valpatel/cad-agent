@@ -62,8 +62,9 @@ findings at low or above.*
 Every finding has a **severity**, a **subject** (the item: `pypi:pillow`, `npm:marked`, `vendor:text-to-cad`,
 `webkit:mermaid`, `url:https://…`, `doc:<file>`, `repo:<owner/repo>`), the **evidence**, the **suggested action**
 and a fingerprint **fp** (the check, the subject and a stable key), so the weekly issue only changes when the findings
-do. The JSON (`docs/research/security-report.json`) holds the full inventory: every dependency with its range, newest
-release, licence and advisory counts, and the transitive Python packages deps.dev resolves; every vendored project
+do. The JSON (`docs/research/security-report.json`) holds the full inventory: every dependency with its range, the
+newest release that range allows (and the newest on PyPI), its licence and advisory counts, and the transitive
+Python packages deps.dev resolves; every vendored project
 with its pin, licence, drift against upstream and Scorecard; every web kit folder with its packages, the libraries its
 files bundle and whether its files match the npm package its receipt names; every link with where it is used.
 
@@ -180,7 +181,8 @@ critical advisory), and you never accept a hash mismatch or drift you cannot exp
 - Licences are matched by keyword from licence files and registry metadata, not reviewed by a lawyer.
 - Link checks see status codes and redirects, not content: a parked or replaced page that answers 200 passes, and
   domain expiry is not checked. GitHub links are checked per repository, not per file.
-- Python ranges are checked at the newest release and the lowest one they allow, not every version between;
+- Python ranges are checked at the newest and the lowest release they allow, not every version between. A release the
+  range leaves out is not checked: read its licence and advisories before widening the range;
   transitive packages at the versions deps.dev resolves, not the ones an existing environment holds.
 - Libraries bundled inside a vendored file are checked at the versions its receipt records; whether the bundling
   library reaches the affected code is not assessed.

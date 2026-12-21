@@ -25,6 +25,8 @@ import re
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Set, Tuple, Union
 
+from cadagent.review.pitfalls import load as load_pitfalls, packet_coverage
+
 SCHEMA = "cad-agent.review-packet/1"
 CHECKLIST_SCHEMA = "cad-agent.render-checklist/1"
 ANSWERS = ("yes", "no", "unclear")
@@ -88,6 +90,8 @@ INSTRUCTIONS: Tuple[str, ...] = (
     "Read `measurements` and `findings` before looking at any image; the gates measured what the images show.",
     "Answer every question with yes, no or unclear, citing the view you answered from. unclear is a valid answer "
     "and is never a pass: say what view would settle it.",
+    "Read `pitfalls`: look for each entry of `not_measured` yourself, since no gate in this packet did, and for what "
+    "the `review` and `why` of each `measured` one say is left.",
     "Do not answer a count, a gap, a wall thickness or an engagement from an image: read it from the gate named in "
     "`measured_only`.",
     "When an image and a measurement disagree, the measurement wins, and the disagreement is a finding (a wrong "
@@ -788,6 +792,7 @@ def plan_packet(section: str, record: Mapping[str, Any], dossier: Any = None,
         "context": context_rows,
         "measurements": measurements,
         "findings": findings,
+        "pitfalls": packet_coverage(load_pitfalls(), gates_m),
         "views": views,
         "rendered": 0,
         "options": {"explode": float(explode), "context": context},
@@ -1082,7 +1087,7 @@ def finish_packet(manifest: Dict[str, Any], target: Path, project: Any) -> None:
         if (current["geometry"]["digest"] == manifest["geometry"]["digest"]
                 and current["dossier_digest"] == manifest["dossier_digest"]
                 and current["measurements"]["gates"] == manifest["measurements"]["gates"]):
-            for field in ("section", "parts", "measurements", "findings"):
+            for field in ("section", "parts", "measurements", "findings", "pitfalls"):
                 manifest[field] = current[field]
         else:
             raise PacketError("inputs changed during rendering: render the packet again")

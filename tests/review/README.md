@@ -36,6 +36,7 @@ flowchart TD
 | `test_hash_platform.py` | Content hashes are bound to the platform that made them |
 | `test_packet.py` | The section review packet; a not-drawn warning reaches every section's packet |
 | `test_packet_pictures.py` | The review-packet pictures on the site stay tied to the run that drew them |
+| `test_pitfalls.py` | The pitfall catalogue: every named check, test and lesson exists, the page and its anchors are current, and what a packet did not measure |
 | `test_references.py` | The reference registry (`docs/research/references.yaml`): entries well formed, every cited id resolves |
 | `test_review.py` | `review_html` and the review page: local assets, no pass without a current check |
 | `test_volume_precision.py` | Analytic controls for volume cancellation, topology and uncertain decisions |

@@ -57,7 +57,7 @@ cadagent = ["webkit/*", "webkit/model/*", "webkit/files/*", "webkit/ui/*", "webk
 # the starter's files.
 [tool.setuptools.data-files]
 "share/cad-agent/research" = ["docs/research/process-profiles.yaml", "docs/research/references.yaml",
-                              "docs/research/sheet-hardware.yaml"]
+                              "docs/research/sheet-hardware.yaml", "docs/research/pitfalls.yaml"]
 "share/cad-agent/research/references" = ["docs/research/references/*.yaml"]
 "share/cad-agent/starter-box" = ["docs/examples/starter-box/.gitignore", "docs/examples/starter-box/README.md",
                                  "docs/examples/starter-box/cad-agent.yaml"]

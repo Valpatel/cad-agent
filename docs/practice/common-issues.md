@@ -62,6 +62,11 @@ same PR or in an issue, with the check that would catch it. The tables here are 
 
 <!-- /pitfalls:making -->
 
+![A 0.9 mm FDM wall checked against five sources: Prusa's 0.45 mm and Protolabs Network's 0.8 mm pass, Xometry Europe's 0.75-1.0 mm range warns, Xometry Europe's three nozzle widths (1.2 mm) and Xometry US's 1.2-1.5 mm fail; the verdict is warn](../img/process/dfm-wall.svg)
+
+*How thin is too thin depends on the source: [process checks](../process-checks.md) compare a 0.9 mm printed wall with
+five published minimums. The wall gate needs your project to declare its own.*
+
 ## Bought parts, sources and assumptions
 
 <!-- pitfalls:sources from docs/research/pitfalls.yaml; edit there -->

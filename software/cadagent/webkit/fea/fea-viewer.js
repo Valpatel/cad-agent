@@ -452,7 +452,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   }
 
   // --- panel
-  const info = readouts(section(panel, 'Result', { note: String(data.name ?? '') }));
+  const rsec = section(panel, 'Result', { note: String(data.name ?? '') });
+  const info = readouts(rsec);
   const vol = F.overstressed_volume || {};
   const rows = [['material', String(mat.name ?? '')], ['strength', `${fmt(S, 1)} MPa`], ['modulus E', `${fmt(num(mat.E_mpa), 0)} MPa${mat.direction ? ` (${String(mat.direction)})` : ''}`],
     ['design stress', `${fmt(vmDesign, 1)} MPa`], ['safety factor', fmt(res.safety_factor), res.safety_factor < 1 ? 'fail' : res.safety_factor < 1.5 ? 'warn' : 'ok'],
@@ -465,7 +466,19 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
     rows.push(['support patches (not checked)', `${fmtShare(ex)} % of the surface`, ex > 0.4 ? 'warn' : '']);
   }
   if (res.mesh) rows.push(['mesh', `${fmt(res.mesh.tets, 0)} P2 tets, ${fmt(res.mesh.size_mm, 1)} mm`]);
+  // the design peak can sit where no checked triangle shows it (inside the material, or beside a support patch)
+  let shownMax = 0, checked = 0;
+  for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
+  const readsLow = shownMax < vmDesign * (1 - 1e-4);
+  if (readsLow) rows.push(['highest stress on the surface', checked ? `${fmt(shownMax, 1)} MPa` : 'none checked', 'warn']);
   info.set(rows);
+  if (readsLow) {
+    const low = document.createElement('p');
+    low.className = 'fea-note fea-reads-low';
+    low.textContent = 'The surface colours read low. The design stress is inside the material or beside a support patch, where no checked '
+      + 'triangle shows it. Use the design stress and the hot spots.';
+    rsec.appendChild(low);
+  }
 
   const lsec = section(panel, 'Load', { note: 'linear: everything scales' });
   const loadSlider = slider(lsec, { label: 'Load factor', min: 0, max: lamMax, step: 0.01, value: 1, fmt: (v) => `×${v.toFixed(2)}`,

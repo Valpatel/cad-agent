@@ -1241,7 +1241,15 @@ change to any of them needs a `**Projects must change**` fragment in [`docs/chan
 Stresses are element corner peaks, never averaged. The P2 strain is linear in a tetrahedron, so its extremes sit at the
 corners; the safety factor, the hot spots and the per-vertex colours all use the highest corner stress there. The
 volume-weighted average is exported too and shown as "smoothed". Where it falls well below the peak (a hot spot says
-so), the mesh is coarse for that gradient. `overstressed_share(load_factor)` is the share of the volume in elements
+so), the mesh is coarse for that gradient.
+
+An element can touch the surface with only a corner or an edge, and the mesher decides which do. The pictures, the
+animation and the viewer then show its stress on the surface triangles round that corner, so a peak on the surface shows
+on any mesh, and the black region can reach one triangle too far. A peak inside the material, or beside a clamp or load
+patch, has no checked triangle. The viewer, the default picture title and the animation then say that the surface reads
+low: use the design stress and the hot spots.
+
+`overstressed_share(load_factor)` is the share of the volume in elements
 whose peak is past the strength. It counts whole elements, so it is an upper bound on the overstressed volume.
 `animate()` and the viewer both report it.
 

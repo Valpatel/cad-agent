@@ -319,6 +319,92 @@ def test_viewer_stress_matches_the_safety_factor(tmp_path):
     assert 0 < ex['surface_share'] < 0.5 and 0 < ex['volume_share'] < 0.5
 
 
+def _solved_beam(mesh=4.0):
+    st = Study(cq.Workplane('XY').box(100, 10, 10).translate((50, 0, 0)), STEEL, mesh_mm=mesh, name='beam')
+    st.fix(plane_at(0, 0.0)).force(plane_at(0, 100.0), (0, 0, -100.0))
+    st.solve()
+    return st
+
+
+def _plant_peak(st, choose):
+    """Move the design peak to one corner of the first judged element that choose(nodes, surface nodes, nodes with a judged
+    triangle, has a triangle) picks a corner of; returns the new design stress."""
+    import numpy as np
+
+    m = st._m
+    bf = m.boundary_facets()
+    own, tris = m.f2t[0, bf], m.facets[:, bf].T
+    judged_nodes = set(tris[~st._touches_bc[own]].ravel().tolist())
+    surface, owners = set(tris.ravel().tolist()), set(own.tolist())
+    peak = 1.5 * st._design_stress()
+    for e in np.where(~st._touches_bc)[0]:
+        k = choose(m.t.T[e].tolist(), surface, judged_nodes, int(e) in owners)
+        if k is not None:
+            st.vm_corner[e, k] = st.vm_elem[e] = peak
+            return peak
+    raise AssertionError('no such element in this mesh')
+
+
+def test_a_peak_in_an_element_without_a_surface_triangle_still_shows(tmp_path, monkeypatch):
+    """An element can touch the surface with only a corner or an edge. Gmsh 4.15.2 put this beam's peak in one at a 3 mm
+    mesh and Gmsh 5.0.0 at 4 mm, and the triangles, coloured by their own elements alone, then read low (#963). Here
+    the peak is planted in such an element, so the case is there on any mesh."""
+    import matplotlib
+    import numpy as np
+    from mpl_toolkits.mplot3d import art3d
+
+    st = _solved_beam()
+    before = st._surface_stress()[2]
+    peak = _plant_peak(st, lambda nodes, surface, judged, owner: None if owner else next(
+        (k for k, n in enumerate(nodes) if n in judged), None))
+    st.result['von_mises_design_mpa'] = round(peak, 2)
+    d, a = _viewer(st, tmp_path / 'beam.json')
+    shown = a['tri_von_mises'][a['tri_flags'] == 0]
+    assert d['failure']['design_stress_mpa'] == pytest.approx(peak, abs=1e-3)
+    assert shown.max() == pytest.approx(peak, rel=1e-5) and 'read low' not in d['assumptions']
+    # only the triangles round that corner change, and none of them drops
+    after = st._surface_stress()[2]
+    changed = after != before
+    node = np.bincount(st._surface_stress()[0][changed].ravel()).argmax()
+    assert 0 < changed.sum() and np.all(after >= before) and (st._surface_stress()[0][changed] == node).any(axis=1).all()
+
+    drawn = []
+    real = art3d.Poly3DCollection.__init__
+    monkeypatch.setattr(art3d.Poly3DCollection, '__init__',
+                        lambda self, verts, *x, **k: (drawn.append(np.asarray(k['facecolors'])), real(self, verts, *x, **k))[1])
+    st.render(tmp_path / 'beam.png')
+    top = np.asarray(matplotlib.colormaps['turbo'](1.0))
+    assert np.all(np.isclose(drawn[0][~st._touches_bc[st._surface_stress()[1]]], top), axis=1).any()
+
+
+@pytest.mark.parametrize('place', ['inside the material', 'beside a patch'])
+def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
+    """A peak at a node inside the material, or at a surface node whose triangles all belong to elements on a clamp or
+    load patch, has no checked triangle to show it: the exported case says that the surface reads low."""
+    st = _solved_beam(3.0)
+    assert 'read low' not in _viewer(st, tmp_path / 'plain.json')[0]['assumptions']
+    if place == 'inside the material':
+        def choose(nodes, surface, judged, owner):
+            return None if owner else next((k for k, n in enumerate(nodes) if n not in surface), None)
+    else:
+        # every judged triangle at one judged element's surface node goes to the patch, as a mesh beside a clamp can do
+        import numpy as np
+        m = st._m
+        bf = m.boundary_facets()
+        own, tris = m.f2t[0, bf], m.facets[:, bf].T
+        hidden = np.where(~st._touches_bc & ~np.isin(np.arange(m.t.shape[1]), own))[0]
+        node = next(int(n) for e in hidden for n in m.t.T[e] if n in tris)
+        st._touches_bc = st._touches_bc.copy()
+        st._touches_bc[own[(tris == node).any(axis=1)]] = True
+
+        def choose(nodes, surface, judged, owner):
+            return nodes.index(node) if node in nodes and not owner else None
+    peak = _plant_peak(st, choose)
+    d, a = _viewer(st, tmp_path / 'low.json')
+    assert a['tri_von_mises'][a['tri_flags'] == 0].max() < 0.99 * peak
+    assert 'The surface colours read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+
+
 def test_viewer_hints(tmp_path):
     """Hot-spot hints read off the CAD: a hole's diameter, a fillet's radius, a sharp inside corner."""
     plate = cq.Workplane('XY').box(80, 30, 5).translate((40, 0, 0)).faces('>Z').workplane(centerOption='CenterOfBoundBox').hole(6)

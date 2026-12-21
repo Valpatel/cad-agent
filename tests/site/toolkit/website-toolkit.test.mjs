@@ -10,7 +10,7 @@ import {YAML} from '../npm-context.mjs';
 import {matchesToolkitCard} from '../../../tools/site/assets/toolkit.js';
 import {sourceLicenseResolver} from '../../../tools/site/compiler/site-catalog.mjs';
 
-import {checkManifoldSource, hostedStepCheck, manifoldGeometryMismatches} from './toolkit-examples-browser.mjs';
+import {checkManifoldSource, hostedStepCheck, manifoldGeometryMismatches, manifoldRecordMismatches} from './toolkit-examples-browser.mjs';
 
 test('original STEP reports the failed measurements independently', () => {
   const reference = { format: 'STEP', triangles: 9518, bounds: [114.300003, 114.197014, 83.184998] };
@@ -84,6 +84,67 @@ test('a STEP import error reports only the matching page response and keeps the 
     assert.equal(error, 'controlled import failure');
     assert.deepEqual(JSON.parse(detail), { selected: original, matchingResponses: responses.length, pageResponse: observed });
     assert.equal(page.listenerCount('response'), 0);
+  }
+});
+
+const goodRecord = () => ({
+  input: { bytes: 504693, sha256: '8596ec93c6b3fa01e907806204e8f30e1c0e4210988a5b86e237c7ac667edac6' },
+  meshes: [{ triangles: 9518, faceRanges: [[0, 9517]],
+    positions: { bytes: 102948, sha256: '8c54cc945b0c202747d9e74a7b5769ae60fe7efb1c78d44bc6a4285f047e62c7' },
+    indices: { bytes: 114216, sha256: '5058d621a8bc00a4e4910e1129661df462c3d2fa15390a4d4789eff48d16c023' } }],
+});
+
+test('the STEP reader record is compared with the known input and buffers', () => {
+  assert.deepEqual(manifoldRecordMismatches(goodRecord()), []);
+  const wrongBytes = goodRecord();
+  wrongBytes.input.sha256 = '0'.repeat(64);
+  assert.deepEqual(manifoldRecordMismatches(wrongBytes).map(row => row.field), ['inputSha256']);
+  const wrongIndices = goodRecord();   // the triangle count is still 9,518
+  wrongIndices.meshes[0].indices.sha256 = 'f'.repeat(64);
+  assert.deepEqual(manifoldRecordMismatches(wrongIndices).map(row => row.field), ['indicesSha256']);
+  assert.deepEqual(manifoldRecordMismatches(undefined).map(row => row.field), ['record']);
+});
+
+test('a closed page, context or browser and any other error each fail once, with a saved record and no retry', async () => {
+  const emitter = () => new EventEmitter();
+  for (const [target, message, event] of [
+    ['page', 'page.waitForFunction: Target page, context or browser has been closed', 'page closed'],
+    ['page', 'page.waitForFunction: Target crashed', 'page crashed'],
+    ['context', 'page.waitForFunction: Target page, context or browser has been closed', 'context closed'],
+    ['browser', 'page.waitForFunction: Target page, context or browser has been closed', 'browser disconnected'],
+    ['browser', 'page.goto: net::ERR_ABORTED; maybe frame was detached?', 'browser disconnected'],
+    ['page', 'page.waitForFunction: Timeout 30000ms exceeded.', null],
+  ]) {
+    const browser = Object.assign(emitter(), { browserType: () => ({ name: () => 'webkit' }), version: () => '26.0' });
+    const context = Object.assign(emitter(), { browser: () => browser });
+    const targets = { browser, context };
+    let opens = 0, navigations = 0;
+    const page = targets.page = Object.assign(emitter(), {
+      context: () => context, url: () => 'https://example.test/toolkit', mainFrame: () => ({}),
+      locator: () => ({
+        getByRole: () => ({ getAttribute: async () => '/web/toolkit/pump-manifold.step' }),
+        locator: () => ({ getAttribute: async () => '/kit/files/file-viewer.html' }),
+      }),
+      goto: async () => { navigations++; return { headerValue: async () => "script-src 'wasm-unsafe-eval'" }; },
+      waitForFunction: async () => {
+        if (event) targets[target].emit({ 'page crashed': 'crash', 'browser disconnected': 'disconnected' }[event] ?? 'close');
+        throw new Error(message);
+      },
+    });
+    const failures = [];
+    const run = hostedStepCheck(async () => { opens++; return { page, done: async () => { if (event) throw new Error('Target page, context or browser has been closed'); } }; },
+      (_where, text) => failures.push(text));
+    if (event) {
+      const record = await run;
+      assert.equal(failures.length, 1);
+      assert.match(failures[0], /^the page, context or browser closed while reading the STEP file: /);
+      assert.ok(failures[0].includes(event) && failures[0].includes(message), failures[0]);
+      const saved = JSON.parse(readFileSync(record.file, 'utf8'));
+      assert.deepEqual(saved.engine, { name: 'webkit', version: '26.0' });
+      assert.deepEqual(saved.closed.events.map(row => row.event), [event]);
+    } else await assert.rejects(run, new RegExp(message));   // not a closed target: it still ends the run
+    assert.deepEqual([opens, navigations], [1, 1]);
+    for (const [emitting, name] of [[page, 'close'], [page, 'crash'], [context, 'close'], [browser, 'disconnected']]) assert.equal(emitting.listenerCount(name), 0);
   }
 });
 

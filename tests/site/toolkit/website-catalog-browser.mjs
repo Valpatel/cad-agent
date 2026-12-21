@@ -375,7 +375,11 @@ async function catalogueNavigationControl() {
   assert.equal(record.server.matchingCount, 0);
 }
 try{await sharedDiscoveryChecks();await legacyChecks();await lifecycleChecks();await interactionChecks();await detailsChecks();await readerChecks();await outlineThemeChecks();await toolkitBrowserChecks({open,fail});await catalogueNavigationControl();}
-catch(error){if(problems.length)console.error(`Findings before the error:\n${problems.join('\n')}`);throw error;}   // a thrown step would otherwise hide them
+catch(error){
+ // A browser that died takes every later step with it: one named finding, and the run still fails below (#889).
+ if(!browser.isConnected())fail('Catalogue browser',`the browser closed before the run finished: ${String(error?.message??error).split('\n')[0]}`);
+ else{if(problems.length)console.error(`Findings before the error:\n${problems.join('\n')}`);throw error;}
+}   // a thrown step would otherwise hide them
 finally{await browser.close();server.kill();await site.done();}
 assert.deepEqual(problems,[],problems.join('\n'));
 console.log(`Explore/catalogue/readers OK in ${engine.name()}`);

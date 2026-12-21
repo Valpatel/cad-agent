@@ -165,7 +165,7 @@
   stars: 32261
   last_push: 2026-10-24
   status: candidate
-  policy: "external program only (GPL-3.0-or-later since 2.4.0, licence read 2026-12-21); releases up to 2.3.4 stay MIT"
+  policy: "external program only (licence read 2026-12-21: upstream says GPL-3.0-or-later from 2.4.0, though the 2.4.0 package still says MIT and 2.4.1 is the first marked GPL); releases up to 2.3.4 stay MIT"
 - name: mixelpixx/KiCAD-MCP-Server
   what: "MCP server for KiCad: edit schematics and boards, route with Freerouting, run DRC and look up JLCPCB parts"
   areas: [circuit-boards]

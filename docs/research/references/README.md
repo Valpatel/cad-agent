@@ -104,7 +104,8 @@ The checker stores link health in its artifacts and the site JSON. Every Monday
 at one request per second per host. It updates the issue "Reference health: open findings".
 `tools/references_health_apply.py` proposes these changes when the evidence supports them.
 
-- a link gone or unreachable on two checks in a row lowers the record one rung (`evidence.lowered` says why);
+- a link gone or unreachable on two checks in a row lowers the record one rung (`evidence.lowered` says why),
+  unless the record is already marked `gone`: a person has settled that one, and the patch leaves it alone;
 - a permanent move on the same site updates `url` and keeps the old link in `mirrors`;
 - a changed page sends a claim it alone corroborates back to `unconfirmed`.
 

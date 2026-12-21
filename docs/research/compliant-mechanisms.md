@@ -318,7 +318,7 @@ living hinges, bistable beams, a generated physical coupon and the first product
 - **[BASF]** BASF Corporation, 2007-copyright *Snap-Fit Design Manual*, recovered at
   https://stuff.mit.edu/afs/athena/course/2/2.75/resources/random/Snap-Fit%20Design%20Manual.pdf;
   Parts III/IV/VI read on 2026-11-10, Part V unreviewed. Earlier article pointer:
-  https://ulprospector.ul.com/1248/snapfit-3/. [ref:basf-snapfit-manual]
+  https://ulprospector.ul.com/1248/pe-snapfit-3/. [ref:basf-snapfit-manual]
 - **[CEL]**
   https://www.docketalarm.com/cases/PTAB/IPR2017-01990/Inter_Partes_Review_of_U.S._Pat._6631715/12-12-2017-Patent_Owner/Exhibit-2002-18-Exhibit_2002_Snap_Fits_Celanese/
   (s)

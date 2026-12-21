@@ -157,3 +157,15 @@ def test_write_changes_only_the_confidence_and_keeps_the_hand_kept_parts(reg):
     bare = head + key + "\n".join(lines[:at] + lines[at + span:])
     back = {i["id"]: i for i in yaml.safe_load(C.write_rules(bare, reg))["rules"]}
     assert back["fdm-insert-hole-cad-offset-cnckitchen"]["confidence"]["level"] == "low", "its test is hand-kept: without it, low"
+
+
+@pytest.mark.parametrize("mark, counts", [
+    ("pytestmark = pytest.mark.skip(reason='later')", False),
+    ("pytestmark = [pytest.mark.slow, pytest.mark.xfail]", False),
+    ("pytestmark = pytest.mark.slow", True),
+    ("pytest.importorskip('cadquery')", True),       # conditional: it runs where the dependency is installed
+])
+def test_a_file_that_is_always_skipped_is_no_evidence(tmp_path, mark, counts):
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "tests/test_x.py").write_text(f"import pytest\n{mark}\n\ndef test_a(): pass\n")
+    assert (C.test_problems(["tests/test_x.py::test_a"], tmp_path) == []) is counts

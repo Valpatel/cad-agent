@@ -44,7 +44,7 @@ const STATUS_ORDER = { implemented: 0, partly: 1, missing: 2 };
 const ROLE_ORDER = ['leader', 'reference', 'lessons', 'context'];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** Credit only recorded people/organisations; organisation metadata must not hide named authors. */
 export function creatorText(record) {
@@ -72,7 +72,7 @@ export function originalUrl(value) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);      // code-unit order: the same on every machine
-const plural = (n, word, many = word + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? word : many}`;
+export const plural = (n, word, many = word + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? word : many}`;
 /** A link only to http(s): a record's url comes from outside, and a page never links a `javascript:` one. */
 const httpUrl = originalUrl;
 
@@ -495,7 +495,7 @@ function indexBody(m, { feedback }) {
 
 // ----------------------------------------------------------------------------- Markdown twins and llms.txt
 
-const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
+export const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
 const mdUrl = u => u.replace(/[()\s|<>]/g, c => encodeURIComponent(c));
 
 function areaMd(slug, m, ORIGIN, confidence = '') {

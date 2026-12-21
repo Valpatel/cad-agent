@@ -21,8 +21,10 @@ source: a source's best claim does not vouch for every number on its page.
 **A tool's level is judged**, and ``basis`` says why in a sentence. The evidence sets a ceiling (:func:`tool_ceiling`);
 a person may rate below it, never above.
 
-Limits: the check sees that a source is read and a test exists and is not skipped. It cannot see that a test really
-reproduces the source, or that two sources agree on a tool's method: ``basis`` and the review answer for that. The
+Limits: the check sees that a source is read and that a test exists and is not marked skipped or expected to fail, on
+itself or for its whole file. It does not see a conditional skip: a test behind ``importorskip`` or ``skipif`` counts,
+and runs only where its dependency is installed. It cannot see that a test really reproduces the source, that two
+sources agree on a tool's method, or what a ``measured`` record says: ``basis`` and the review answer for that. The
 estimate is the level's round number, not a measured success rate, and it does not say that a part will fit or hold.
 """
 from __future__ import annotations
@@ -49,14 +51,22 @@ FIX = "run python -m cadagent.review.confidence --write"
 
 # ----------------------------------------------------------------------------- tests
 
+def _never_passes(mark: ast.expr) -> bool:
+    """Whether a pytest mark is an unconditional skip or an expected failure."""
+    return ast.unparse(mark.func if isinstance(mark, ast.Call) else mark).endswith((".skip", ".xfail"))
+
+
 @lru_cache(maxsize=256)
 def _tests_in(path: Path) -> Dict[str, bool]:
     """Every top-level test function of a file, and whether it always skips or is expected to fail."""
     out = {}
-    for node in ast.parse(path.read_text(encoding="utf-8")).body:
+    body = ast.parse(path.read_text(encoding="utf-8")).body
+    whole = any(_never_passes(m) for node in body if isinstance(node, ast.Assign)
+                and any(isinstance(t, ast.Name) and t.id == "pytestmark" for t in node.targets)
+                for m in (node.value.elts if isinstance(node.value, (ast.List, ast.Tuple)) else [node.value]))
+    for node in body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test_"):
-            marks = [ast.unparse(d.func if isinstance(d, ast.Call) else d) for d in node.decorator_list]
-            out[node.name] = any(m.endswith((".skip", ".xfail")) for m in marks)
+            out[node.name] = whole or any(_never_passes(d) for d in node.decorator_list)
     return out
 
 

@@ -3,14 +3,11 @@
  * here: `python -m cadagent.review.confidence` checks that each level is what its evidence supports. A tool or rule
  * without the field stops the build, so no page can leave one out in silence.
  */
-import { LEVELS } from './site-references.mjs';
+import { LEVELS, mdText, one, plural } from './site-references.mjs';
 
 const BLOB = 'https://github.com/Valpatel/cad-agent/blob/dev/';
 const RULES_FILE = 'docs/research/process-profiles.yaml';
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
-const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
-const plural = (n, word) => `${n.toLocaleString('en-US')} ${n === 1 ? word : word + 's'}`;
 
 /** Each process of the rules file, and the area of docs/areas.yaml whose page shows its rules. */
 export const PROCESS_AREA = { fdm: '3d-printing', sla: '3d-printing', sls: '3d-printing', mjf: '3d-printing',

@@ -176,10 +176,7 @@ def rule_problems(rule: pp.Rule, reg, datasets: Sequence[str] = ()) -> List[str]
 
 
 def confidence(source: str, reg) -> str:
-    """The level #143 derives from the source record's evidence: high, medium, low or unknown (dataset for a
-    dataset kept on another research page)."""
-    if source.startswith("dataset:"):
-        return "dataset"
+    """The level #143 derives from a registry record's evidence: high, medium, low or unknown."""
     from cadagent.review.references import confidence as level
     return level(reg.resolve(source), reg)["level"]
 

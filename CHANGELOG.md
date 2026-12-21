@@ -9,6 +9,19 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.57.0 (2026-12-21)
+
+**New**
+- The sheet-metal guide shows when to check a welded frame's datums, mounting holes and finished fit (#945).
+
+**Fixed**
+- Rebuilt the shared Mermaid renderer with DOMPurify 3.5.1 to address the sanitizer advisories reported in the compiler lock and shipped browser bundle (#498).
+- Restored the links to the build123d sheet-metal documentation and the 2016 AISC weld specification in the reference catalogue (#499).
+- A section no longer keeps a new sign-off when its requirements, checks or evidence change. The CLI, packet, review bundle and site explain stale or missing inputs. Historical v1 decisions keep their original scope (#905).
+
+**Projects must change**
+- Run `cad-agent review-packet` again before the next section review, and start from a fresh review template. Packets rendered by earlier versions read as stale, and new submissions must use the `cad-agent.review/2` record. Existing v1 sign-offs stay valid for the geometry they covered and need no edits (#905).
+
 ## v0.56.0 (2026-12-12)
 
 **New**

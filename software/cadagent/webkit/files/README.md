@@ -20,7 +20,7 @@ flowchart LR
 | [file-loader.js](file-loader.js) | File routing, limits, worker ownership and cancellation. |
 | [file-geometry.js](file-geometry.js) | Geometry validation and normalized mesh records. |
 | [file-mesh-worker.js](file-mesh-worker.js) | Bounded mesh-format parsing worker. |
-| [file-step-worker.js](file-step-worker.js) | Bounded STEP parsing worker, decoder resources and the [record of one import](../../../../docs/practice/file-viewer.md#step-reader-record). |
+| [file-step-worker.js](file-step-worker.js) | Bounded STEP parsing worker, decoder resources and the [record of one import](https://github.com/Valpatel/cad-agent/blob/dev/docs/practice/file-viewer.md#step-reader-record). |
 
 The standalone page follows the shared [application theme](../ui/README.md), including saved choices and
 system changes. An explicit `?theme=light`, `dark` or `auto` keeps its own mode and hides the page toggle.

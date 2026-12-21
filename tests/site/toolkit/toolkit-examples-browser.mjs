@@ -45,7 +45,7 @@ const manifoldRecord = {
 /** What the reader's own record shows to be different. The triangle count alone misses a changed index buffer. */
 export function manifoldRecordMismatches(record) {
   if (!record) return [{ field: 'record', expected: 'the STEP reader\'s record', actual: null }];
-  if (record.unavailable) return [];   // printed and saved, but the geometry checks decide
+  if (record.unavailable) return [];   // the geometry checks decide; the caller prints why there is no record
   const actual = { inputBytes: record.input?.bytes, inputSha256: record.input?.sha256,
     positionsSha256: record.meshes?.[0]?.positions?.sha256, indicesSha256: record.meshes?.[0]?.indices?.sha256 };
   return Object.entries(manifoldRecord).filter(([field, expected]) => actual[field] !== expected)
@@ -183,6 +183,7 @@ export async function hostedStepCheck(open, report, { where = 'Original STEP und
     }
     record.step = 'checking the geometry';
     await checkManifoldSource(page, file, model, message => fail(where, message));
+    if (evidence?.unavailable) console.log(`${where}: no STEP reader record, so its bytes and buffers were not compared: ${evidence.unavailable}`);
     const differences = manifoldRecordMismatches(evidence);
     if (differences.length) fail(where, `the STEP reader consumed or produced something else: ${JSON.stringify(differences)}`);
     record.step = 'drawing the model';

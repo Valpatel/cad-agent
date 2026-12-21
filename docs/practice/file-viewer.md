@@ -111,7 +111,8 @@ sees nothing different, and an ordinary successful open hashes nothing.
   sends no record: `unavailable` says so. The record does not cover the bytes of the WASM file.
 
 The Toolkit browser check asks for the record and saves it as `/tmp/cad-agent-step-evidence-*/step-evidence.json` when
-the pump manifold fails.
+the pump manifold fails. Its own controls save records too: their `where` starts with "Planted". If the record does not
+arrive, the check prints that the bytes and buffers were not compared, and the geometry checks decide.
 
 ## Product themes
 

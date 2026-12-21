@@ -70,11 +70,13 @@ Reference lookup
 flowchart TD
     RY["docs/research/references.yaml<br/>sources by id"]
     RF["references.py<br/>lookup · check"]
+    CF["confidence.py<br/>level per tool, rule"]
     RY --> RF
+    RF --> CF
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
     classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
     classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
-    class RF here
+    class RF,CF here
     class RY near
 ```
 
@@ -85,6 +87,7 @@ flowchart TD
 | [`gates/`](gates/__init__.py) | Assembly integrity gates (access order, connectivity, containment, fasteners, motion, walls), each written as a verdict (`cad-agent gates`) |
 | `packet.py` | The section review packet: captioned renders with the measurements first (`cad-agent review-packet`) |
 | `references.py` | The reference registry (`docs/research/references.yaml`, #118): look up a cited source by id or alias (`lookup`, `citation`), and `check()` that every id the code cites resolves, every entry is well formed and no source is copied (`python -m cadagent.review.references --check`) |
+| `confidence.py` | Confidence on every tool and rule (#143): derives a rule's level from the registry's evidence, holds a tool's at or below what its evidence allows (`python -m cadagent.review.confidence`, `--write` settles the rules) |
 | `evidence.py` | Shared integrity screen for source-bound CAD and PCB records: content hashes and whether a record is current, the platform a hash was made on (`hash_platform`, `record_hash_platform`), and a platform-stable `geometry_identity` |
 
 Related: [package map](../README.md) · [publish](../publish/README.md) (the review pages) ·

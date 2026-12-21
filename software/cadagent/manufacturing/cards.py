@@ -220,7 +220,7 @@ def line(rule: pp.Rule, reg) -> Dict[str, Any]:
             "when": rule.when or rule.applies, "not_when": rule.not_when, "instead": list(rule.instead),
             "strictness": rule.strictness or "", "wiggle": rule.wiggle, "cost": rule.cost,
             "unstated": [f for f in ("when", "not_when", "strictness", "wiggle", "cost") if getattr(rule, f) == UNSTATED],
-            "confidence": confidence(rule.source, reg), "applied_by": list(rule.applied_by), "source": rule.source,
+            "confidence": rule.confidence, "applied_by": list(rule.applied_by), "source": rule.source,
             "cite": shortest_key(rule.source, reg)}
 
 

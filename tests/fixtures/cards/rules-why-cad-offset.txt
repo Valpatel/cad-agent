@@ -1,4 +1,4 @@
-- fdm-insert-hole-cad-offset-cnckitchen: amount added to the nominal insert hole in CAD so it prints to size: 0.2-0.3 mm | guide conf high [ref:cnck-2026]
+- fdm-insert-hole-cad-offset-cnckitchen: amount added to the nominal insert hole in CAD so it prints to size: 0.2-0.3 mm | guide conf medium [ref:cnck-2026]
   when a printed hole for a small insert; not: a hole drilled after printing takes the maker's hole -> fdm-insert-hole-m3-nominal-cnckitchen
   0.2-0.3 mm; each printer and filament shrinks holes differently, so your coupon governs; cost: test prints until it is right [ref:spirol-3dp], or drill [ref:hubs-3dp-threaded-fasteners]; by inserts.printed_hole, manufacturing.fit_coupons
   applies: small inserts; size so the insert pre-seats with slight resistance (M3 in PLA on one printer, 4.2 mm in CAD kept about 90 % of the highest pull-out force)

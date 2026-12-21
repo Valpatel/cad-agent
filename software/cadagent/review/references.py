@@ -80,6 +80,7 @@ SHARD_BYTES = 150_000                 # and bytes per shard: one fetch of an age
 LADDER = ("snippet-only", "read", "verified-at-source", "encoded", "measured")
 LEVELS = {"high": 0.9, "medium": 0.7, "low": 0.4, "unknown": None}       # #143; vocab.yaml's `confidence`
 PRIMARY = ("primary", "independent-tested")           # authorities that count as a primary source
+REPRODUCED = LADDER[3:]               # the classes that say tests reproduce the source: encoded, measured
 # Where a [ref:] to a catalogued record is only a warning (a survey may list what it has not read); anywhere else,
 # and in any code table or profile rule, it is a problem.
 CATALOGUED_TAG_OK = ("docs/research/",)
@@ -703,9 +704,9 @@ class _Schema2:
                 out.append("a snippet-only record may not back a rule or a check: read it at source first")
         # verified-at-source means a second source agrees. Above it, a primary source whose examples tests reproduce
         # may stand alone (#143's medium: "one primary source with reproduced examples"); a secondary one may not.
-        primary = _get(d, ("evidence", "authority")) in PRIMARY
+        primary = is_primary(ref)
         if (cls == "verified-at-source" or (rank > LADDER.index("verified-at-source") and not primary)) \
-                and not _corroborators(ref, self.reg):
+                and not corroborators(ref, self.reg):
             out.append(f"evidence class {cls} needs a claim corroborated_by another record (the second source)"
                        + ("" if cls == "verified-at-source" else ", or evidence.authority primary or "
                           "independent-tested"))
@@ -815,11 +816,20 @@ def _entry_problems(ref: Reference, reg: Registry, root: Path, today: dt.date) -
     return out
 
 
-def _corroborators(ref: Reference, reg: Registry) -> List[Reference]:
+def publisher(ref: Reference) -> str:
+    """Who stands behind a record, for telling independent sources apart: ``org``, else the credited people."""
+    return (ref.get("org") or ref.credit or "").strip().lower()
+
+
+def is_primary(ref: Reference) -> bool:
+    return _get(ref.data, ("evidence", "authority")) in PRIMARY
+
+
+def corroborators(ref: Reference, reg: Registry) -> List[Reference]:
     """The other records that corroborate ``ref``'s claims (``claims[].corroborated_by``), each counted once, and only
     when independent (a different record from a different publisher: ``org``, else the credited people) and read (a
     snippet corroborates nothing)."""
-    me = (ref.get("org") or ref.credit or "").strip().lower()
+    me = publisher(ref)
     out: Dict[str, Reference] = {}
     for claim in ref.get("claims") or []:
         if not isinstance(claim, dict) or claim.get("status") not in ("corroborated", "encoded"):
@@ -828,10 +838,19 @@ def _corroborators(ref: Reference, reg: Registry) -> List[Reference]:
             if not isinstance(key, str) or key not in reg:
                 continue
             other = reg.resolve(key)
-            them = (other.get("org") or other.credit or "").strip().lower()
-            if other.id != ref.id and them != me and other.evidence_class in LADDER[1:]:
+            if other.id != ref.id and publisher(other) != me and other.evidence_class in LADDER[1:]:
                 out.setdefault(other.id, other)
     return list(out.values())
+
+
+def grade(ref: Reference, others: Sequence[Reference], reproduced: bool) -> str:
+    """The one statement of #143's ladder above ``unknown``, for a source (:func:`confidence`) and for a single rule
+    (:mod:`cadagent.review.confidence`): ``others`` are the independent records that agree, ``reproduced`` whether tests
+    reproduce the source."""
+    strong = [o for o in others if LADDER.index(o.evidence_class) >= LADDER.index("verified-at-source")]
+    if reproduced and strong:
+        return "high"
+    return "medium" if (is_primary(ref) and reproduced) or others else "low"
 
 
 def confidence(ref: Reference, reg: Registry) -> Dict[str, Any]:
@@ -852,16 +871,8 @@ def confidence(ref: Reference, reg: Registry) -> Dict[str, Any]:
     rank = LADDER.index(cls)
     if rank == 0:
         return {"level": "low", "estimate": LEVELS["low"], "sources": 1}
-    others = _corroborators(ref, reg)
-    strong = [o for o in others if LADDER.index(o.evidence_class) >= LADDER.index("verified-at-source")]
-    reproduced = rank >= LADDER.index("encoded")
-    primary = _get(ref.data, ("evidence", "authority")) in PRIMARY
-    if reproduced and strong:
-        level = "high"
-    elif (primary and reproduced) or others:
-        level = "medium"
-    else:
-        level = "low"
+    others = corroborators(ref, reg)
+    level = grade(ref, others, cls in REPRODUCED)
     return {"level": level, "estimate": LEVELS[level], "sources": 1 + len(others)}
 
 

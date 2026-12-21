@@ -94,7 +94,7 @@ def test_the_insert_hole_card_says_when_how_strict_and_who():
                           "fdm-insert-hole-cad-offset-cnckitchen", "fdm-insert-hole-filler-spirol"}
     assert [ln["strictness"] for ln in c["lines"]][:2] == ["non-negotiable"] * 2, "non-negotiable rules come first"
     offset = by_id["fdm-insert-hole-cad-offset-cnckitchen"]
-    assert offset["numbers"] == "0.2-0.3 mm" and offset["confidence"] == "high"
+    assert offset["numbers"] == "0.2-0.3 mm" and offset["confidence"] == "medium"
     assert offset["instead"] == ["fdm-insert-hole-m3-nominal-cnckitchen"]
     assert "cadagent.mechanical.inserts.printed_hole" in offset["applied_by"]
     assert by_id["fdm-insert-blind-depth-cnckitchen"]["unstated"] == ["cost"], "no source states its cost: flagged"

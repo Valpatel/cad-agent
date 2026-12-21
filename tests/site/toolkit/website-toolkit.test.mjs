@@ -10,7 +10,7 @@ import {YAML} from '../npm-context.mjs';
 import {matchesToolkitCard} from '../../../tools/site/assets/toolkit.js';
 import {sourceLicenseResolver} from '../../../tools/site/compiler/site-catalog.mjs';
 
-import {checkManifoldSource, hostedStepCheck, manifoldGeometryMismatches, manifoldRecordMismatches} from './toolkit-examples-browser.mjs';
+import {checkManifoldSource, hostedStepCheck, hostedStepControls, manifoldGeometryMismatches, manifoldRecordMismatches} from './toolkit-examples-browser.mjs';
 
 test('original STEP reports the failed measurements independently', () => {
   const reference = { format: 'STEP', triangles: 9518, bounds: [114.300003, 114.197014, 83.184998] };
@@ -146,6 +146,31 @@ test('a closed page, context or browser and any other error each fail once, with
     assert.deepEqual([opens, navigations], [1, 1]);
     for (const [emitting, name] of [[page, 'close'], [page, 'crash'], [context, 'close'], [browser, 'disconnected']]) assert.equal(emitting.listenerCount(name), 0);
   }
+});
+
+test('a real import failure inside a planted control is reported as one, not taken for the plant', async () => {
+  const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
+    .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
+  const reader = { input: { bytes: wrong.length, sha256: createHash('sha256').update(wrong).digest('hex') },   // the changed bytes did arrive
+    importer: { state: 'threw', success: null }, meshes: [], failure: { message: 'memory access out of bounds' } };
+  const open = async () => {
+    const page = Object.assign(new EventEmitter(), {
+      url: () => 'https://example.test/toolkit', mainFrame: () => ({}), route: async () => {}, close: async () => {},
+      locator: () => ({
+        getByRole: () => ({ getAttribute: async () => '/web/toolkit/pump-manifold.step' }),
+        locator: () => ({ getAttribute: async () => '/kit/files/file-viewer.html' }),
+      }),
+      goto: async () => ({ headerValue: async () => "script-src 'wasm-unsafe-eval'" }),
+      waitForFunction: async () => {},
+      evaluate: async () => ({ state: 'error', message: 'This STEP file could not be opened.', evidence: reader }),
+    });
+    return { page, done: async () => {} };
+  };
+  const found = [];
+  await hostedStepControls(open, (where, message) => found.push([where, message]));
+  assert.deepEqual(found.map(([where]) => where), ['Planted wrong STEP bytes', 'Planted wrong STEP geometry', 'Planted closed page']);
+  for (const [, message] of found.slice(0, 2)) assert.match(message, /^the STEP reader itself failed here.*#889.*memory access out of bounds.*step-evidence[.]json/);
+  assert.match(found[2][1], /^was not reported with its record/);   // this page never closed
 });
 
 const root = path.resolve(import.meta.dirname,'../../..');

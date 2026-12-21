@@ -233,12 +233,17 @@ export async function hostedStepCheck(open, report, { where = 'Original STEP und
   }
 }
 
-/** Each planted fault must fail the check above and leave a record that identifies it. */
+/** Each planted fault must fail the check above and leave a record that identifies it. The reader still imports the
+ * planted files, so an import that fails there is a real failure (#889) and is reported as one, not as the control's. */
 export async function hostedStepControls(open, fail) {
-  const control = async (name, plant, identified) => {
+  const control = async (name, plant, identified, { imports = true } = {}) => {
     const found = [], where = `Planted ${name}`;
     const record = await hostedStepCheck(open, (_where, message) => found.push(message), { where, plant });
     const saved = record?.file ? JSON.parse(readFileSync(record.file, 'utf8')) : null;
+    if (imports && saved && saved.reader?.importer?.success !== true) {
+      return fail(where, `the STEP reader itself failed here, which this control does not plant (#889): ${JSON.stringify({
+        importer: saved.reader?.importer ?? null, failure: saved.reader?.failure?.message ?? saved.reader?.unavailable ?? null, file: record.file })}`);
+    }
     if (!found.length || !saved || !identified(saved)) fail(where, `was not reported with its record: ${JSON.stringify({ found, file: record?.file ?? null })}`);
   };
   // The page and the worker get changed bytes, while the separate download still returns the original.
@@ -253,7 +258,7 @@ export async function hostedStepControls(open, fail) {
     await route.fulfill({ response, body: body.replace('linearDeflection:.001', 'linearDeflection:.01') });
   }), saved => saved.reader?.input?.sha256 === manifoldRecord.inputSha256 && saved.reader.meshes[0]?.triangles !== 9518 && saved.reader.meshes[0]?.faceRanges.length === 118);
   await control('closed page', page => page.on('request', request => { if (/\/pump-manifold\.step/.test(new URL(request.url()).pathname)) page.close().catch(() => {}); }),
-    saved => saved.closed?.while && saved.closed.events.some(event => event.event === 'page closed'));
+    saved => saved.closed?.while && saved.closed.events.some(event => event.event === 'page closed'), { imports: false });
 }
 
 export async function toolkitExampleChecks({open,fail}) {

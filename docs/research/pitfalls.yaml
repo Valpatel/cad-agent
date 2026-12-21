@@ -38,6 +38,7 @@ version: 1
 
 categories:
   geometry: Geometry and modelling
+  making: Features that print or bend badly
   sources: Bought parts, sources and assumptions
   assembly: Fasteners and assembly
   printed-joints: Printed load-bearing parts
@@ -293,10 +294,32 @@ pitfalls:
       what is approximated or not drawn, and every hit: classify false positives explicitly
     lessons:
       - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: text-not-fused
+    title: Engraved or embossed text not fused before cutting
+    symptom: Floating islands; an open mesh
+    category: geometry
+    process: any
+    severity: medium
+    check: [printed-parts]
+    caught: The "Printed parts" rows (single solid, watertight)
+    lessons:
+      - {title: enclosure features, file: docs/lessons/mechanical/enclosure-features.md}
+  - id: siblings-left-unfixed
+    title: One weak feature fixed, its siblings left as they were
+    symptom: The same failure on the other three corners
+    category: geometry
+    process: any
+    severity: medium
+    check: review
+    review: survey all similar features when one is found
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+
+  # ---- Bought parts, sources and assumptions
   - id: thin-walls
     title: Walls or ribs too thin to print or carry load
     symptom: Weak parts; gaps in the slicer preview
-    category: geometry
+    category: making
     process: any
     severity: medium
     check: [wall]
@@ -307,7 +330,7 @@ pitfalls:
   - id: unsupported-overhangs
     title: Overhangs and unsupported bridges in the print orientation
     symptom: Sagging or failed prints
-    category: geometry
+    category: making
     process: fdm
     severity: medium
     check: [overhangs]
@@ -319,20 +342,10 @@ pitfalls:
     lessons:
       - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
       - {title: printing without supports, file: docs/lessons/mechanical/printing-without-supports.md}
-  - id: text-not-fused
-    title: Engraved or embossed text not fused before cutting
-    symptom: Floating islands; an open mesh
-    category: geometry
-    process: any
-    severity: medium
-    check: [printed-parts]
-    caught: The "Printed parts" rows (single solid, watertight)
-    lessons:
-      - {title: enclosure features, file: docs/lessons/mechanical/enclosure-features.md}
   - id: sheet-bend-features
     title: A sheet-metal flange, bend relief or hole too small or too near the bend
     symptom: The flange cannot be held in the brake, the corner tears, or the hole pulls out of round
-    category: geometry
+    category: making
     process: sheet-metal
     severity: high
     check: [sheet-bends, feature-to-bend]
@@ -347,25 +360,13 @@ pitfalls:
   - id: slender-columns
     title: Slender columns or insert bosses not tied into a wall
     symptom: They crack or wobble when the screw is driven
-    category: geometry
+    category: making
     process: any
     severity: medium
     check: review
     review: every boss and column has a load path; FEA
     lessons:
       - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
-  - id: siblings-left-unfixed
-    title: One weak feature fixed, its siblings left as they were
-    symptom: The same failure on the other three corners
-    category: geometry
-    process: any
-    severity: medium
-    check: review
-    review: survey all similar features when one is found
-    lessons:
-      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
-
-  # ---- Bought parts, sources and assumptions
   - id: wrong-bought-part
     title: The wrong bought part
     detail: a similar model, a guessed size, another revision

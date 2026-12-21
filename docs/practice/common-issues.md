@@ -40,11 +40,7 @@ same PR or in an issue, with the check that would catch it. The tables here are 
 | A rib or boss ends on air: it was placed over a vent slot or an opening cut later | It looks attached in a render, but FEA puts the peak stress at the joint. A rib that is fully detached prints as a loose piece | **Check:** The "Printed parts" rows (one solid) catch a rib that is fully detached, and no other. **Review:** a section view at each rib end, and FEA for loaded parts | [mechanical rules](../lessons/mechanical/design-rules.md) |
 | Coplanar or flush unions | Faces that only touch leave seams: two solids, a non-manifold edge, or an open STL | **Check:** The "Printed parts" rows (single solid, watertight). Overlap joined features by 1–2 mm | — |
 | Parts collide, or a clearance was checked against a bounding box | It fits in the CAD assembly only because something was approximated or left out | **Check:** The assembly-access gate fails a part that shares volume with one already fitted, for each declared step; the motion gate fails a moving part that hits another; the project's clearance step (`cadagent.mechanical.clearance`) covers the poses it is given. The connectivity gate only warns of a contact nobody declared, unless `strict_interfaces` is set. **Review:** what is approximated or not drawn, and every hit: classify false positives explicitly | [verification](../lessons/review/verification-and-evidence.md) |
-| Walls or ribs too thin to print or carry load | Weak parts; gaps in the slicer preview | **Check:** The wall gate (`gates`), for each part that declares its minimum wall. **Review:** FEA for loaded parts, since the gate measures thickness and not strength | [simulation](../lessons/simulation/simulation-and-material.md) |
-| Overhangs and unsupported bridges in the print orientation | Sagging or failed prints | **Check:** `cad-agent overhangs` lists each downward region flatter than 45° (`cadagent.geometry.downward_area` gives the total). It is a screen: it never fails a part, lists bridges that print fine, and `all` does not run it. **Review:** the slicer preview; find each "long bridging" warning in the G-code: many are internal bridges over sparse infill | [mechanical rules](../lessons/mechanical/design-rules.md), [printing without supports](../lessons/mechanical/printing-without-supports.md) |
 | Engraved or embossed text not fused before cutting | Floating islands; an open mesh | **Check:** The "Printed parts" rows (single solid, watertight) | [enclosure features](../lessons/mechanical/enclosure-features.md) |
-| A sheet-metal flange, bend relief or hole too small or too near the bend | The flange cannot be held in the brake, the corner tears, or the hole pulls out of round | **Check:** `check_bends` and `feature_to_bend` in `cadagent.manufacturing.sheet_metal` ([sheet-metal rules](../research/manufacturing/sheet-metal.md)): each flange, relief and hole-to-bend distance against the cited rules and the shop's table, pass, warn or fail. **Review:** that every bend and hole was given to them: they judge the numbers a script passes, and nothing measures these in the model | — |
-| Slender columns or insert bosses not tied into a wall | They crack or wobble when the screw is driven | **Review:** every boss and column has a load path; FEA | [mechanical rules](../lessons/mechanical/design-rules.md) |
 | One weak feature fixed, its siblings left as they were | The same failure on the other three corners | **Review:** survey all similar features when one is found | [mechanical rules](../lessons/mechanical/design-rules.md) |
 
 <!-- /pitfalls:geometry -->
@@ -52,6 +48,19 @@ same PR or in an issue, with the check that would catch it. The tables here are 
 ![Section through a screw hole in two build orders: a rib unioned after the clearance hole and counterbore were cut refills both, and the hole check finds rib inside each; with the holes cut last, both are clear](../img/motion/rib-in-counterbore.svg)
 
 *Why every hole is cut last: a rib unioned after the holes runs into the counterbore and the clearance hole, and `cad-agent holes` finds it inside both. An illustration of the counterbore plate in `tests/mechanical/test_holes.py`, in section; the volumes match the hole check's.*
+
+## Features that print or bend badly
+
+<!-- pitfalls:making from docs/research/pitfalls.yaml; edit there -->
+
+| Issue | How it shows up | Caught by | Lesson |
+|---|---|---|---|
+| Walls or ribs too thin to print or carry load | Weak parts; gaps in the slicer preview | **Check:** The wall gate (`gates`), for each part that declares its minimum wall. **Review:** FEA for loaded parts, since the gate measures thickness and not strength | [simulation](../lessons/simulation/simulation-and-material.md) |
+| Overhangs and unsupported bridges in the print orientation | Sagging or failed prints | **Check:** `cad-agent overhangs` lists each downward region flatter than 45° (`cadagent.geometry.downward_area` gives the total). It is a screen: it never fails a part, lists bridges that print fine, and `all` does not run it. **Review:** the slicer preview; find each "long bridging" warning in the G-code: many are internal bridges over sparse infill | [mechanical rules](../lessons/mechanical/design-rules.md), [printing without supports](../lessons/mechanical/printing-without-supports.md) |
+| A sheet-metal flange, bend relief or hole too small or too near the bend | The flange cannot be held in the brake, the corner tears, or the hole pulls out of round | **Check:** `check_bends` and `feature_to_bend` in `cadagent.manufacturing.sheet_metal` ([sheet-metal rules](../research/manufacturing/sheet-metal.md)): each flange, relief and hole-to-bend distance against the cited rules and the shop's table, pass, warn or fail. **Review:** that every bend and hole was given to them: they judge the numbers a script passes, and nothing measures these in the model | — |
+| Slender columns or insert bosses not tied into a wall | They crack or wobble when the screw is driven | **Review:** every boss and column has a load path; FEA | [mechanical rules](../lessons/mechanical/design-rules.md) |
+
+<!-- /pitfalls:making -->
 
 ## Bought parts, sources and assumptions
 

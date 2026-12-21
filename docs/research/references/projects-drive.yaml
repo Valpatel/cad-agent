@@ -1046,7 +1046,7 @@ sources:
   authors: []
   org: bartneck.de
   year: null
-  url: https://www.bartneck.de/?p=3556
+  url: https://www.bartneck.de/2017/05/24/lego-compatible-medium-sized-thrust-ball-bearing/
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1079,6 +1079,8 @@ sources:
       seen: U
   used_for: []
   imported: 73691e4409c8425b
+  mirrors:
+  - https://www.bartneck.de/?p=3556
 - id: parametric-ball-bearing-makerworld-2108208
   kind: project
   category: mechanisms

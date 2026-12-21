@@ -60,6 +60,7 @@ sources:
   org: JLCPCB
   year: null
   url: https://jlcpcb.com/blog/optimizing-dfm-for-pcb-assembly
+  gone: '2026-12-21: HTTP 404; no live copy found. The Internet Archive lists a copy of 2026-08-13, which we could not open.'
   access: free
   terms: cited and summarised, never copied
   licence:

@@ -20,6 +20,7 @@ flowchart TD
 | `browser.mjs` | Real originals, dimensions, loading, worker cancellation, malformed data, retry, camera input and phone layout. |
 | `theme-browser.mjs` | Shared stored/system themes, explicit query overrides, delayed-import cross-tab changes, contrast, keyboard recovery controls and scene preservation; imported by the browser suite. |
 | `geometry.test.mjs` | URL boundaries, mesh normalisation and model/STL validation. |
+| `step-evidence.test.mjs` | The STEP worker's record of its input, buffers, faces and memory, with planted wrong bytes and refused memory growth. |
 | `theme.test.mjs` | Scoped palette configuration and malformed updates. |
 | `corpus.mjs` | Optional bounded run over an already downloaded original-file manifest. |
 | `worker-node.mjs` | Runs the actual shipped parser workers in Node for corpus and vendor checks. |

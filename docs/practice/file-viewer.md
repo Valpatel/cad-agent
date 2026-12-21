@@ -87,6 +87,32 @@ await viewer.retry();
 viewer.dispose();
 ```
 
+## STEP reader record
+
+Two opens of the same STEP file should give the same mesh. When they do not, the reader's record shows where they
+part ([#889](https://github.com/Valpatel/cad-agent/issues/889)). `viewer.evidence` holds it after a failed STEP parse.
+To get it with a good open too, mount with `evidence: true` or add `&evidence=1` to the page's address. The visitor
+sees nothing different, and an ordinary successful open hashes nothing.
+
+| Field | What it holds |
+|---|---|
+| `input` | Length and SHA-256 of the buffer the worker gave the importer. |
+| `importer` | `not called`, `threw` or `returned`, and the reader's `success`. |
+| `meshes` | Per mesh: vertices, triangles, SHA-256 of the position and index arrays, and each face's first and last triangle in order. |
+| `memory` | WASM memory size before and after, and each growth asked for, with those the browser refused. |
+| `messages`, `failure` | What the reader printed, and the error with its stack. |
+
+- **Refused memory growth is not reported by the reader itself.** Emscripten's `growMemory` drops the browser's error,
+  and the reader goes on after a failed allocation. Planted refusals gave both an "out of bounds" trap and a mesh with
+  the right triangle count but other indices ([test](../../tests/webkit/files/step-evidence.test.mjs)). Read
+  `memory.growthRefused` first.
+- **Limits:** the hashes are taken after the import, from the worker's own arrays, so they do not show the reader's
+  internal copy. SHA-256 needs HTTPS or localhost; elsewhere only lengths are kept. A worker that crashed or timed out
+  sends no record: `unavailable` says so. The record does not cover the bytes of the WASM file.
+
+The Toolkit browser check asks for the record and saves it as `/tmp/cad-agent-step-evidence-*/step-evidence.json` when
+the pump manifold fails.
+
 ## Product themes
 
 The default remains dark. Set `theme: 'light'`, `'dark'` or `'auto'` when mounting;

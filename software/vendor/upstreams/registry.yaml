@@ -161,11 +161,11 @@
   what: "MCP server and Blender add-on that let an AI build, texture and render scenes and run Blender Python"
   areas: [results-and-visuals]
   url: https://github.com/ahujasid/mcp-for-blender
-  license: MIT
+  license: GPL-3.0-or-later
   stars: 32261
   last_push: 2026-10-24
   status: candidate
-  policy: may incorporate with attribution
+  policy: "external program only (GPL-3.0-or-later since 2.4.0, licence read 2026-12-21); releases up to 2.3.4 stay MIT"
 - name: mixelpixx/KiCAD-MCP-Server
   what: "MCP server for KiCad: edit schematics and boards, route with Freerouting, run DRC and look up JLCPCB parts"
   areas: [circuit-boards]
@@ -301,16 +301,16 @@
   stars: 16253
   last_push: 2026-10-31
   status: candidate
-  policy: "external program only (AGPL-3.0); the 2.5.0 beta (2026-10-27) has an experimental, off-by-default MCP control socket for its Design tab, and a general MCP server, slicing included, is in development on its feature/mcp branch: revisit as an external process once a release ships it"
+  policy: "external program only (AGPL-3.0); the 2.5.0 beta (2026-10-27) has an experimental, off-by-default MCP control socket for its Design tab, and a general MCP server, slicing included, is on main but in no release (checked 2026-12-21 against v2.5.0): revisit as an external process once a release ships it"
 - name: OrcaSlicer/orcaslicer-mcp-skills
-  what: "OrcaSlicer's own agent skills for driving the slicer through an MCP server that 2.5 has not shipped yet"
+  what: "OrcaSlicer's own agent skills for driving the slicer through an MCP server that no release has shipped yet"
   areas: [3d-printing]
   url: https://github.com/OrcaSlicer/orcaslicer-mcp-skills
   license: AGPL-3.0
   stars: 2
   last_push: 2026-10-29
   status: candidate
-  policy: "install as a plugin once an OrcaSlicer release ships the MCP server it expects (General › AI features › MCP server). It is in development on OrcaSlicer's feature/mcp branch; no release has it yet. Never copy its text (AGPL-3.0)"
+  policy: "install as a plugin once an OrcaSlicer release ships the MCP server it expects (General › AI features › MCP server). It is on OrcaSlicer's main branch; v2.5.0 does not have it (checked 2026-12-21). Never copy its text (AGPL-3.0)"
 - name: MaxEllis/orcaslicer-mcp
   what: "Third-party MCP server that drives a running OrcaSlicer: settings, presets, slicing and results as numbers"
   areas: [3d-printing]
@@ -359,7 +359,7 @@
 - name: pzfreo/specify-core
   what: "Writes manufacturing intent into STEP parts as AP242 PMI by asking questions, and diffs STEP revisions in PRs"
   areas: [design-process, review-and-evidence]
-  url: https://github.com/pzfreo/specify-core
+  url: https://github.com/pzfreo/specify-pmi
   license: Apache-2.0
   stars: 7
   last_push: 2026-10-31
@@ -368,12 +368,12 @@
 - name: heartland-eng/bd_hardware
   what: "Planned build123d library of holes, insert pockets, nut traps and snap fits; the repo has only a README"
   areas: [fasteners-and-hardware]
-  url: https://github.com/heartland-eng/bd_hardware
+  url: https://cad-agent.valpatel.com/research/agent-toolkits-2026-10
   license: none
   stars: 0
   last_push: 2026-10-28
   status: rejected
-  policy: ideas only (no licence, README only)
+  policy: ideas only (no licence, README only); repository gone when checked 2026-12-21, so this links to our survey
 - name: novasolver/novasolver-studio
   what: "Local FEM, heat and CFD app (CalculiX, OpenFOAM) with an MCP server and checks on every result"
   areas: [structural-fea, cfd]

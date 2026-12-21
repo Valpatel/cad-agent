@@ -91,7 +91,7 @@
     },
     {
       "name": "bd_warehouse",
-      "url": "https://github.com/gumyr/bd_warehouse",
+      "url": "https://github.com/build123d/bd_warehouse",
       "license": "Apache-2.0",
       "exclude": [
         "*.glb",

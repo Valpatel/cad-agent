@@ -276,10 +276,12 @@ sources:
   access: free
   terms: cited and summarised, never copied
   licence:
-    spdx: GPL-3.0
+    spdx: CERN-OHL-S-2.0
     class: share-alike
     read: false
-    note: The map states 'GPL-3.0'; the licence text was not read.
+    note: The LICENSE file and the README licensing section, checked 2026-12-21, put the hardware files under CERN-OHL-S-2.0
+      and the firmware under GPL-3.0. The whole repository was GPL-3.0 until 2026-11-04. The licence text was not reviewed
+      in full.
   reuse:
     text: cite-only
     geometry: study-only

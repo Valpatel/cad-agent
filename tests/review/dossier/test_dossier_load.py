@@ -371,7 +371,7 @@ def test_dossier_canonical_serial_plan_is_validated_at_existing_assembly_owner(t
     import json
     from pathlib import Path
     from cadagent.review.dossier.load import load_dossier, DossierError
-    plan = json.loads((Path(__file__).resolve().parents[1] / "fixtures/assembly-plan/plan.json").read_text())
+    plan = json.loads((Path(__file__).resolve().parents[2] / "fixtures/assembly-plan/plan.json").read_text())
     source = tmp_path / "project.yaml"
     source.write_text(json.dumps({"title":"serial bench", "assembly":{"plan":plan}}))
     dossier = load_dossier(source)

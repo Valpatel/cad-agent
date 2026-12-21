@@ -233,7 +233,7 @@ def test_slice_reports_a_part_without_a_print_time(tmp_path, monkeypatch, capsys
 # ----------------------------------------------------------------------------------------- cad-agent dossier (T2)
 
 def _dossier_project(root: Path) -> Path:
-    from tests.review.test_dossier_lint import make_project as make_dossier_project
+    from tests.review.dossier.test_dossier_lint import make_project as make_dossier_project
     return make_dossier_project(root)
 
 

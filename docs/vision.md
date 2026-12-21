@@ -20,7 +20,8 @@ cheaper, open and local models can do the same work with that help (#748).
   - Next: skills for triaging and integrating outside contributions.
 - **Gather the best.**
   - Today: the catalogue, cited references, process profiles and skills, each area with its maturity.
-  - Next: a confidence level on every rule and tool (#143).
+  - Today: every rule and tool states its [confidence](#confidence-on-tools-and-rules), most of them still `unknown`.
+  - Next: assess the ones still `unknown`.
 - **Measure smaller models.**
   - Today: [design problems](problems/README.md) with independent graders and a separate candidate catalogue
     ([standard evaluation](practice/standard-evaluation.md)). Three recorded attempts passed, all on one hosted
@@ -56,8 +57,9 @@ Each principle says what holds today and what is still being built, with its iss
   - Today: many formulas and checks carry golden vectors from cited sources (for example `cadagent.formulas`, the
     bearing and screw checks), and many pages credit the expert or standard behind each rule (#118 covers the
     rest).
-  - Next: a golden vector for every tool (#180) and a confidence level on every rule (#143). The existing area catalogue views (#141)
-    show where no entry exists yet; they do not supply a confidence rating for an unassessed tool.
+  - Next: a golden vector for every tool (#180) and an assessment for each rule and tool whose
+    [confidence](#confidence-on-tools-and-rules) is still `unknown`. The area catalogue views (#141) show where no
+    entry exists yet.
 - **The fewest tool calls and the least context.**
   - The aim: for any agent on any harness, the site root or `llms.txt` leads to the right tool in about three
     steps, and answers are small and structured, not prose to re-read.
@@ -128,14 +130,14 @@ flowchart TD
 | Time from a contribution to the live site | PR merge time and timestamped deployment/readback evidence matching `version.json.revision` | manually measurable |
 | Outside contributors whose work landed with their name on it | git authorship | measurable now |
 | Flat folders over the clutter threshold | the layout ratchet | enforced now; named clutter exceptions warn (#276) |
-| Rules with a confidence level and a source | the reference registry | in progress (#118, #143) |
+| Rules and tools with a confidence level other than `unknown` | `catalog/index.json`, counted per area | measurable now |
 
 ### What exists today, and what is planned
 
 | | |
 |---|---|
-| **Exists** | the tested toolkit grouped by domain, and the topic tree with its check; the agent workflow kit (skills and subagents above); the review and release gates; changelog fragments; a generated site with Markdown twins, `llms.txt`, `llms-full.txt`, `version.json` and `visuals.json`; area catalogue views with `catalog/index.json` and per-area JSON |
-| **Planned** | the evaluation runner and standard jobs (#142); confidence levels on every tool and rule (#143); skills for triaging and integrating contributions |
+| **Exists** | the tested toolkit grouped by domain, and the topic tree with its check; the agent workflow kit (skills and subagents above); the review and release gates; changelog fragments; a generated site with Markdown twins, `llms.txt`, `llms-full.txt`, `version.json` and `visuals.json`; a confidence level, or an explicit `unknown`, on every tool and rule; area catalogue views with `catalog/index.json` and per-area JSON |
+| **Planned** | the evaluation runner and standard jobs (#142); skills for triaging and integrating contributions |
 
 ## How the structure serves the loop
 
@@ -155,7 +157,7 @@ Any layout, page format or tool added here should serve these:
   has a place to land and readers can see what is missing.
 - **Deterministic tools, validated.** We adopt good open-source tools first and build only for the gaps. Every tool
   and rule carries a confidence level, which may be an estimate, backed by its sources and by results from our own
-  projects.
+  projects, or says `unknown` until someone assesses it.
 - **A standard evaluation.** Example jobs per area, each with a deterministic grader, run across models, harnesses and
   local models, with and without cad-agent. The results are real numbers.
 - **Discovery in few steps.** A person or an agent finds the right tool for a problem in the fewest calls and the
@@ -206,9 +208,11 @@ so the catalogue tree shows every area's level beside it. `tests/repo/test_areas
 
 ## Confidence on tools and rules
 
-This is planned, not built (#143). Every tool and rule will get a confidence level and the evidence behind it. The
-level will be stored with each rule, in the shared reference registry (#118) and the process profiles (#99),
-and with each tool in the catalogue.
+Every tool and rule has a confidence level and the evidence behind it: `level`, `estimate`, `sources` (registry ids) and
+`tests` (the ones that reproduce a source's example or a planted defect). It is stored with each rule in
+[process-profiles.yaml](research/process-profiles.yaml) and with each `cad-agent` command in [catalog.yaml](catalog.yaml).
+The catalogue, its area files, the area pages under [/references](https://cad-agent.valpatel.com/references) and
+`cad-agent rules` show it.
 
 The estimate is the chance that the tool or rule gives a right answer, within its stated tolerance, for inputs inside
 its stated limits. It rates one tool or rule. It is not a probability to multiply or average along a chain of tools,
@@ -220,6 +224,21 @@ because their errors are not independent.
 | `medium` | ≈ 0.7 | One primary source with reproduced examples, or several secondary sources that agree |
 | `low` | ≈ 0.4 | A single secondary source, a search snippet, or untested judgement |
 | `unknown` | — | Not assessed yet; still written down, so a missing rating is a visible choice |
+
+How a level is set, checked by `python -m cadagent.review.confidence` and `tests/review/test_confidence.py`:
+
+- **A rule's level is derived** from its source's evidence in the registry, the sources that state the same number and
+  the tests listed on it. `--write` settles it. A rule can rate below its source, because a source's best claim does not
+  vouch for every number on its page.
+- **A tool's level is a person's judgement**, with its `basis` in a sentence. The check refuses a level above what the
+  sources and tests allow.
+- **What the check cannot see:** whether a test really reproduces the source, or whether two sources agree on the
+  method. A reviewer reads for that.
+- **What is not rated yet:** calculators you call only from Python, unless a command or a rule carries their numbers.
+
+The first two tools rated are `cad-agent snapfit` (medium: the resin maker's guide, whose three worked examples the tests
+reproduce; no printed snap has been measured against it) and `cad-agent holes` (low: our own method, tested on our own
+planted defects).
 
 ## Evaluation framework
 
@@ -279,7 +298,7 @@ actual `cad-agent snapfit` instructions. This is one worked case, not a measured
 
 `website-catalog.test.mjs` checks index/area membership and counts against `docs/areas.yaml` and `catalog.json`,
 including real document targets. The browser suite checks the shared area filters, counts, maturity displays and
-phone controls. These consumers protect discovery; they do not implement tool confidence (#143), standard jobs
+phone controls. These consumers protect discovery; they do not implement standard jobs
 or a cross-model evaluation runner (#142). The general folder-map checker remains #113.
 
 </details>
@@ -317,7 +336,7 @@ flowchart TD
   - The interview catalog uses domain and area names to group problems (#142).
 - **The taxonomy ties them together.** Each node lists its pages, commands, modules (its own under `api:`, other
   domains' under `uses:`), skills, lessons and issues. Existing catalogue views expose the mapped entries, scope,
-  maturity and issue links without duplicating source files; confidence and evaluation results retain their own work.
+  maturity, confidence counts and issue links without duplicating source files; evaluation results retain their own work.
 
 **Why not topic-first folders** (`areas/<domain>/<area>/` holding the code, lessons, research and jobs together)?
 

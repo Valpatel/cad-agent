@@ -16,6 +16,7 @@ flowchart TD
 | File | Responsibility |
 |---|---|
 | [website-catalog.test.mjs](website-catalog.test.mjs) | Published catalogue fields, local covers, package terms and native Toolkit routes. |
+| [website-confidence.test.mjs](website-confidence.test.mjs) | Confidence of each tool and rule (#143) in the catalogue, the area files and the area pages; a missing one stops the build. |
 | [website-discovery.test.mjs](website-discovery.test.mjs) | Shared search identities, topic placement, reader links and payload budget. |
 | [website-toolkit.test.mjs](website-toolkit.test.mjs) | Equipment, variants, state fields, scenario assets and malformed metadata rejection. |
 | [website-catalog-browser.mjs](website-catalog-browser.mjs) | Explore, catalogue, reader and Toolkit flows in Chromium and WebKit. |

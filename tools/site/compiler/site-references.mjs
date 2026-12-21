@@ -438,7 +438,7 @@ function coverageCards(rows, L) {
 }
 
 /** One area's page body (the frame, feedback box and crumbs are tools/site/build-site.mjs's). */
-function areaBody(slug, m, { feedback }) {
+function areaBody(slug, m, { feedback, confidence = '' }) {
   const L = labels(m.refs.vocab), a = m.area(slug), list = m.byArea.get(slug) || [], rows = m.coverageIn.get(slug) || [];
   const read = list.filter(r => r.status === 'source').length, cat = list.length - read;
   const opts = (key, pairs, label) => `<label><span>${esc(label)}</span><select data-key="${key}"><option value="">All</option>`
@@ -470,7 +470,7 @@ function areaBody(slug, m, { feedback }) {
     + `<p class="refs-lede">${list.length ? `${plural(list.length, 'record')}: ${plural(read, 'read source')} that cad-agent's rules and checks may cite, and ${plural(cat, 'record')} catalogued from the Reference Map, not yet read.` : 'No records yet, only the coverage below.'} ${esc(one(a.scope || ''))}</p>`
     + (cat ? `<p class="refs-caveat">Catalogued records are search snippets: their numbers are the authors' claims and their licences are as the map states them, unread. Cite one only after reading the source and promoting it (<a href="https://github.com/Valpatel/cad-agent/blob/dev/docs/research/references/README.md">how</a>).</p>` : '')
     + `<p class="refs-caveat">${esc(RESOURCE_ATTRIBUTION)}</p>`
-    + '</header>' + coverageCards(rows, L) + charts + table + feedback + '</div>';
+    + '</header>' + confidence + coverageCards(rows, L) + charts + table + feedback + '</div>';
 }
 
 function indexBody(m, { feedback }) {
@@ -498,7 +498,7 @@ function indexBody(m, { feedback }) {
 const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
 const mdUrl = u => u.replace(/[()\s|<>]/g, c => encodeURIComponent(c));
 
-function areaMd(slug, m, ORIGIN) {
+function areaMd(slug, m, ORIGIN, confidence = '') {
   const L = labels(m.refs.vocab), a = m.area(slug), list = m.byArea.get(slug) || [], rows = m.coverageIn.get(slug) || [];
   const read = list.filter(r => r.status === 'source').length;
   const out = [`# ${a.title}: references`, '',
@@ -506,6 +506,7 @@ function areaMd(slug, m, ORIGIN) {
     RESOURCE_ATTRIBUTION, '',
     'Catalogued records are search snippets: their numbers are the authors\' claims and their licences are as the map states them, unread. Cite one only after reading it.', '',
     `The same records as JSON: ${ORIGIN}/catalog/references/${slug}.json. All areas: [references](../references.md).`, ''];
+  if (confidence) out.push(confidence);
   if (rows.length) {
     out.push('## Coverage', '', 'What cad-agent checked when the map was made; each drafted issue was never posted.', '');
     for (const row of rows) out.push(`- **${mdText(row.topic)}** (${L.coverage(row.status)}): ${mdText(row.gap || '')}${isObj(row.draft_issue) ? ` Drafted issue, never posted: "${mdText(row.draft_issue.title)}".` : ''}`);
@@ -638,16 +639,17 @@ export function expertsMarkdown(m, { ORIGIN }) {
 // ----------------------------------------------------------------------------- the site build's entry point
 
 /** What tools/site/build-site.mjs writes: the pages (bodies for its frame), their twins, the JSON files, the llms.txt
- * section and the sitemap's URLs. `feedbackBox(title, url)` is the build's feedback box. */
-export function referenceSite(m, { ORIGIN, revision, built, feedbackBox, health = null }) {
+ * section and the sitemap's URLs. `feedbackBox(title, url)` is the build's feedback box; `confidence(slug)` gives an area's
+ * tools and rules as { html, md } (site-confidence.mjs). */
+export function referenceSite(m, { ORIGIN, revision, built, feedbackBox, health = null, confidence = () => ({ html: '', md: '' }) }) {
   const pages = [{ file: 'references.html', md: 'references.md', url: '/references', title: 'References',
     description: `The reference knowledge base: ${m.refs.records.size} sources and catalogued records by area of hardware design, with their evidence, confidence and licence.`,
     body: indexBody(m, { feedback: feedbackBox('References', '/references') }), markdown: indexMd(m, ORIGIN) }];
   for (const slug of m.pages) {
-    const a = m.area(slug), url = `/references/${slug}`;
+    const a = m.area(slug), url = `/references/${slug}`, conf = confidence(slug);
     pages.push({ file: `references/${slug}.html`, md: `references/${slug}.md`, url, title: `${a.title} references`,
       description: `${(m.byArea.get(slug) || []).length} references for ${a.title.toLowerCase()}: evidence, confidence, licence and process, with a table you can filter.`,
-      body: areaBody(slug, m, { feedback: feedbackBox(`${a.title} references`, url) }), markdown: areaMd(slug, m, ORIGIN) });
+      body: areaBody(slug, m, { feedback: feedbackBox(`${a.title} references`, url), confidence: conf.html }), markdown: areaMd(slug, m, ORIGIN, conf.md) });
   }
   return { pages, files: referenceJson(m, { ORIGIN, revision, built, health }), llms: llmsSection(m, ORIGIN), urls: pages.map(p => p.url) };
 }

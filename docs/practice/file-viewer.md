@@ -94,6 +94,9 @@ part ([#889](https://github.com/Valpatel/cad-agent/issues/889)). `viewer.evidenc
 To get it with a good open too, mount with `evidence: true` or add `&evidence=1` to the page's address. The visitor
 sees nothing different, and an ordinary successful open hashes nothing.
 
+<details>
+<summary>What the record holds, its limits and the browser check that saves it</summary>
+
 | Field | What it holds |
 |---|---|
 | `input` | Length and SHA-256 of the buffer the worker gave the importer. |
@@ -113,6 +116,8 @@ sees nothing different, and an ordinary successful open hashes nothing.
 The Toolkit browser check asks for the record and saves it as `/tmp/cad-agent-step-evidence-*/step-evidence.json` when
 the pump manifold fails. Its own controls save records too: their `where` starts with "Planted". If the record does not
 arrive, the check prints that the bytes and buffers were not compared, and the geometry checks decide.
+
+</details>
 
 ## Product themes
 

@@ -56,10 +56,13 @@ export function confidenceSection({ tools = [], rules = [], home = () => null })
   const local = u => String(u).replace(/^https:\/\/cad-agent\.valpatel\.com/, '');
   const summary = [tools.length && `${plural(tools.length, 'tool')}: ${said(tally(tools))}.`,
     rules.length && `${plural(rules.length, 'rule')}: ${said(tally(rules))}.`].filter(Boolean);
+  const tool = t => `<li><a href="${esc(local(t.doc || t.url))}"><code>${esc(t.name)}</code></a> ${badge(t.confidence)}`
+    + (t.confidence.level === 'unknown' ? '' : ` ${esc(t.confidence.basis || '')} <span class="refs-meta">${esc(evidence(t.confidence))}${t.confidence.sources.length ? ': ' + t.confidence.sources.map(source).join(', ') : ''}</span>`) + '</li>';
+  const known = tools.filter(t => t.confidence.level !== 'unknown'), unrated = tools.filter(t => t.confidence.level === 'unknown');
   const html = `<section class="refs-confidence" aria-labelledby="confidence"><h2 id="confidence">Confidence in our tools and rules</h2>`
     + `<p>${esc(summary.join(' '))} ${esc(MEANS)}</p>`
-    + (tools.length ? `<ul class="refs-tools">${tools.map(t => `<li><a href="${esc(local(t.doc || t.url))}"><code>${esc(t.name)}</code></a> ${badge(t.confidence)}`
-      + (t.confidence.level === 'unknown' ? '' : ` ${esc(t.confidence.basis || '')} <span class="refs-meta">${esc(evidence(t.confidence))}${t.confidence.sources.length ? ': ' + t.confidence.sources.map(source).join(', ') : ''}</span>`) + '</li>').join('')}</ul>` : '')
+    + (known.length ? `<ul class="refs-tools">${known.map(tool).join('')}</ul>` : '')
+    + (unrated.length ? `<details><summary>${esc(plural(unrated.length, 'tool'))} nobody has assessed yet</summary><ul class="refs-tools">${unrated.map(tool).join('')}</ul></details>` : '')
     + (rated.length ? `<details><summary>${esc(plural(rated.length, 'assessed rule'))}</summary><ul class="refs-tools">${rated.map(r => `<li><code>${esc(r.id)}</code> ${badge(r.confidence)} ${esc(r.quantity)} `
       + `<span class="refs-meta">${r.confidence.sources.map(source).join(', ')}; ${esc(plural(r.confidence.tests.length, 'test'))}</span></li>`).join('')}</ul></details>` : '')
     + (rules.length ? `<p class="refs-note-line">Every rule, assessed or not, is in <a href="${BLOB}${RULES_FILE}">${RULES_FILE.split('/').pop()}</a>, and <code>cad-agent rules</code> prints its level.</p>` : '')

@@ -466,7 +466,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
     rows.push(['support patches (not checked)', `${fmtShare(ex)} % of the surface`, ex > 0.4 ? 'warn' : '']);
   }
   if (res.mesh) rows.push(['mesh', `${fmt(res.mesh.tets, 0)} P2 tets, ${fmt(res.mesh.size_mm, 1)} mm`]);
-  // the design peak can sit where no checked triangle shows it (inside the material, or beside a support patch)
+  // the design peak can sit where no checked triangle shows it; cases exported before #963 also miss peaks in elements
+  // that touch the surface with only a corner or an edge
   let shownMax = 0, checked = 0;
   for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
   const readsLow = shownMax < vmDesign * (1 - 1e-4);
@@ -475,8 +476,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   if (readsLow) {
     const low = document.createElement('p');
     low.className = 'fea-note fea-reads-low';
-    low.textContent = 'The surface colours read low. The design stress is inside the material or beside a support patch, where no checked '
-      + 'triangle shows it. Use the design stress and the hot spots.';
+    low.textContent = 'The surface colours can read low: no checked triangle shows the design stress. It is inside the material or beside '
+      + 'a support patch, or an older cad-agent exported this case. Use the design stress and the hot spots.';
     rsec.appendChild(low);
   }
 

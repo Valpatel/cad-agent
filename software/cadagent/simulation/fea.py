@@ -1184,7 +1184,7 @@ class Study:
         At an inside fillet or a hole the stress changes over the radius, not the wall: ``radius_mm`` is the smallest
         radius of the concave cylindrical faces within one element of the peak, and elements larger than it
         (MAX_ELEMENT_OVER_RADIUS) are flagged too. Convex ones (a rounded outside edge, a pin) do not count: bending
-        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read
+        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on Gmsh 4.15 on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read
         the peak 6 to 17 % low (and on the R0.5 one at 4 mm, a 0.75 x finer mesh moved it only 2.3 %, so converge()
         alone passed it); elements under the radius read within 2 % of the converged value."""
         T = self._m.t.T
@@ -1717,8 +1717,9 @@ class Study:
         the safety factor is). The colour bar then runs from 0 to the judged peak, or to 1 when the peak is past it;
         elements past 1, the allowable, are black, and elements not judged are grey, so a corner past the allowable
         reads apart from a region past it. A triangle shows its own element's number, so an element that touches the
-        surface with only a corner or an edge does not show; the title counts it. ``vmax`` sets the top of the scale; above 1, the band from 1 to ``vmax``
-        stays unused, since everything past 1 is black. A LayerCheck from another study's mesh raises ValueError.
+        surface with only a corner or an edge does not show; the title counts it. ``vmax`` sets the top of the scale;
+        above 1, the band from 1 to ``vmax`` stays unused, since everything past 1 is black. A LayerCheck from another
+        study's mesh raises ValueError.
 
         ``scale`` is the deformation's exaggeration. When it is None, it is chosen so the largest displacement shows
         as 6 % of the part's size; that differs between studies.
@@ -1914,8 +1915,8 @@ class Study:
         safety factor; the volume-weighted average of those corners as `von_mises_smoothed` (shown as "smoothed": far
         below the peak means the mesh is coarse for that gradient); each triangle's peak stress (its own element's, or a
         higher one at one of its corners from an element that touches the surface with only a corner or an edge);
-        per-vertex flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element touches a
-        clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
+        per-vertex flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element
+        touches a clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
         capped at the design stress and left out of the failure test, and their share is reported. When no other triangle
         shows the design stress (the peak is inside the material, or beside a patch), `assumptions` says that the
         surface reads low, and so does the viewer.

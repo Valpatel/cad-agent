@@ -1071,8 +1071,8 @@ sources:
   claims:
   - text: Set the wall round the insert to a whole multiple of the extrusion width so it prints as solid perimeters
     status: encoded
-    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as
-      boss_design''s solid outside'
+    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as boss_design''s
+      solid outside'
     corroborated_by:
     - prusa-modeling-for-3dp
   - text: Two or more perimeters round the insert

@@ -532,10 +532,6 @@ site cards: ~/two-wheel/exports/explore/designs.json (cad: site: designs:)
 
 Tries twelve random combinations. Most break a limit.
 
-![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
-
-*The page a longer search writes: 60 trials of the same example.*
-
 <!-- run optimise: two_wheel show=3+3 -->
 ```bash
 cad-agent optimise --trials 12 --no-confirm
@@ -550,6 +546,10 @@ search (random): 12 new trial(s) in #.# s (12 evaluated, 0 repeats of earlier co
   front: trial 1: wheel_motor hub-165-36v · leg_actuator qdd-17nm · battery pack-10s-10ah · compute computer-small · length_mm 160
 leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 ```
+
+![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
+
+*The page a longer search writes: 60 trials of the same example.*
 
 ## Circuit boards
 

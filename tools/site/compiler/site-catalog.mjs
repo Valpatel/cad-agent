@@ -716,13 +716,12 @@ function catalogPage({ ORIGIN, items, demos, nodes, index, areas, safeUrl, level
       (it.last_push ? `<span title="Last push ${esc(fmtDay(it.last_push))}">pushed <time datetime="${esc(it.last_push)}">${esc(fmtMonth(it.last_push))}</time></span>` : '') + '</p>' : '';
     const meta = area || it.maturity ? `<p class="card-meta">${area}${maturity(it.maturity)}</p>` : '';
     const call = it.how ? `<cad-copy class="card-call" text="${esc(it.how)}" label="Copy call"><code>${esc(it.how)}</code></cad-copy>` : '';
-    const run = it.run ? `<p class="card-run"><a href="${esc(site(it.run))}" aria-label="See cad-agent ${esc(it.command)} run">See it run</a></p>` : '';
     const notes = catalogueAuditHTML(it.audit, it.notes, outside ? it.policy : '');
     const badge = it.mode ? `<span class="pill pill-mode pill-${esc(it.mode)}">${esc(MODE_LABEL[it.mode])}</span>` : '';
     return `<li class="card cat-card" id="${esc(it.id)}" data-item data-type="${esc(it.type)}" data-kind="${esc(k.tab)}" data-tone="${esc(it.domains[0] || it.areas[0])}" data-area="${esc(tokens(it))}" data-status="${esc(it.status)}" data-licence="${esc(it.family)}" data-maturity="${esc(it.maturity || 'none')}"${it.demo ? ' data-demo="1"' : ''} data-sort-recent="${esc(it.updated || '')}" data-sort-stars="${esc(it.stars ?? '')}" data-sort-maturity="${it.maturity ? LEVELS.indexOf(it.maturity) + 1 : ''}" data-sort-az="${esc(azKey)}" data-text="${esc(text)}"${i >= LIMIT ? ' data-over' : ''}>
 <h3 class="card-name"><a href="${esc(site(safeUrl(it.doc || it.url)))}">${title(it)}</a></h3>
 <p class="card-kicker"><span class="pill pill-kind">${esc(KIND_LABEL[it.kind])}</span>${badge}<span class="pill pill-${esc(it.status)}">${esc(statusText(it.status))}</span></p>
-${it.what ? `<p class="card-what">${esc(it.what)}</p>` : ''}${facts}${meta}${call}${run}${notes}
+${it.what ? `<p class="card-what">${esc(it.what)}</p>` : ''}${facts}${meta}${call}${notes}
 <div class="card-cover" data-fit="${it.cover.fit}">${img(it.cover)}</div></li>`;
   };
 

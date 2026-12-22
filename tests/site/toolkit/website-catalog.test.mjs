@@ -111,7 +111,7 @@ test('audit evidence is escaped text inside one dated notes fold', () => {
   assert.match(catalogueAuditHTML(null, 'A plain note'), /<summary>Our notes<\/summary>/);
 });
 
-test('every command has a demo: its recorded run is on a page the catalogue and its card link to (#104)', async () => {
+test('every command has a demo: its recorded run is on a page the catalogue links to (#104)', async () => {
   const tools = catalog.items.filter(i => i.kind === 'tool');
   assert.equal(tools.length, [...show('software/cadagent/cli.py').matchAll(/\bsub\.add_parser\(/g)].length);
   for (const t of tools) {
@@ -120,7 +120,7 @@ test('every command has a demo: its recorded run is on a page the catalogue and 
     const section = html.slice(html.indexOf(`id="${anchor}"`)).split(/<h[1-3] id="/)[0];
     assert.match(section, new RegExp(`cad-agent ${t.command}\\b`), t.run);
     assert.match(section, /language-text/, `${t.run} shows no output`);
-    assert.ok(page.includes(`href="${t.run.replace(ORIGIN, '')}"`), `${t.id}'s card does not link its run`);
+    assert.ok(page.includes(`href="${t.run.replace(ORIGIN, '')}"`), `${t.id} does not link its run in the catalogue`);
   }
 });
 

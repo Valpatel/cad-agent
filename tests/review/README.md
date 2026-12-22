@@ -23,6 +23,7 @@ flowchart TD
 |---|---|
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
 | [`dossier/`](dossier/README.md) | The design dossier: schema, build registry, lint and status, the reviewer's sign-off |
+| `test_confidence.py` | Confidence on every tool and rule (#143): a missing, wrong or overstated level fails |
 | `test_gate_assembly.py` | Assembly access and finite source-bound guide playback/preflight/progress, on box worlds and real geometry |
 | `test_gate_bench.py` | The gate bench: the clean fixture and each seeded defect |
 | `test_gate_connectivity.py` | Connectivity and floating-parts gate |

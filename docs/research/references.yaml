@@ -70,11 +70,20 @@ sources:
       - software/cadagent/formulas/beams.py
       - software/cadagent/formulas/torsion.py
       - software/cadagent/mechanical/printed_joints.py
+      - docs/catalog.yaml
+    evidence:
+      class: encoded
+      numbers: some
+      tested: unknown
+      authority: primary
+    checks: [snapfit.thickness_for, snapfit.deflection_force, snapfit.mating_force, snapfit.annular_snap]
     verified: >-
       2026-10-31: opened the Bayer-branded 26-page copy at this URL (pdftotext). Read the contents page, the
       root-radius rule (not less than 0.015 in), Table 2 heading and the 60 % frequent-use note, the 70 % of
       yield strain rule for amorphous resins, and Examples I and II. No year or authors are printed. The
       Covestro-branded edition cited in snapfit.py was not opened in this pass.
+      2026-12-21: reopened the same file (same sha256) and read the worked examples again: Example I (3.28 mm, 32.5 N,
+      58.5 N), Example II (c2 2.52 mm, 2.11 mm) and the annular lamp cover (0.5 %, 748 N, 1,346 N).
     archive:
       sha256: a7021e8782cb141e5f58f1be8b66df84d83e7ce2803c8e8126ff6862f17a28b0
       kind: pdf

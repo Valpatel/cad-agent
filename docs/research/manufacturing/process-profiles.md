@@ -985,7 +985,7 @@ flowchart TD
 - **Pitfall checks (#97)** can cite a rule id from the YAML in their report rows, which gives the credit by name.
 - **Rule and decision cards (#323 phase 7b).** `cad-agent rules <feature>` serves a feature's rules from this file in
   about 2 KB: each with its numbers, when it applies and when not, whether it is non-negotiable or a guideline with
-  wiggle room, what holding it tighter costs, its confidence and what code applies it. `cad-agent choose joining`
+  wiggle room, what holding it tighter costs, its [confidence](../../vision.md#confidence-on-tools-and-rules) and what code applies it. `cad-agent choose joining`
   evaluates the `decisions` table here. Its reasons cite the joining guides of [Covestro][covestro-joining], its
   [thread-cutting screw note][covestro-screws] and [snap-fit guide][covestro-snapfit], [SPIROL's insert
   guide][spirol-inserts], and the insert and fastener sources above. The rules stay in the YAML; the cards are

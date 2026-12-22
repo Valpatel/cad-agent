@@ -1918,9 +1918,10 @@ class Study:
         higher one at one of its corners from an element that touches the surface with only a corner or an edge);
         per-vertex flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element
         touches a clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
-        capped at the design stress and left out of the failure test, and their share is reported. When no other triangle
-        shows the design stress (the peak is inside the material, or beside a patch), `failure.surface_reads_low` is
-        true and `assumptions` says that the black mark and the element values read low, and so does the viewer.
+        capped at the design stress and left out of the failure test, and their share is reported. `failure.reads_low`
+        lists what misses the design stress away from the patches: 'colours' (per vertex: the peak is inside the
+        material) and 'elements' (the black mark and the element values, per triangle: the peak is inside the material
+        or beside a patch). `assumptions` and the viewer say the same in words.
 
         Also the material, the result, the loads (arrows for forces, an axis for torques), the overstressed volume as
         an exact step curve over the load factor (the volume of the elements whose peak is past the strength: an
@@ -1963,9 +1964,6 @@ class Study:
             return num / np.maximum(den, 1e-30)
         node_smooth = np.where(has_free, averaged(free), averaged(touches))   # shown as "smoothed"
 
-        # the viewer colours by vertex, so its colours can show a peak that its black mark and element values miss
-        hidden = self._surface_note('The black mark and the element values')
-
         # the boundary surface, wound so the normals point out of the material
         bf = m.boundary_facets()
         tri = m.facets[:, bf].T.copy()
@@ -1983,6 +1981,22 @@ class Study:
         verts = np.unique(tri)
         local = -np.ones(len(P), dtype=np.int64)
         local[verts] = np.arange(len(verts))
+
+        # The viewer colours by vertex, and marks and reads out by triangle: either can miss the peak without the other.
+        # An inside corner of an element with a triangle shows on the triangle only, a peak beside a patch at the vertex.
+        checked = node_vm[verts][has_free[verts]]
+        colours_low = not len(checked) or float(checked.max()) < vm_design * (1 - 1e-6)
+        elements_low = bool(self._surface_note())
+        reads_low = ['colours'] * colours_low + ['elements'] * elements_low
+        if elements_low:
+            low_note = self._surface_note(('The colours, the black mark' if colours_low else 'The black mark')
+                                          + ' and the element values')
+        elif colours_low:
+            low_note = (f'The colours read low: the highest on a checked vertex is {checked.max():.4g} MPa and the design '
+                        f'stress is {vm_design:.4g} MPa, at a point inside the material. The black mark and the element '
+                        'values show it.')
+        else:
+            low_note = ''
 
         nodes_of = lambda tags: np.unique(np.concatenate([self.face_tris[t].ravel() for t in tags])) if tags else np.zeros(0, int)
         held = nodes_of(self.fixed)
@@ -2094,7 +2108,7 @@ class Study:
             'loads': loads,
             'failure': {
                 'design_stress_mpa': round(vm_design, 3), 'first_failure_factor': round(lam_fail, 4) if np.isfinite(lam_fail) else None,
-                'surface_reads_low': bool(hidden),
+                'reads_low': reads_low,
                 'max_load_factor': round(lam_max, 4), 'capped_at_mpa': round(vm_design, 3),
                 'excluded': {'surface_share': round(sup_area, 5), 'volume_share': round(float(vol[touches].sum() / vtot), 5),
                              'why': 'elements touching a clamp or load patch: idealised supports make artificial spikes '
@@ -2114,7 +2128,7 @@ class Study:
                             'capped at the design stress (their spikes are artefacts of the idealised supports). Stresses '
                             'are element corner peaks, as the safety factor uses; the overstressed volume counts whole '
                             'elements (an upper bound). The section cut shows the surface skin, not the stress inside. '
-                            + hidden).strip(),
+                            + low_note).strip(),
         }
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)

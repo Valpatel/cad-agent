@@ -377,16 +377,24 @@ def test_a_peak_in_an_element_without_a_surface_triangle_still_shows(tmp_path, m
     assert np.all(np.isclose(drawn[0][~st._touches_bc[st._surface_stress()[1]]], top), axis=1).any()
 
 
-@pytest.mark.parametrize('place', ['inside the material', 'beside a patch'])
-def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
+@pytest.mark.parametrize('place, low, words', [
+    ('inside the material', ['colours', 'elements'], 'The colours, the black mark and the element values read low'),
+    ('beside a patch', ['elements'], 'The black mark and the element values read low'),
+    ('inside, element with a triangle', ['colours'], 'The colours read low'),
+])
+def test_the_viewer_says_what_misses_the_peak(tmp_path, place, low, words):
     """A peak at a node inside the material, or at a surface node whose triangles all belong to elements on a clamp or
-    load patch, has no checked triangle to show it: the exported case says that the surface reads low."""
+    load patch, has no checked triangle to show it. The vertex colours show the second and miss the first, also when the element has
+    a triangle. The exported case names what reads low, and the exported arrays agree."""
     st = _solved_beam(3.0)
     plain = _viewer(st, tmp_path / 'plain.json')[0]
-    assert plain['failure']['surface_reads_low'] is False and 'read low' not in plain['assumptions']
+    assert plain['failure']['reads_low'] == [] and 'read low' not in plain['assumptions']
     if place == 'inside the material':
         def choose(nodes, surface, judged, owner):
             return None if owner else next((k for k, n in enumerate(nodes) if n not in surface), None)
+    elif place == 'inside, element with a triangle':
+        def choose(nodes, surface, judged, owner):
+            return next((k for k, n in enumerate(nodes) if n not in surface), None) if owner else None
     else:
         # every judged triangle at one judged element's surface node goes to the patch, as a mesh beside a clamp can do
         import numpy as np
@@ -402,9 +410,11 @@ def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
             return nodes.index(node) if node in nodes and not owner else None
     peak = _plant_peak(st, choose)
     d, a = _viewer(st, tmp_path / 'low.json')
-    assert a['tri_von_mises'][a['tri_flags'] == 0].max() < 0.99 * peak
-    assert d['failure']['surface_reads_low'] is True
-    assert 'The black mark and the element values read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+    shown = {'colours': a['von_mises'][a['flags'] & 4 == 0].max(), 'elements': a['tri_von_mises'][a['tri_flags'] == 0].max()}
+    for what, value in shown.items():
+        assert value < 0.99 * peak if what in low else value == pytest.approx(peak, rel=1e-5), what
+    assert d['failure']['reads_low'] == low
+    assert words in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
 
 
 def _inside(nodes, surface, judged, owner):

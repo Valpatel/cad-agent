@@ -48,12 +48,12 @@ flowchart TD
 | File or folder | What it is |
 |---|---|
 | [assembly-plan/](assembly-plan/README.md) | Native serial rail bench shared by geometry checks and both viewer consumers |
-| `site-page-identities.json` | Public page IDs, kinds and URLs from the actual fleet 171 build at `e4556ea0`; a compatibility baseline for physical source moves, not generated from the new mapping |
+| `site-page-identities.json` | Page IDs, kinds and URLs from the fleet 171 build at `e4556ea0`: the baseline for source moves, not generated from the new mapping |
 | `bambu_templates/` | A reduced Bambu Studio P1S profile graph, for `manufacturing/test_slicer.py` ([README](bambu_templates/README.md)) |
 | `cards/` | Golden `cad-agent rules` and `choose` output for `manufacturing/test_cards.py`; rewrite with `CADAGENT_UPDATE_GOLDEN=1` and read the diff |
 | `cfd_runs/` | Recorded-format CFD runs, synthetic numbers in OpenFOAM's layout; rebuild with `python tests/fixtures/cfd_runs/build.py` |
 | `file-viewer/` | A generated STEP block for the original-file viewer suites ([README](file-viewer/README.md)) |
-| `hole-clearance.json` | `cad-agent holes` rows, solid volumes and the volumes inside each opening for a plate with a rib beside a screw hole, which the browser demo must match; written by `tools/figures/hole_clearance.py` |
+| `hole-clearance.json` | Check rows and volumes the hole-clearance demo must match; written by `tools/figures/hole_clearance.py` |
 | `formula-vectors.json` | Golden vectors from `cadagent.formulas`, which the browser port must match; written by `tools/formula_vectors.py` |
 | `gate_bench/` | The gate bench: a small generic mechanism through the dossier registry, its seeded defects, and the review site's snapshot |
 | `mcmaster/` | Hand-written McMaster-Carr pages, so the tests never fetch the site ([README](mcmaster/README.md)) |

@@ -234,6 +234,9 @@ def record(path: Path, only: str | None = None, settings: set[str] | None = None
 
 def differences(settings: set[str] | None = None, only: str | None = None, write: bool = False, say=print) -> str:
     """The difference between the committed runs and the same commands run now ('' when there is none)."""
+    recorded = {m["name"] for p in pages() for m in RUN.finditer(p.read_text(encoding="utf-8"))}
+    if only is not None and only not in recorded:
+        raise SystemExit(f"--only {only}: no page has a recorded run of cad-agent {only}. Recorded: {', '.join(sorted(recorded))}")
     out = ""
     for path in pages():
         old, new, picture = record(path, only, settings, say)

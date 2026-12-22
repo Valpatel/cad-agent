@@ -65,6 +65,15 @@ def test_a_changed_output_and_a_broken_block_are_found(tmp_path, monkeypatch):
         cr.differences()
 
 
+@pytest.mark.parametrize("name", ["nosuch", ""])
+@pytest.mark.parametrize("check", [["--check"], []])
+def test_only_refuses_a_command_with_no_recorded_run(name, check, monkeypatch):
+    monkeypatch.setattr(cr, "record", lambda *a: pytest.fail("a run started"))
+    with pytest.raises(SystemExit, match=f"^--only {name}: no page has a recorded run of cad-agent {name}\\.") as stop:
+        cr.main([*check, "--only", name])
+    assert stop.value.code not in (0, None)
+
+
 def test_only_what_the_machine_puts_in_is_replaced(tmp_path):
     said = (f"  ok 11.7s -> {tmp_path}/my-box/a.log\n  WARN wall     2.5 s  1 checks\nhttp://127.0.0.1:41363/preview/\n"
             "newest main (1a2b3c4)\nmass 16.9 kg, 2.25 mm, 413 min\n0.123456789 96.00000000000001\n")

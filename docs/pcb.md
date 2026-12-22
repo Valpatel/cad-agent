@@ -118,9 +118,11 @@ with its centre 0.177 mm inside that edge. A check of pad centres accepts it.
 
 This is one pad on one axis; it ignores rotation, curved edges, neighbouring copper and
 tolerances. The pad numbers come from a reader's report (#960), not a board we measured.
-For the actual check, set KiCad's copper-to-edge clearance rule to the confirmed
-supplier limit for each layer and run DRC on the real board outline. After any shift,
-run it again: the move can break other clearances.
+For the actual check, put the confirmed supplier limits in KiCad and run DRC on the real
+board outline. The board setting is one copper-to-edge clearance for all layers, so use the
+strictest limit there, or write a [custom rule](https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html#custom-design-rules)
+with an `edge_clearance` constraint for each layer. After any shift, run DRC again: the move
+can break other clearances.
 
 </details>
 

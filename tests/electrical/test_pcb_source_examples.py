@@ -91,7 +91,10 @@ def test_documented_edge_example_is_computed(observe):
     assert documented(f"{mm} - {mm} = {mm} mm") == (width / 2, centre, overhang)
 
     limit = observe("eurocircuits", "copper-to-edge", "outer-routed")
+    assert documented(f"Half the width is {mm} mm") == (width / 2,)
+    assert documented(f"Moving the pad {mm} mm inward only brings") == (overhang,)
     assert documented(f"The {mm} mm outer routed row") == (limit,)
+    assert documented(f"needs a further {mm} mm") == (limit,)
     shift = limit - copper_gap(centre, width)
     assert documented(rf"{mm} \+ {mm} = {mm} mm inward") == (overhang, limit, shift)
     assert documented(f"centre is then {mm} mm") == (centre + shift,)

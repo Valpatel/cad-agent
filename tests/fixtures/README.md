@@ -32,19 +32,6 @@ flowchart TD
     class S near
 ```
 
-Cross-language formula vectors
-
-```mermaid
-flowchart TD
-    V["formula-vectors.json<br/>tools/formula_vectors.py"]
-    W["formulas/ · webkit/ · site/<br/>Python and its JS port"]
-    V --> W
-    classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
-    classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
-    class V here
-    class W near
-```
-
 | File or folder | What it is |
 |---|---|
 | [assembly-plan/](assembly-plan/README.md) | Native serial rail bench shared by geometry checks and both viewer consumers |
@@ -58,6 +45,19 @@ flowchart TD
 | `gate_bench/` | The gate bench: a small generic mechanism through the dossier registry, its seeded defects, and the review site's snapshot |
 | `mcmaster/` | Hand-written McMaster-Carr pages, so the tests never fetch the site ([README](mcmaster/README.md)) |
 | `model/` | The packed two-part model both model decoders are held to; rebuild with `make_fixture.py` |
+
+Cross-language formula vectors
+
+```mermaid
+flowchart TD
+    V["formula-vectors.json<br/>tools/formula_vectors.py"]
+    W["formulas/ · webkit/ · site/<br/>Python and its JS port"]
+    V --> W
+    classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
+    classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
+    class V here
+    class W near
+```
 
 Related: [tests](../README.md) · [where files go](../../.github/CONTRIBUTING.md#where-files-go)
 

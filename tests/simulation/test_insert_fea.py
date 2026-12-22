@@ -5,8 +5,11 @@ twisted sleeve, equilibrium, the closed forms in cadagent.formulas, and the comm
 result must not hide (a load the wrong way, a load left off, a limiter that is not there) is planted here.
 """
 import copy
+import dataclasses
+import html
 import json
 import math
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -66,6 +69,19 @@ def test_a_turned_sleeve_matches_exact_elasticity(sleeve):
     r = 4.4
     sig = st.stress_at([(r, 0.1, L / 2)])[0]
     assert abs(sig[0, 1]) == pytest.approx(torque * 1000 / (2 * math.pi * r ** 2 * L), rel=0.02)
+
+
+def test_a_reaction_s_moment_is_about_the_point_asked(F):
+    """A cube held at its foot and pulled sideways at its top: the moment that holds it, worked by hand about points off it."""
+    import cadquery as cq
+    from cadagent.simulation.fea import MATERIALS, Study, plane_at
+    st = Study(cq.Workplane("XY").box(6, 6, 6), MATERIALS["pla"], mesh_mm=4.0)
+    st.fix(plane_at(2, -3.0)).force(plane_at(2, 3.0), (30.0, 0.0, 0.0)).solve()
+    foot = lambda p: st.reaction(plane_at(2, -3.0), about=p)["moment_nm"]
+    # the 30 N act at (0, 0, 3), so about p the support gives minus (r x F): 0.03 kN mm for each mm of arm
+    assert foot((0, 0, 0)) == pytest.approx([0, -0.09, 0], abs=1e-5)
+    assert foot((0, 0, -3.0)) == pytest.approx([0, -0.18, 0], abs=1e-5)
+    assert foot((7.0, 5.0, 3.0)) == pytest.approx([0, 0, -0.15], abs=1e-5)
 
 
 def test_stress_at_reads_the_corners_and_nothing_outside(sleeve):
@@ -154,9 +170,57 @@ def test_every_catalogue_insert_solves_in_its_own_boss(F, key):
 
 
 def test_a_knurl_inside_the_printed_hole_loads_the_wall(F):
-    import dataclasses
     at, why = F.loaded_face(dataclasses.replace(I.insert(INSERT), outer_mm=4.1))
     assert at == 4.2 and "4.1 mm) are inside it" in why
+
+
+def test_loading_the_hole_s_wall_can_read_low_and_the_result_says_so(F, monkeypatch):
+    """The M3's crests are read, 4.72 mm. Take that away and the wall is loaded, 4.2 mm: in a thin boss, evenly turned, the
+    bond then reads low and its limit high, and a rigid pull the other way."""
+    real, thin = I.insert(INSERT), dict(boss_outside_mm=6.42, mesh_mm=1.2, corner_mm=0.3)
+    cases = (("torque", "uniform"), ("pull", "rigid"))
+    crests = [F.boss_study(INSERT, a, interface=b, amount=1.0, **thin) for a, b in cases]
+    monkeypatch.setattr(I, "insert", lambda key: dataclasses.replace(real, outer_mm=None))
+    wall = [F.boss_study(INSERT, a, interface=b, amount=1.0, **thin) for a, b in cases]
+    even, rigid = (w["values"]["bond_peak"] / c["values"]["bond_peak"] for w, c in zip(wall, crests))
+    assert 0.75 < even < 0.92 and 1.1 < rigid < 1.3
+    assert 1.05 < wall[0]["bond_limit"] / crests[0]["bond_limit"] < 4 / 3
+    for out in wall:
+        said = out["case"]["loaded_face"]
+        assert "a quarter low" in said and "bond_limit up to a third too high" in said and "from 3 % low" in said
+    assert crests[0]["case"]["loaded_face"] == "the knurl's crests"
+
+
+@pytest.mark.parametrize("load, interface", [("pull", "rigid"), ("torque", "uniform")])
+def test_the_bond_s_peak_is_where_it_says(F, load, interface):
+    """The bond worked again from the raw stress at that height above the insert's tip, by hand: the base is 3 mm, the floor
+    1.5 and the pocket 6.7, so the top is at 11.2 mm and the 5.7 mm insert's tip at 5.5. PLA's allowable is 25 MPa."""
+    out = F.boss_study(INSERT, load, interface=interface, **QUICK)
+    a, at = np.arange(720) * math.pi / 360, out["bond_peak_at_mm"]
+    r = 4.72 / 2 + 0.42
+    sig = out["study"].stress_at(np.c_[r * np.cos(a), r * np.sin(a), np.full(720, 5.5 + at)])
+    if interface == "rigid":                                      # solved for 0.01 mm of travel, not for the load
+        sig = sig * out["case"]["amount"] / out["study"].result["moves"][0]["force_n"][2]
+    bond = np.sqrt(np.maximum(sig[:, 2, 2], 0) ** 2 + 3 * (sig[:, 0, 2] ** 2 + sig[:, 1, 2] ** 2)) / 25.0
+    assert np.nanmean(bond) == pytest.approx(out["values"]["bond_peak"], rel=0.02)
+    assert -1.0 < at < 1.0                                        # beside the tip, where a pulled insert loads the most
+
+
+def test_a_corner_left_to_the_default_is_a_tenth_of_the_mesh(F):
+    boss, clamp = F.boss_study(INSERT, mesh_mm=1.2), F.clamp_study("M4", 6.0, mesh_mm=1.2)
+    for out, r, z in ((boss, 4.72 / 2, 5.5), (clamp, 8.64 / 2, 6.0)):
+        assert out["case"]["corner_mm"] == pytest.approx(0.12)
+        x = out["study"].points
+        ring = x[(np.abs(np.hypot(x[:, 0], x[:, 1]) - r) < 1e-3) & (np.abs(x[:, 2] - z) < 1e-6)]
+        assert 2 * math.pi * r / len(ring) == pytest.approx(0.12, rel=0.25)    # and the mesh has it there
+
+
+def test_a_section_that_does_not_carry_the_load_is_caught(F):
+    out = F.boss_study(INSERT, "pull", 100.0, **QUICK)
+    assert F.problems(out) == [] and out["equilibrium"]["section_carries"] == pytest.approx(100.0, rel=0.02)
+    for carried, seen in ((94.0, True), (106.0, True), (0.0, True), (96.0, False)):
+        said = F.problems({**out, "equilibrium": {**out["equilibrium"], "section_carries": carried}})
+        assert bool(said) == seen and all("boss's floor carries" in s for s in said)
 
 
 @pytest.mark.parametrize("bad, why", [
@@ -273,6 +337,42 @@ def test_the_mid_plate_squeeze_is_the_mean_over_the_washer_s_area(F, clamps):
     assert out["values"]["mid_plane_mpa"] == pytest.approx(-per_n * np.sum(zz * r) / np.sum(r), rel=0.005)
 
 
+def test_the_closed_forms_and_pressures_beside_the_clamp_by_hand(clamps):
+    """From the parts' own sizes, typed here: the washer's face is 8.64 mm across, on a 4.5 mm hole, or 7.38 + 0.3 mm round
+    the limiter; its tube is 5.15 by 6.95 mm of aluminium (69 GPa). PLA: 2060 MPa, and 78.06 MPa crushes it (2 is the margin)."""
+    ring = lambda do, di: math.pi / 4 * (do ** 2 - di ** 2)
+    none, flush, short = (clamps[n] for n in ("none", "flush", "short"))
+    assert none["closed_form"]["plate_column_kn_per_mm"] == pytest.approx(2.060 * ring(8.64, 4.5) / 6, rel=1e-6)
+    for out in (flush, short):
+        assert out["closed_form"]["plate_column_kn_per_mm"] == pytest.approx(2.060 * ring(8.64, 7.68) / 6, rel=1e-6)
+    tube = ring(6.95, 5.15)
+    assert flush["closed_form"]["limiter_kn_per_mm"] == pytest.approx(69 * tube / 6, rel=1e-6)
+    assert short["closed_form"]["limiter_kn_per_mm"] == pytest.approx(69 * tube / 5.85, rel=1e-6)
+    col = 2.060 * ring(8.64, 7.68)
+    assert flush["closed_form"]["plastic_share"]["column"] == pytest.approx(col / (col + 69 * tube), rel=1e-6)
+    # the limiter's wall carries what the plastic does not
+    assert flush["limiter_wall_mpa"] == pytest.approx(1600 * (1 - flush["values"]["plastic_share"]) / tube, rel=1e-6)
+    assert short["limiter_wall_mpa"] == 0 and none["limiter_wall_mpa"] is None
+    assert all(out["bearing_limit_mpa"] == pytest.approx(39.03) for out in clamps.values())
+
+
+def test_the_short_limiter_is_solved_at_its_own_length(clamps):
+    for name, long in (("flush", 6.0), ("short", 5.85)):
+        z = clamps[name]["limiter_study"].points[:, 2]
+        assert (z.min(), z.max()) == pytest.approx((0, long), abs=1e-6)
+        z = clamps[name]["study"].points[:, 2]
+        assert (z.min(), z.max()) == pytest.approx((0, 6.0), abs=1e-6)
+    k = [clamps[n]["values"]["limiter_stiffness_kn_per_mm"] for n in ("flush", "short")]
+    assert k[1] / k[0] == pytest.approx(6.0 / 5.85, rel=0.005)
+
+
+def test_a_plate_whose_middle_does_not_carry_the_clamp_is_caught(F, clamps):
+    out = clamps["none"]
+    for carried, seen in ((1500.0, True), (1700.0, True), (1540.0, False)):
+        said = F.problems({**out, "equilibrium": {**out["equilibrium"], "section_carries_n": carried}})
+        assert bool(said) == seen and all("plate's middle carries" in s for s in said)
+
+
 def test_a_missing_limiter_is_caught(F, clamps):
     planted = copy.copy(clamps["none"])                              # solved without one, reported as if it were there
     planted["case"] = {**planted["case"], "limiter": LIMITER}
@@ -330,6 +430,17 @@ def test_the_ladder_flags_what_does_not_settle(F):
             _ladder(F, (1.0, 1.0, 1.0), sizes)
 
 
+def test_a_lucky_small_step_does_not_shrink_the_error(F):
+    """Steps of 0.1 then 0.001 look as if nothing were left. A corner whose error falls as the size to the 0.4 would still
+    take steps of 2^-0.4 of the last one each, for ever: summed here one by one."""
+    left, step = 0.0, 0.001
+    for _ in range(200):
+        step *= 2 ** -0.4
+        left += step
+    got = _ladder(F, (1.0, 1.1, 1.101))["values"]["v"]
+    assert got["error"] == pytest.approx(left / 1.101, rel=1e-6) and got["error"] > 3 * 0.001 / 1.101
+
+
 @pytest.mark.parametrize("power", [0.45, 0.6, 1.0, 2.0])
 def test_the_ladder_s_error_covers_what_is_left(F, power):
     """Values that fall to 1 as the size to a power, a singular corner's 0.45 to a smooth solution's 2."""
@@ -363,6 +474,22 @@ def test_the_committed_run_adds_up_and_says_what_is_left(record):
 def test_the_committed_figure_is_the_record_s(record):
     r = subprocess.run([sys.executable, str(TOOL), "--check"], capture_output=True, text=True)
     assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_the_page_describes_the_figure_in_the_record_s_words(record):
+    """The alt text is the drawing's own title, and its numbers are worked out here from the record again."""
+    title = html.unescape(re.search(r"<title>(.*?)</title>", RECORD.with_suffix(".svg").read_text(encoding="utf-8")).group(1))
+    alt = re.search(r'<img src="../img/inserts/insert-fea\.svg" alt="([^"]*)"', page_text()).group(1)
+    assert html.unescape(alt) == title
+    c = {n: case["finest"] for n, case in record["cases"].items()}
+    share = lambda n: 100 * c[n]["values"]["plastic_share"]
+    assert share("clamp-none") == share("clamp-short") == 100
+    for said in (f"insert pulled ({c['pull-rigid']['case']['amount']:.0f} N)",
+                 f"turned ({c['torque-rigid']['case']['amount']:.2f} N·m)",
+                 f"clamp of {c['clamp-none']['case']['thickness_mm']:g} mm PLA",
+                 f"all {c['clamp-none']['case']['preload_n']:.0f} N with no limiter, {share('clamp-flush'):.1f} % beside a flush one",
+                 f"all of it again beside one {c['clamp-short']['case']['shortfall_mm']:g} mm short"):
+        assert said in alt
 
 
 # the page's table: label, case, number, decimals, scale. The second solver's column is test_insert_fea_axisymmetric.py's

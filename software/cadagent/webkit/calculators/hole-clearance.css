@@ -4,14 +4,14 @@
    overflows. The script sets data-theme (light or dark) and data-view (3d, or section where 3D cannot run). */
 @import url('../model/model.css');
 cad-hole-clearance{--hc-ink:#173d3c;--hc-muted:#526863;--hc-sage:#6f8a80;--hc-mist:#eef1e4;--hc-back:#fffdf5;--hc-peach:#ffe1cc;
-  --hc-rust:#b0340e;--hc-line:#c9d8ca;--hc-panel:396px;--hc-shape:640/300;display:block;box-sizing:border-box;margin:28px 0;
+  --hc-rust:#b0340e;--hc-line:#c9d8ca;--hc-panel:436px;--hc-shape:640/300;display:block;box-sizing:border-box;margin:28px 0;
   border:1px solid var(--hc-line);border-radius:16px;background:var(--hc-back);color:var(--hc-ink);overflow:hidden;
   font-size:14px;line-height:1.35;overflow-wrap:normal}
 cad-hole-clearance[data-theme=dark]{--hc-ink:#e6efe9;--hc-muted:#a8bcb5;--hc-sage:#86a499;--hc-mist:#21393a;--hc-back:#11201f;
   --hc-peach:#4b2b1d;--hc-rust:#ff9466;--hc-line:#355450}
 /* A phone shows one 320 x 300 view at a time; its still shows the "before" half, large enough to read. */
-@media(max-width:699.98px){cad-hole-clearance{--hc-panel:656px;--hc-shape:320/300}}
-@media(max-width:359.98px){cad-hole-clearance{--hc-panel:690px}}
+@media(max-width:699.98px){cad-hole-clearance{--hc-panel:708px;--hc-shape:320/300}}
+@media(max-width:359.98px){cad-hole-clearance{--hc-panel:756px}}
 cad-hole-clearance>img{display:block;width:100%;height:auto;aspect-ratio:var(--hc-shape);object-fit:cover;object-position:left;max-width:none;margin:0;border:0}
 cad-hole-clearance:not(:defined)::after{content:"The 3D view, the controls and the check's row load here with JavaScript. The figure above is the starting part.";
   display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:var(--hc-panel);padding:16px 24px;

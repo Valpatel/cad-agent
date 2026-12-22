@@ -98,6 +98,18 @@ export async function holeClearanceProblems(browser, base) {
       if (!await after.isChecked()) say('the arrow keys do not switch the build order');
       const left = await orange(demo);
       if (left) say(`with the hole cut last, ${left} orange pixels are left`);
+      // taken out of the page and put back, the 3D view shows the part the controls describe, not the one it started with
+      const back = await demo.evaluate(async d => {
+        const next = d.nextSibling, parent = d.parentNode, model = d.querySelector('cad-model');
+        d.remove();
+        await new Promise(done => setTimeout(done));
+        parent.insertBefore(d, next);
+        await model.ready;
+        await new Promise(done => setTimeout(done));
+        return model.dataset.state;
+      });
+      const returned = back === 'ready' ? await orange(demo) : NaN;
+      if (returned !== 0) say(`put back in the page with the hole cut last, the 3D view is ${back} and shows ${returned} orange pixels`);
       const calm = await look();
       // reached by keyboard: a part the check passes with the rib in its countersink (M3, 1.75 mm; the slider ends on it)
       await demo.evaluate(d => { for (const [k, v] of Object.entries({ order: 'before', screw: 'M3', offset: '1', overlap: '1.5' })) d.setAttribute(k, v); });

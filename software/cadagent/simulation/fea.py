@@ -1483,6 +1483,7 @@ class Study:
         u = self._solve(K, f, D, ib) if set_u is None else set_u + self._solve(K, f - K @ set_u, D, ib)
         self._held_force = np.zeros(K.shape[0])          # what holds or moves the faces pushes on the part with, N
         self._held_force[D] = (K @ u - f)[D]
+        self._load = f                                   # the applied loads, N per degree of freedom
         self._m, self._ib, self._u = m, ib, u
         self._torque_centroids = centroids               # the viewer draws each torque about the axis actually used
 

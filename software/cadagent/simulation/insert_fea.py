@@ -53,7 +53,7 @@ SLOWEST = 0.4                        # the least power of the corner's element s
                                      # insert's stiffness showed about 0.6 in a half section and 0.4 in the solid mesh
 CORNER = 0.1                         # the element at the corner the load enters at, as a share of mesh_mm
 _TRAVEL_MM, _TURN_RAD = 0.01, 0.001  # the rigid interface's unit move; the answer is linear and scaled to the load
-_ANGLES = 24                         # samples round the axis
+_ANGLES, _MAP_ANGLES = 96, 24         # samples round the axis: enough to average the elements' scatter, fewer for the map
 LIMITS = (
     "the knurl is an interface (the cylinder at its crests), not modelled teeth: the melt's bond and the interlock are "
     "not in it, so it gives no pull-out strength",
@@ -66,13 +66,13 @@ LIMITS = (
 
 # ----------------------------------------------------------------------------- reading a solved study round its axis
 
-def ring_stress(st: Study, r_mm: Sequence[float], z_mm: Sequence[float]) -> np.ndarray:
+def ring_stress(st: Study, r_mm: Sequence[float], z_mm: Sequence[float], angles: int = _ANGLES) -> np.ndarray:
     """(n, angles, 3, 3): the stress at each (r, z) round the z axis, in cylindrical axes (r, theta, z), MPa."""
     r, z = np.broadcast_arrays(np.asarray(r_mm, float), np.asarray(z_mm, float))
-    a = (np.arange(_ANGLES) + 0.5) * 2 * math.pi / _ANGLES
-    c, s, o = np.cos(a), np.sin(a), np.zeros(_ANGLES)
-    at = np.stack([r[:, None] * c, r[:, None] * s, np.repeat(z[:, None], _ANGLES, axis=1)], axis=-1)
-    sig = st.stress_at(at.reshape(-1, 3)).reshape(len(r), _ANGLES, 3, 3)
+    a = (np.arange(angles) + 0.5) * 2 * math.pi / angles
+    c, s, o = np.cos(a), np.sin(a), np.zeros(angles)
+    at = np.stack([r[:, None] * c, r[:, None] * s, np.repeat(z[:, None], angles, axis=1)], axis=-1)
+    sig = st.stress_at(at.reshape(-1, 3)).reshape(len(r), angles, 3, 3)
     Q = np.stack([np.stack([c, s, o]), np.stack([-s, c, o]), np.stack([o, o, o + 1])]).transpose(2, 0, 1)
     return np.einsum("aij,najk,alk->nail", Q, sig, Q)
 
@@ -246,10 +246,8 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
         k = F / got
         travel = k * (_TRAVEL_MM if load == "pull" else _TURN_RAD)
     else:
-        k, n = 1.0, np.unique(np.concatenate([st.face_tris[t] for t in st.select(knurl)]))
-        x, u = st.points[n], st.disp[:, n].T
-        travel = float(u[:, 2].mean() if load == "pull" else np.mean(
-            (x[:, 0] * u[:, 1] - x[:, 1] * u[:, 0]) / (x[:, 0] ** 2 + x[:, 1] ** 2)))
+        # the wall's mean travel over its area, from the work the load does: a mean over nodes would lean to the fine corner
+        k, travel = 1.0, float(st._load @ st._u) / (F if load == "pull" else 1000 * F)
     base = st.reaction(plane_at(2, 0.0))
     net_f, net_m = (np.asarray(base[q]) * k for q in ("force_n", "moment_nm"))
 
@@ -305,7 +303,7 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
     if map_mm:
         r, zz, inside = _boss_map(d, map_mm)
         u = np.full(r.shape, np.nan)
-        u[inside] = _bond(ring_stress(st, r[inside], zz[inside]) * k, mat)
+        u[inside] = _bond(ring_stress(st, r[inside], zz[inside], _MAP_ANGLES) * k, mat)
         out["map"] = {"step_mm": map_mm, "bond": u}
     return out
 
@@ -416,7 +414,7 @@ def clamp_study(thread: str = "M4", thickness_mm: float = 6.0, preload_n: float 
     if map_mm:
         r, z = np.meshgrid(np.arange(map_mm / 2, outside_mm / 2, map_mm), np.arange(map_mm / 2, t, map_mm))
         inside, v = r > hole / 2, np.full(r.shape, np.nan)
-        v[inside] = -np.nanmean(ring_stress(st, r[inside], z[inside]), axis=1)[:, 2, 2] * k
+        v[inside] = -np.nanmean(ring_stress(st, r[inside], z[inside], _MAP_ANGLES), axis=1)[:, 2, 2] * k
         out["map"] = {"step_mm": map_mm, "squeeze_mpa": v}
     return out
 

@@ -196,25 +196,66 @@ async function checkReadyBeforeFrame(browser, siteUrl, releaseBody) {
   }
 }
 
-// The design stress is 5 MPa; the only triangle shows 4, as when the peak is inside the material.
-const readsLow = structuredClone(fixture);
-readsLow.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([4]).buffer).toString('base64');
+const bytes = values => ({ dtype: 'uint8', shape: [values.length], b64: Buffer.from(values).toString('base64') });
 
-// A lightly loaded part: the export rounds its design stress up to 0.001 MPa, past the triangle that shows it.
-const rounded = structuredClone(fixture);
-rounded.failure.design_stress_mpa = 1.153;
-rounded.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([1.152592]).buffer).toString('base64');
+/** The same case with these flags per vertex (4: only support elements meet there) and on its triangle (1: support). */
+function flagged(copy, vertices, triangle, hotSpots = copy.hot_spots) {
+  copy.surface.flags = bytes(vertices);
+  copy.surface.tri_flags = bytes([triangle]);
+  copy.hot_spots = hotSpots;
+  return copy;
+}
 
-/** The viewer says that its surface reads low when no checked triangle shows the design stress, and only then. */
+/** The fixture with the highest checked vertex and triangle at these stresses (MPa), and these failure fields. */
+function stressed(vertex, triangle, failure = {}) {
+  const copy = structuredClone(fixture);
+  copy.surface.von_mises.b64 = Buffer.from(new Float32Array([0, 1, 2].map(i => vertex * (i + 1) / 3)).buffer).toString('base64');
+  copy.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([triangle]).buffer).toString('base64');
+  Object.assign(copy.failure, failure);
+  return copy;
+}
+
+const insideNote = 'The colours, the black mark and the element values read low: the design stress is inside the material.';
+const coloursNote = 'The colours read low: the design stress is inside the material. The black mark and the element values show it.';
+const besideNote = 'The black mark and the element values read low: the design stress is beside a support patch';
+const uncheckedNote = 'and the element values are not checked: every surface element touches a support patch.';
+// [case, the start of its note or null, the row with the highest element value or null]; the design stress is 5 MPa
+const surfaceCases = {
+  '/shown-fixture.json': [stressed(5, 5, { reads_low: [] }), null, null],
+  '/inside-fixture.json': [stressed(3, 4, { reads_low: ['colours', 'elements'] }), insideNote, '4.0'],
+  '/beside-fixture.json': [stressed(5, 4, { reads_low: ['elements'] }), `${besideNote}.`, '4.0'],
+  '/colours-fixture.json': [stressed(3, 5, { reads_low: ['colours'] }), coloursNote, null],
+  // a thin pad between two patches: nothing is checked, and it has no hot spots
+  '/unchecked-fixture.json': [flagged(stressed(5, 5, { reads_low: ['colours', 'elements'] }), [4, 4, 4], 1, []),
+    `The colours, the black mark ${uncheckedNote}`, 'none'],
+  '/old-unchecked-fixture.json': [flagged(stressed(5, 5), [4, 4, 4], 1, []), `The colours, the black mark ${uncheckedNote}`, 'none'],
+  '/covered-fixture.json': [flagged(stressed(3, 5, { reads_low: ['colours', 'elements'] }), [4, 4, 0], 1),
+    `The black mark ${uncheckedNote} The colours read low: the design stress is inside the material.`, 'none'],
+  // a clamp's vertex is capped at the design stress: it does not show the peak
+  '/old-clamped-fixture.json': [flagged(stressed(5, 4), [0, 0, 4], 0), insideNote, '4.0'],
+  // older exports do not say what reads low
+  '/old-fixture.json': [stressed(5, 4), `${besideNote}, or an older cad-agent exported this case.`, '4.0'],
+  '/old-inside-fixture.json': [stressed(3, 4), insideNote, '4.0'],
+  // a lightly loaded part: an older export rounds its design stress up to 0.001 MPa, past what shows it
+  '/rounded-fixture.json': [stressed(1.152592, 1.152592, { design_stress_mpa: 1.153 }), null, null],
+  // a very lightly loaded part whose peak is hidden: the gap is within that rounding, and the export says so
+  '/faint-fixture.json': [stressed(0.004, 0.0036, { design_stress_mpa: 0.004, reads_low: ['elements'] }), `${besideNote}.`, '0.0036'],
+};
+
+/** The viewer names what misses the design stress, gives the highest element value when that misses it, and else is silent. */
 async function checkSurfaceNote(browser, siteUrl) {
   const page = await browser.newPage();
   try {
-    for (const [file, low] of [['/fixture.json', false], ['/rounded-fixture.json', false], ['/low-fixture.json', true]]) {
+    for (const [file, [data, words, value]] of Object.entries(surfaceCases)) {
       await openFixture(page, siteUrl, file, () => {});
       const panel = await page.locator('#panel').textContent();
-      assert.equal(await page.locator('.fea-reads-low').count(), low ? 1 : 0, file);
-      assert.equal(/highest stress on the surface\s*4\.0 MPa/.test(panel), low, file);
-      if (low) assert.ok(await page.locator('.fea-reads-low').isVisible());
+      const note = page.locator('.fea-reads-low');
+      assert.equal(await note.count(), words ? 1 : 0, file);
+      if (words) {
+        assert.ok(await note.isVisible(), file);
+        assert.equal(await note.textContent(), `${words} Use the design stress${data.hot_spots.length ? ' and the hot spots' : ''}.`, file);
+      }
+      assert.equal(panel.match(/highest element value on the surface\s*(?:([\d.]+) MPa|(none) checked)/)?.slice(1).find(Boolean) ?? null, value, file);
     }
   } finally {
     await page.close();
@@ -224,9 +265,8 @@ async function checkSurfaceNote(browser, siteUrl) {
 progress(null, 'starting fixture server');
 const heldBody = Promise.withResolvers();
 const site=await serveWebkit(new Map([
+  ...Object.entries(surfaceCases).map(([file, [data]]) => [file, (_req, res) => res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(data))]),
   ['/fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(fixture))],
-  ['/rounded-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(rounded))],
-  ['/low-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(readsLow))],
   ['/stalled-fixture.json', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.write('{');

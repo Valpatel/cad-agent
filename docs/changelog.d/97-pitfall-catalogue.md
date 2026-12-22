@@ -10,5 +10,5 @@
   floating parts, moving parts that collide, and contents through a wall (#97).
 
 **Projects must change**
-- Review a signed-off section again after its packet is next rendered: the packet's instructions changed, and a sign-off is
-  bound to them. Until then the sign-off stands; after it, the section reads `gated`, stale on `checklist` (#97).
+- Go over a reviewed or signed-off section again after its packet is next rendered: the packet's instructions changed, and a review
+  is bound to them. Until then its result stands; after it, the section reads `gated`, stale on `checklist` (#97).

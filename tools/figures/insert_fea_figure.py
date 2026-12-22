@@ -229,7 +229,7 @@ def clamp_panel(rec: Dict[str, Any], name: str, title: str, x: float, top: float
     u += [B.line(cx, top - 34, cx, top - 18, "pullarrow"), B.poly([(cx, top - 11), (cx - 6, top - 21), (cx + 6, top - 21)], "tip")]
     u.append(B.rect(cx - 130, bottom, 260, 7, "metal"))
     y = bottom + 26
-    lines = [f"the plastic carries {v['plastic_share'] * 100:.0f} % of {c['preload_n']:.0f} N",
+    lines = [f"the plastic carries {v['plastic_share'] * 100:.3g} % of {c['preload_n']:.0f} N",
              f"pressure under the washer: {f['bearing_mpa']:.0f} MPa (allowed {f['bearing_limit_mpa']:.0f})"]
     return u + [B.text(x, y + 16 * j, s, "small") for j, s in enumerate(lines)]
 
@@ -241,7 +241,7 @@ def draw(rec: Dict[str, Any]) -> str:
     title = (f"Finite-element run: an M3 insert pulled ({pull['case']['amount']:.0f} N) and turned "
              f"({r['torque-rigid']['finest']['case']['amount']:.2f} N·m) in a PLA boss, and an M4 clamp of 6 mm PLA: the "
              f"plastic carries all {none['case']['preload_n']:.0f} N with no limiter, "
-             f"{flush['values']['plastic_share'] * 100:.0f} % beside a flush one, and all of it again beside one {tol:g} mm short")
+             f"{flush['values']['plastic_share'] * 100:.3g} % beside a flush one, and all of it again beside one {tol:g} mm short")
     body: List[str] = []
     body += boss_panel(rec, 24, 84, k, "Pulled")
     body += boss_panel(rec, 326, 84, k, "Turned")

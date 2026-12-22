@@ -271,8 +271,14 @@ fea.ladder(lambda c: fea.boss_study(load="torque", corner_mm=c), (0.3, 0.15, 0.0
 loads the printed hole's wall over the insert's length instead, and `case["loaded_face"]` says so. The plastic solved is
 always the filament's own data-sheet row, and a filament without one is refused.
 
-**Loading the hole's wall is not always the safe side.** The real crests sit further out. The second solver below did
-both, for M3, M4, M5 and M8 inserts with crests 0.4 to 0.8 mm wider than the hole, in PLA and PETG, pulled and turned.
+**Loading the hole's wall is not always the safe side.** The real crests sit further out. In the bosses checked, the
+layer bond read as low as 0.7 times its value at the crests, so `bond_limit` can be up to 43 % too high. In a thinner
+boss it can be worse, and the result says when yours is.
+
+<details>
+<summary>How far each number moves when the knurl was not read</summary>
+
+The second solver below did both, for M3, M4, M5 and M8 inserts with crests 0.4 to 0.8 mm wider than the hole, in PLA and PETG, pulled and turned.
 The bosses ran from two printed lines of wall outside the crests to as wide as makes a difference. Each number is the
 wall's over the crests':
 
@@ -283,7 +289,9 @@ wall's over the crests':
 
 The bond reads lowest in the thinnest wall, turned, and highest in a wide boss. At the recommended boss diameter the
 evenly loaded bond of the M4 and the M8 was at most 8 % low. Leave that much more margin on `bond_limit` where the
-knurl was not read. In a boss thinner than that range the bond can read lower still, and the result says when yours is.
+knurl was not read. In a boss thinner than that range the bond can read lower still.
+
+</details>
 
 **What it is not.** The knurl is an interface, a cylinder at its crests, not modelled teeth. The run therefore solves
 two extremes of how the load enters: a rigid insert, and a load spread evenly. Creep is not modelled, and a held clamp in plastic

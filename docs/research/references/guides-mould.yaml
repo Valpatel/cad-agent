@@ -1325,12 +1325,15 @@ sources:
     sources: 2
   claims:
   - text: A boss's wall 40 to 60 percent of the wall it rises from; ribs or gussets rather than a thicker wall
+    status: encoded
+    evidence: '2026-11-04: read on the page. No second source states the 40 percent'
+    rules:
+    - im-boss-wall-protolabs
+  - text: 60 percent of the nominal wall is the upper end for a boss's wall
     status: corroborated
     evidence: '2026-11-04: read on the page. RapidDirect gives about 60 percent of the nominal wall'
     corroborated_by:
     - rapiddirect-screw-boss-design-injection-molding
-    rules:
-    - im-boss-wall-protolabs
   summary: 'Boss design advice: tie bosses to walls with ribs rather than thick solid sections; rib-to-wall ratio 40-60%.'
 - id: protolabs-living-hinge
   extends: true

@@ -732,8 +732,7 @@ rules:
     units: count
     applies: LulzBot; more perimeters hold more
     source: lulzbot-tips-and-tricks-heat-set-inserts
-    confidence: {level: medium, estimate: 0.7, sources: [lulzbot-tips-and-tricks-heat-set-inserts, prusa-modeling-for-3dp],
-                 tests: []}
+    confidence: {level: low, estimate: 0.4, sources: [lulzbot-tips-and-tricks-heat-set-inserts], tests: []}
     status: read
     verified: 2026-11-04
     note: Sources differ on the count. LulzBot asks two or more, SPIROL at least the metric size (M3 three, M6 six,
@@ -4818,8 +4817,7 @@ rules:
     units: mm
     applies: wall is the wall the boss rises from; add gussets rather than thicken
     source: protolabs-im-bosses
-    confidence: {level: medium, estimate: 0.7, sources: [protolabs-im-bosses, rapiddirect-screw-boss-design-injection-molding],
-                 tests: []}
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-im-bosses], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-wall-fictiv

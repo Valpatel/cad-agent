@@ -1069,13 +1069,16 @@ sources:
   verified: '2026-11-04: opened the page (2017-04-17); read it whole: installation with a soldering iron at the printing temperature
     and the design tips.'
   claims:
-  - text: Set the wall round the insert to a whole multiple of the extrusion width so it prints as solid perimeters; two or
-      more perimeters
+  - text: Set the wall round the insert to a whole multiple of the extrusion width so it prints as solid perimeters
     status: encoded
-    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as fdm-insert-wall-perimeters-lulzbot,
-      boss_design''s solid outside and check_joint''s boss perimeters row'
+    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as
+      boss_design''s solid outside'
     corroborated_by:
     - prusa-modeling-for-3dp
+  - text: Two or more perimeters round the insert
+    status: encoded
+    evidence: '2026-11-04: read on the page. Encoded as fdm-insert-wall-perimeters-lulzbot and check_joint''s boss perimeters
+      row. Prusa''s guide states no minimum (read 2026-12-22)'
     rules:
     - fdm-insert-wall-perimeters-lulzbot
   - text: A chamfered edge on the hole leaves room for the melt

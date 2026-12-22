@@ -95,7 +95,8 @@ def test_an_inconsistent_rule_fails(reg, change, says):
 @pytest.mark.parametrize("rule_id, other, says", [
     ("fdm-insert-iron-temp-cnckitchen", "ruthex", "is conflicting"),             # ruthex agrees on the blind depth only
     ("fdm-insert-contours-padt", "spirol-3dp", "no claim that names"),           # agrees on "several", not four to six
-    ("fdm-insert-wall-perimeters-lulzbot", "cnck-2019", "does not name them"),
+    ("fdm-insert-wall-perimeters-lulzbot", "prusa-modeling-for-3dp", "does not name them"),   # whole perimeters, no minimum
+    ("im-boss-wall-protolabs", "rapiddirect-screw-boss-design-injection-molding", "does not name them"),   # 60 % only, not 40
 ])
 def test_a_second_source_counts_only_for_the_rule_s_own_claim(reg, rule_id, other, says):
     r = rule(rule_id)
@@ -114,6 +115,9 @@ def test_a_claim_that_turns_conflicting_stops_supporting_its_rule():
     claim["status"] = "conflicting"
     assert C.rule_confidence(r, reg)["level"] == "low"
     assert "conflicting" in " ".join(C.rule_problems(r, reg))
+    # Another claim that names the rule and is corroborated does not outweigh the conflict.
+    reg.resolve(r["source"]).data["claims"].append({**claim, "status": "corroborated"})
+    assert C.rule_confidence(r, reg)["level"] == "low"
 
 
 @pytest.mark.parametrize("change, says", [

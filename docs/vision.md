@@ -233,6 +233,8 @@ How a level is set, checked by `python -m cadagent.review.confidence` and `tests
 - **A second source counts only for the rule's own claim:** the claim in the registry names the rule (`rules`) and the
   second source (`corroborated_by`). A claim marked `conflicting` takes no second source. A test may still reproduce it,
   so such a rule can be `medium`.
+- **A second source must state the whole rule:** both ends of a range, or every part. One that gives only the upper end
+  does not raise it.
 - **A tool's level is a person's judgement**, with its `basis` in a sentence. The check refuses a level above what the
   sources and tests allow.
 - **What the check cannot see:** whether a claim names the right rule, whether the second source states the same number,

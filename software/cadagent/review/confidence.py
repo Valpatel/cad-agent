@@ -16,7 +16,7 @@ wrong; the field may say unknown but may not be missing.
 **A rule's level is derived**, with the ladder of :func:`cadagent.review.references.confidence`, so it cannot drift from
 the registry; and since every rule is about a physical part, ``high`` also needs a source in the ``measured`` class. A
 person adds only the evidence that belongs to that rule: its tests, and after its own source any record that states the
-same number. That record counts only when the registry lists it under the claim the rule encodes: a claim of the rule's
+same number: every one of them, for a range or a rule in two parts. That record counts only when the registry lists it under the claim the rule encodes: a claim of the rule's
 source that names the rule in ``claims[].rules``, has the record in ``corroborated_by`` and is not ``conflicting``. So a
 rule can rate below its source: a source's best claim does not vouch for every number on its page.
 

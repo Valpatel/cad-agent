@@ -28,8 +28,8 @@ const fail = (where, what) => problems.push(`${where}: ${what}`);
 // `forced`: 'active' emulates forced colours (Windows High Contrast and the like).
 // `trace`: keep a navigation trail (main-frame navigations, load events, the page's own history writes and clicks),
 // written out only by `evidence` when a step fails (#754).
-async function open(route, { width = 1366, height = 900, js = true, motion = 'no-preference', block = null, init = null, fails = null, forced = 'none', color = 'light', trace = false, expected503 = null, where = 'Catalogue open' } = {}) {
-  const context = await browser.newContext({ viewport: { width, height }, javaScriptEnabled: js, reducedMotion: motion, forcedColors: forced, colorScheme: color });
+async function open(route, { width = 1366, height = 900, js = true, motion = 'no-preference', block = null, init = null, fails = null, forced = 'none', color = 'light', trace = false, touch = false, expected503 = null, where = 'Catalogue open' } = {}) {
+  const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch, javaScriptEnabled: js, reducedMotion: motion, forcedColors: forced, colorScheme: color });
   const page = await context.newPage();
   const seen = [];
   const expectedUnavailable = url => expected503 && url === base + expected503;
@@ -309,6 +309,50 @@ async function detailsChecks(){
   }finally{await done();}
  }
 }
+// A link to a command's recorded run lands on that command. The page has some 70 code blocks, so anything their copy
+// buttons add to the height moves every later heading after the browser has gone to it. The last ones move most.
+async function runLinkChecks(){
+ const local=url=>{const u=new URL(url);return u.pathname+u.hash;};
+ const html=await readFile(path.join(dir,'docs/command-runs.html'),'utf8');
+ const runs=catalog.items.filter(i=>i.run&&new URL(i.run).pathname==='/docs/command-runs').map(i=>({id:i.id,to:local(i.run),at:html.indexOf(`id="${new URL(i.run).hash.slice(1)}"`)})).sort((a,b)=>a.at-b.at);
+ assert.ok(runs.length>8&&runs.every(r=>r.at>0),'the page has the runs the catalogue links to');
+ const late=[runs[runs.length>>1],...runs.slice(-3)];
+ const landed=async(page,where)=>{
+  await page.waitForFunction(()=>{const all=[...document.querySelectorAll('cad-copy')];return all.length&&all.every(e=>e.querySelector(':scope > .cad-copy-btn'));});
+  const seen=await page.evaluate(async()=>{
+   await document.fonts.ready;
+   const target=document.getElementById(decodeURIComponent(location.hash.slice(1))),frame=()=>new Promise(requestAnimationFrame);
+   // Still for 20 frames: a smooth scroll and the buttons' own measuring are over.
+   for(let still=0,last=NaN,n=0;still<20&&n<600;n++){await frame();const y=target.getBoundingClientRect().top;still=Math.abs(y-last)<.1?still+1:0;last=y;}
+   return{top:target.getBoundingClientRect().top,want:parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),header:document.querySelector('.site-header').getBoundingClientRect().bottom};
+  });
+  if(Math.abs(seen.top-seen.want)>2||seen.top<seen.header)fail('run link',`${where} is ${seen.top.toFixed(0)} px from the top, not ${seen.want} (header ends at ${seen.header.toFixed(0)})`);
+ };
+ for(const view of [{width:1366},{width:390,touch:true}]){
+  for(const {to} of late){
+   const {page,done}=await open(to,view);try{await landed(page,`${to} opened at ${view.width}px`);}finally{await done();}
+  }
+  for(const {id,to} of late.slice(-2)){
+   const {page,done}=await open('/explore?q='+id.replace(/^tool-/,''),view);try{
+    const host=page.locator(`details[data-catalogue-id="${id}"]`);await host.locator('summary').click();
+    const link=host.getByRole('link',{name:'See a recorded run'});await link.waitFor();await link.focus();
+    await Promise.all([page.waitForURL(base+to),page.keyboard.press('Enter')]);
+    await landed(page,`${to} followed from ${id} at ${view.width}px`);
+   }finally{await done();}
+  }
+  // The cause itself: a page is as tall before its copy buttons as with them.
+  for(const route of ['/docs/command-runs','/docs/toolkit','/']){
+   const tall=[];
+   for(const block of ['/kit/documents/copy.js',null]){
+    const {page,done}=await open(route,{...view,block});try{
+     if(!block)await page.locator('cad-copy > .cad-copy-btn').first().waitFor();
+     tall.push(await page.evaluate(()=>document.fonts.ready.then(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(document.documentElement.scrollHeight)))))));
+    }finally{await done();}
+   }
+   if(Math.abs(tall[1]-tall[0])>2)fail('copy buttons',`${route} at ${view.width}px grows from ${tall[0]} to ${tall[1]} px when they load`);
+  }
+ }
+}
 async function readerChecks(){
  for(const width of [390,1366])for(const color of ['light','dark']){
   const {page,done}=await open('/docs/toolkit',{width,color});try{
@@ -374,7 +418,7 @@ async function catalogueNavigationControl() {
   assert.equal(record.server.coversWindow, true);
   assert.equal(record.server.matchingCount, 0);
 }
-try{await sharedDiscoveryChecks();await legacyChecks();await lifecycleChecks();await interactionChecks();await detailsChecks();await readerChecks();await outlineThemeChecks();await toolkitBrowserChecks({open,fail,engine:engine.name()});await catalogueNavigationControl();}
+try{await sharedDiscoveryChecks();await legacyChecks();await lifecycleChecks();await interactionChecks();await detailsChecks();await runLinkChecks();await readerChecks();await outlineThemeChecks();await toolkitBrowserChecks({open,fail,engine:engine.name()});await catalogueNavigationControl();}
 catch(error){
  // A browser that died takes every later step with it: one named finding, and the run still fails below (#889).
  if(!browser.isConnected())fail('Catalogue browser',`the browser closed before the run finished: ${String(error?.message??error).split('\n')[0]}`);

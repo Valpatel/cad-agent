@@ -293,7 +293,18 @@ cad-gallery{--cad-gallery-muted:var(--faint);--cad-gallery-chip-bg:var(--soft-3)
 :root[data-theme=dark] .cad-diagram[data-theme-only=light]{display:none}:root[data-theme=dark] .cad-diagram[data-theme-only=dark]{display:block}
 /* body: kit/documents/diagrams.css loads after this file, and its rule has the same specificity */
 body .cad-diagram[data-theme=dark]{position:relative;background:var(--card);border-color:var(--line-2)}
-cad-copy{--cad-copy-font:var(--font);--cad-copy-fg:var(--ink);--cad-copy-bg:var(--cream);--cad-copy-border:var(--line-3);--cad-copy-focus:var(--orange);--cad-copy-warn-bg:var(--peach-2);margin:16px 0}
+cad-copy{--cad-copy-font:var(--font);--cad-copy-fg:var(--ink);--cad-copy-bg:var(--cream);--cad-copy-border:var(--line-3);--cad-copy-focus:var(--orange);--cad-copy-warn-bg:var(--peach-2);margin:16px 0;
+  display:block;--cad-copy-room-x:127px;--cad-copy-room-y:39px}
+@media(pointer:coarse){cad-copy{--cad-copy-room-x:140px;--cad-copy-room-y:57px}}
+.use-card .agent-copy{--cad-copy-room-x:149px;--cad-copy-room-y:46px}
+/* The height a block will have once kit/documents/copy.js has added its button, so the page does not grow under a
+   reader who followed a link to an #anchor: the same outer box, and the same strip above code that scrolls sideways.
+   --cols is the block's longest line in characters (the build writes it); .546em is a wide guess at one character
+   (.62em of code's .88em), and the percentage is the block's own width. The room is what copy.js measures. */
+cad-copy>pre{padding-right:var(--cad-copy-room-x);
+  padding-top:clamp(18px,(var(--cols,0)*.546em + 20px + var(--cad-copy-room-x) - 100%)*999,var(--cad-copy-room-y))}
+@media(max-width:600px){cad-copy>pre{padding-top:var(--cad-copy-room-y);padding-right:1em}}
+@media(scripting:none){cad-copy>pre{padding:18px 20px}}
 /* Text and its background switch together: interpolating light and dark colours crosses unreadable mid-tones. */
 cad-copy>.cad-copy-btn{transition:border-color .15s}
 cad-nav input::placeholder{color:var(--faint);opacity:1}

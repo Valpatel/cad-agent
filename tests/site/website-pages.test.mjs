@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createPublication, pageSection, publicPath, requiredSources, selectPages, sourceSpec, validateRedirects } from '../../tools/site/publication.mjs';
-import { CARDS_MIN, FOLD_LINES, FOLD_ROWS, fold, pagePlacer, sectionCards } from '../../tools/site/compiler/site-pages.mjs';
+import { CARDS_MIN, FOLD_LINES, FOLD_ROWS, codeColumns, fold, pagePlacer, sectionCards } from '../../tools/site/compiler/site-pages.mjs';
 
 const PNG = Buffer.from('89504e470d0a1a0a0000000d49484452000002800000019008060000', 'hex');   // 640 x 400
 const base = {
@@ -128,6 +128,17 @@ test('a tile linking a heading on another page is checked once every page is pla
   assert.throws(() => place.checkLinks(f => pages[f]), /docs\/a\.md band\[1\]: no heading with id nope on docs\/b\.md/);
   pages['docs/b.md'] += '<h3 id="nope">Nope</h3>';
   place.checkLinks(f => pages[f]);
+});
+
+test('each code block carries its longest line, counted as a reader sees it', () => {
+  const block = code => `<cad-copy><pre><code class="language-bash">${code}</code></pre></cad-copy>`;
+  const cols = code => +codeColumns(block(code)).match(/^<cad-copy style="--cols:(\d+)"><pre><code class="language-bash">/)[1];
+  assert.equal(cols('ab\nabcd\n'), 4);
+  assert.equal(cols('a &lt; b &#39;'), 7, 'an entity is one character');
+  assert.equal(cols('<b>ab</b> …'), 4, 'markup is none');
+  assert.equal(cols('\tx'), 9, 'a tab is up to eight');
+  assert.equal(codeColumns(block('a$&b\n')).replace(/ style="[^"]*"/, ''), block('a$&b\n'), 'the code is unchanged');
+  assert.equal(codeColumns('<pre><code class="language-mermaid">a</code></pre>'), '<pre><code class="language-mermaid">a</code></pre>');
 });
 
 test('long tables and code blocks fold, with a summary of what is inside; short ones stay open', () => {

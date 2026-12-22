@@ -95,7 +95,7 @@ test('code samples keep their text, and every code block has a copy button', asy
   const dossier = await readFile(path.join(out, 'docs/dossier.html'), 'utf8');
   assert.match(dossier, /onto=None/, 'the sanitizer ate text inside code');
   const toolkit = await readFile(path.join(out, 'docs/toolkit.html'), 'utf8');
-  const pres = (toolkit.match(/<pre>/g) || []).length, wrapped = (toolkit.match(/<cad-copy><pre>/g) || []).length;
+  const pres = (toolkit.match(/<pre>/g) || []).length, wrapped = (toolkit.match(/<cad-copy style="--cols:\d+"><pre>/g) || []).length;
   const diagrams = (toolkit.match(/<pre><code class="language-mermaid">/g) || []).length;
   assert.ok(pres > 3 && wrapped === pres - diagrams, `${wrapped} of ${pres} code blocks have a copy button`);
   assert.match(await readFile(path.join(out, 'index.html'), 'utf8'), /<cad-copy class="agent-copy"[^>]*><pre class="agent-box"/);

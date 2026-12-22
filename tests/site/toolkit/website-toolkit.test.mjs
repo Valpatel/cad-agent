@@ -4,13 +4,12 @@ import assert from 'node:assert/strict';
 import {existsSync, readFileSync, statSync} from 'node:fs';
 import path from 'node:path';
 import {execFileSync} from 'node:child_process';
-import {createHash} from 'node:crypto';
 import {SCADA_INPUTS, TOOLKIT_ROUTES, scadaToolkitModel, toolkitPages, toolkitFullText, toolkitCapabilities, buildGuideCaptionMissing, BUILD_GUIDE_PHRASES} from '../../../tools/site/compiler/site-toolkit.mjs';
 import {YAML} from '../npm-context.mjs';
 import {matchesToolkitCard} from '../../../tools/site/assets/toolkit.js';
 import {sourceLicenseResolver} from '../../../tools/site/compiler/site-catalog.mjs';
 
-import {checkManifoldSource, hostedStepCheck, hostedStepControls, manifoldGeometryMismatches, manifoldRecordMismatches} from './toolkit-examples-browser.mjs';
+import {checkManifoldSource, hostedStepCheck, manifoldGeometryMismatches, manifoldRecordMismatches, plantedProblem} from './toolkit-examples-browser.mjs';
 
 test('original STEP reports the failed measurements independently', () => {
   const reference = { format: 'STEP', triangles: 9518, bounds: [114.300003, 114.197014, 83.184998] };
@@ -148,42 +147,22 @@ test('a closed page, context or browser and any other error each fail once, with
   }
 });
 
-test('what a planted control does not explain is reported as a real reader failure, and only that', async () => {
-  const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
-    .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
-  const input = { bytes: wrong.length, sha256: createHash('sha256').update(wrong).digest('hex') };   // the changed bytes did arrive
-  const run = async (evidence, options) => {
-    const found = [];
-    await hostedStepControls(async () => {
-      const page = Object.assign(new EventEmitter(), {
-        url: () => 'https://example.test/toolkit', mainFrame: () => ({}), route: async () => {}, close: async () => {},
-        locator: () => ({
-          getByRole: () => ({ getAttribute: async () => '/web/toolkit/pump-manifold.step' }),
-          locator: () => ({ getAttribute: async () => '/kit/files/file-viewer.html' }),
-        }),
-        goto: async () => ({ headerValue: async () => "script-src 'wasm-unsafe-eval'" }),
-        waitForFunction: async () => {},
-        evaluate: async () => ({ state: 'error', message: 'controlled failure', evidence }),
-      });
-      return { page, done: async () => {} };
-    }, (where, message) => found.push([where, message]), options);
-    return Object.fromEntries(found);
-  };
-  const good = { ...goodRecord(), input, importer: { state: 'returned', success: true } };
-  const [bytes, geometry, closed] = ['Planted wrong STEP bytes', 'Planted wrong STEP geometry', 'Planted closed page'];
+test('a planted control accepts its own fault alone, and reports anything else as real', () => {
+  const explains = message => message === 'planted';
+  const saved = { file: 'step-evidence.json', reader: { ...goodRecord(), importer: { state: 'returned', success: true }, failure: null } };
+  const problem = (found, reader) => plantedProblem({ saved: { ...saved, reader: { ...saved.reader, ...reader } }, found, explains });
+  assert.equal(problem(['planted']), null);
+  assert.equal(plantedProblem({ saved: { file: 'step-evidence.json', closed: {} }, found: ['planted'], explains }), null);   // a closed page has no reader record
 
-  const threw = await run({ input, importer: { state: 'threw', success: null }, meshes: [], failure: { message: 'memory access out of bounds' } });
-  for (const where of [bytes, geometry]) assert.match(threw[where], /^the STEP reader itself failed here.*#889.*memory access out of bounds.*step-evidence[.]json/);
-
-  const swapped = structuredClone(good);   // the import succeeds, with the right triangle count and another index buffer
-  swapped.meshes[0].indices.sha256 = 'f'.repeat(64);
-  assert.match((await run(swapped))[bytes], /^the STEP reader gave another mesh for the same geometry.*#889.*indicesSha256/);
-
-  assert.deepEqual(Object.keys(await run(good)), [closed, geometry]);   // the bytes control is satisfied; the others were not planted here
-  // As in WebKit: only the page is closed, so the importer runs no more often than the check itself needs.
-  assert.deepEqual(Object.keys(await run(good, { imports: false })), [closed]);
-  const absent = await run({ unavailable: 'the reader worker stopped before it reported' });   // no record: not called a reader failure
-  for (const where of [bytes, geometry, closed]) assert.match(absent[where], /^was not reported with its record.*controlled failure/);
+  const trap = { importer: { state: 'threw', success: null }, failure: { message: 'Out of bounds memory access' } };
+  assert.match(problem(['Out of bounds memory access'], trap), /^the STEP reader itself failed.*#889.*Out of bounds.*step-evidence[.]json/);
+  assert.match(problem(['planted'], trap), /^the STEP reader itself failed/);
+  assert.match(problem(['no surfaces'], { importer: { state: 'returned', success: false } }), /^the STEP reader itself failed/);
+  for (const found of [['drawn twice'], ['planted', 'drawn twice'], ['drawn twice', 'planted'], ['planted', 'planted']]) {
+    assert.match(problem(found), /^reported something this control does not plant, so treat it as real/);
+  }
+  assert.match(problem([]), /^was not reported/);
+  assert.match(plantedProblem({ saved: null, found: ['planted'], explains }), /^left no record/);
 });
 
 const root = path.resolve(import.meta.dirname,'../../..');

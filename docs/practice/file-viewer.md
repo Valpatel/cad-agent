@@ -107,17 +107,17 @@ sees nothing different, and an ordinary successful open hashes nothing.
 
 - **Refused memory growth is not reported by the reader itself.** Emscripten's `growMemory` drops the browser's error,
   and the reader goes on after a failed allocation. Planted refusals gave both an "out of bounds" trap and a mesh with
-  the right triangle count but other indices ([test](../../tests/site/toolkit/website-step-evidence.test.mjs)). Read
+  the right triangle count but other indices ([test](../../tests/webkit/files/step-evidence.test.mjs)). Read
   `memory.growthRefused` first.
 - **Limits:** the hashes are taken after the import, from the worker's own arrays, so they do not show the reader's
   internal copy. SHA-256 needs HTTPS or localhost; elsewhere only lengths are kept. A worker that crashed or timed out
   sends no record: `unavailable` says so. The record does not cover the bytes of the WASM file.
 
 The Toolkit browser check asks for the record and saves it as `/tmp/cad-agent-step-evidence-*/step-evidence.json` when
-the pump manifold fails. Its own controls save records too: their `where` starts with "Planted". Set those aside unless
-the check says that the reader itself failed, or gave another mesh, in one: that is a real import failure. The controls
-that import a planted file run in Chromium only, because WebKit's importer fails now and then (#889). If the record does
-not arrive, the check prints that the bytes and buffers were not compared, and the geometry checks decide.
+the pump manifold fails. Its own controls save records too: `planted` says what each one broke. Set those aside unless
+the check reports one, which means it found something that was not planted. The two controls that import the manifold run
+in Chromium only, because WebKit's importer fails now and then (#889). If the record does not arrive, the check prints
+that the bytes and buffers were not compared, and the geometry checks decide.
 
 </details>
 

@@ -145,11 +145,13 @@ function saveManifoldRecord(where, record) {
   } catch (error) { console.log(`STEP reader record (#889) not saved: ${error.message}`); return null; }
 }
 
+const differs = 'the STEP reader consumed or produced something else: ';
+
 /** Open the Toolkit's original STEP under the same headers as a Pages deployment. Any failure saves one record of
  * what the reader consumed and produced; a closed page, context or browser is a finding. Nothing is retried.
- * `plant` breaks something on purpose before the viewer opens. Returns the saved record, or null after a pass. */
-export async function hostedStepCheck(open, report, { where = 'Original STEP under the published site policy', plant } = {}) {
-  const record = { schema: 'cad-agent.step-check/1', where, step: 'opening the Toolkit page', closed: null, failures: [] };
+ * `plant` breaks something on purpose before the viewer opens, and `planted` says what. Returns the saved record, or null after a pass. */
+export async function hostedStepCheck(open, report, { where = 'Original STEP under the published site policy', plant, planted = null } = {}) {
+  const record = { schema: 'cad-agent.step-check/1', where, planted, step: 'opening the Toolkit page', closed: null, failures: [] };
   const fail = (at, message) => { record.failures.push(message); report(at, message); };
   let page, done, observed, life;
   try {
@@ -185,7 +187,7 @@ export async function hostedStepCheck(open, report, { where = 'Original STEP und
     await checkManifoldSource(page, file, model, message => fail(where, message));
     if (evidence?.unavailable) console.log(`${where}: no STEP reader record, so its bytes and buffers were not compared: ${evidence.unavailable}`);
     const differences = manifoldRecordMismatches(evidence);
-    if (differences.length) fail(where, `the STEP reader consumed or produced something else: ${JSON.stringify(differences)}`);
+    if (differences.length) fail(where, differs + JSON.stringify(differences));
     record.step = 'drawing the model';
     const picture = await page.evaluate(async () => {
       const { model, stage } = window.__fileViewer;
@@ -233,40 +235,51 @@ export async function hostedStepCheck(open, report, { where = 'Original STEP und
   }
 }
 
-/** Each planted fault must fail the check above and leave a record that identifies it. The reader still imports the
- * planted files, so an import that fails there, or gives another mesh than the plant explains, is a real failure (#889)
- * and is reported as one, not as the control's. Two of the plants need a full import each. The suite runs those in
- * Chromium only: WebKit's importer fails now and then (#889), so there they would only make this required job fail more
- * often. The original file is opened, checked and recorded in both. */
+/** What is wrong with a control's outcome, or null. The check must report the planted fault once and nothing else: a
+ * failed import, or any other finding, was not planted and is reported as real. */
+export function plantedProblem({ saved, found, explains }) {
+  const reader = saved?.reader, importer = reader?.importer;
+  const details = JSON.stringify({ importer: importer ?? null, failure: reader?.failure?.message ?? null, found, file: saved?.file ?? null });
+  if (!saved) return `left no record: ${details}`;
+  if (reader?.failure || (importer && importer.success !== true)) return `the STEP reader itself failed, which this control does not plant (#889): ${details}`;
+  const others = found.filter(message => !explains(message));
+  if (others.length || found.length > 1) return `reported something this control does not plant, so treat it as real: ${details}`;
+  return found.length ? null : `was not reported: ${details}`;
+}
+
+// The reference index buffer after the plant below swaps its first two indices.
+const swappedIndices = '08069d90a4b9ece922dcca805ad65b9106e107b4a86746878a50cdf4f04b39a9';
+/** Each planted fault must fail the check above, alone, and leave a record that names it. An import inside a control
+ * runs the published reader and settings. The two that import run in Chromium only: WebKit's importer fails now and then
+ * (#889), so there they would only make this required job fail more often. The original is checked in both. */
 export async function hostedStepControls(open, fail, { imports = true } = {}) {
-  const control = async (name, plant, identified, { sameMesh = false } = {}) => {
+  const control = async (name, planted, plant, explains) => {
     const found = [], where = `Planted ${name}`;
-    const record = await hostedStepCheck(open, (_where, message) => found.push(message), { where, plant });
-    const saved = record?.file ? JSON.parse(readFileSync(record.file, 'utf8')) : null;
-    const reader = saved?.reader, importer = reader?.importer;
-    const details = extra => JSON.stringify({ ...extra, found, file: record?.file ?? null });
-    if (reader?.failure || (importer && importer.success !== true)) {
-      return fail(where, `the STEP reader itself failed here, which this control does not plant (#889): ${details({ importer, failure: reader.failure?.message ?? null })}`);
-    }
-    const mesh = sameMesh && importer ? manifoldRecordMismatches(reader).filter(row => !row.field.startsWith('input')) : [];
-    if (mesh.length) return fail(where, `the STEP reader gave another mesh for the same geometry, which this control does not plant (#889): ${details({ mesh })}`);
-    if (!found.length || !saved || !identified(saved)) fail(where, `was not reported with its record: ${details()}`);
+    const record = await hostedStepCheck(open, (_where, message) => found.push(message), { where, planted, plant });
+    const saved = record?.file ? { ...JSON.parse(readFileSync(record.file, 'utf8')), file: record.file } : null;
+    const problem = plantedProblem({ saved, found, explains });
+    if (problem) fail(where, problem);
   };
-  await control('closed page', page => page.on('request', request => { if (/\/pump-manifold\.step/.test(new URL(request.url()).pathname)) page.close().catch(() => {}); }),
-    saved => saved.closed?.while && saved.closed.events.some(event => event.event === 'page closed'));
-  if (!imports) return console.log('STEP controls: the two that import a planted file run in Chromium only (#889)');
+  // The findings are exact: the same check with only these fields changed.
+  const expected = change => differs + JSON.stringify(Object.entries(change).map(([field, actual]) => ({ field, expected: manifoldRecord[field], actual })));
+  await control('closed page', 'the page closes when the viewer asks for the file',
+    page => page.on('request', request => { if (/\/pump-manifold\.step/.test(new URL(request.url()).pathname)) page.close().catch(() => {}); }),
+    message => message.startsWith('the page, context or browser closed while ') && message.includes('"event":"page closed"'));
+  if (!imports) return console.log('STEP controls: the two that import the manifold run in Chromium only (#889)');
   // The page and the worker get changed bytes, while the separate download still returns the original. The change is one
   // space, so the mesh stays the same.
   const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
     .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
-  const wrongHash = createHash('sha256').update(wrong).digest('hex');
-  await control('wrong STEP bytes', page => page.route('**/pump-manifold.step*', route => route.fulfill({ body: wrong })),
-    saved => saved.reader?.input?.sha256 === wrongHash && saved.reader.input.bytes === wrong.length, { sameMesh: true });
-  // The right bytes, tessellated with another tolerance.
-  await control('wrong STEP geometry', page => page.route('**/file-step-worker.js*', async route => {
-    const response = await route.fetch(), body = await response.text();
-    await route.fulfill({ response, body: body.replace('linearDeflection:.001', 'linearDeflection:.01') });
-  }), saved => saved.reader?.input?.sha256 === manifoldRecord.inputSha256 && saved.reader.meshes[0]?.triangles !== 9518 && saved.reader.meshes[0]?.faceRanges.length === 118);
+  const wrongBytes = expected({ inputBytes: wrong.length, inputSha256: createHash('sha256').update(wrong).digest('hex') });
+  await control('wrong STEP bytes', 'one space added to the file the viewer reads',
+    page => page.route('**/pump-manifold.step*', route => route.fulfill({ body: wrong })), message => message === wrongBytes);
+  // Changed after the published import has returned, so the importer runs as it does for a reader of the site.
+  const wrongMesh = expected({ indicesSha256: swappedIndices }), returned = "importer.state='returned';";
+  await control('wrong STEP geometry', 'the first two indices swapped after the import returned',
+    page => page.route('**/file-step-worker.js*', async route => {
+      const response = await route.fetch(), body = await response.text();
+      await route.fulfill({ response, body: body.replace(returned, `${returned}{const a=result.meshes[0].index.array;[a[0],a[1]]=[a[1],a[0]];}`) });
+    }), message => message === wrongMesh);
 }
 
 export async function toolkitExampleChecks({open,fail,engine}) {

@@ -97,8 +97,6 @@ five published minimums. The wall gate needs your project to declare its own.*
 | A moving part that hits something inside its range | It is clear in the pose that was drawn, and jams partway | **Check:** The motion gate samples each declared joint over its range; `cadagent.mechanical.clearance.sweep` does the same for the poses a project gives it. **Review:** joints and parts that are not declared, and contact shorter than the step between two samples | [verification](../lessons/review/verification-and-evidence.md) |
 | Contents drawn through the wall of their container | Balls, batteries or boards that sit partly outside the cavity in the model, so they will not fit | **Check:** The containment gate: each declared item must lie inside its container's cavity, in the right count. **Review:** contents that nobody declared | — |
 | Inserts, countersinks or D-holes sized without a test print | Loose inserts; bulkheads that turn | **Review:** coupons printed before the big parts (`fit_coupons` makes them for round holes) | [fasteners](../lessons/mechanical/fasteners-and-assembly-access.md) |
-| Cable routes at an impossible bend radius | The plug fits, but its cable has no room to turn: it kinks at the boot, or presses on a wall, a shelf or the next plug | **Check:** [`cable_bend`](../toolkit.md#the-cable-behind-the-plug) in `cadagent.mechanical.connectors`, run by `check_ports()` for every mate with a `cable` (its diameter and the data sheet's minimum bend radius): the cable leaves the boot along the mating axis and turns at that radius each way across it; pass, warn or fail, with the clearance and the direction that works. **Review:** the rest of the route, past the first bend behind the plug | [cables](../lessons/wiring/cables-connectors-and-routing.md) |
-| Tie anchors in a cable's path | A cable that cannot pass, or is pinched under an anchor | **Check:** Only an anchor behind a plug, when it is given to `cable_bend` as an obstacle. **Review:** the rest of the route. Put anchors beside it, against a wall | [cables](../lessons/wiring/cables-connectors-and-routing.md) |
 
 <!-- /pitfalls:assembly -->
 
@@ -109,6 +107,11 @@ five published minimums. The wall gate needs your project to declare its own.*
 ## Cable routes
 
 <!-- pitfalls:cables from docs/research/pitfalls.yaml; edit there -->
+
+| Issue | How it shows up | Caught by | Lesson |
+|---|---|---|---|
+| Cable routes at an impossible bend radius | The plug fits, but its cable has no room to turn: it kinks at the boot, or presses on a wall, a shelf or the next plug | **Check:** [`cable_bend`](../toolkit.md#the-cable-behind-the-plug) in `cadagent.mechanical.connectors`, run by `check_ports()` for every mate with a `cable` (its diameter and the data sheet's minimum bend radius): the cable leaves the boot along the mating axis and turns at that radius each way across it; pass, warn or fail, with the clearance and the direction that works. **Review:** the rest of the route, past the first bend behind the plug | [cables](../lessons/wiring/cables-connectors-and-routing.md) |
+| Tie anchors in a cable's path | A cable that cannot pass, or is pinched under an anchor | **Check:** Only an anchor behind a plug, when it is given to `cable_bend` as an obstacle. **Review:** the rest of the route. Put anchors beside it, against a wall | [cables](../lessons/wiring/cables-connectors-and-routing.md) |
 
 <!-- /pitfalls:cables -->
 

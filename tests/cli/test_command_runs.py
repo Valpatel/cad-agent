@@ -67,8 +67,9 @@ def test_a_changed_output_and_a_broken_block_are_found(tmp_path, monkeypatch):
 
 def test_only_what_the_machine_puts_in_is_replaced(tmp_path):
     said = (f"  ok 11.7s -> {tmp_path}/my-box/a.log\n  WARN wall     2.5 s  1 checks\nhttp://127.0.0.1:41363/preview/\n"
-            "newest main (1a2b3c4)\nmass 16.9 kg, 2.25 mm, 413 min\n")
+            "newest main (1a2b3c4)\nmass 16.9 kg, 2.25 mm, 413 min\n0.123456789 96.00000000000001\n")
     assert cr.clean(said, tmp_path) == ("  ok #.# s -> ~/my-box/a.log\n  WARN wall #.# s  1 checks\n"
-                                        "http://127.0.0.1:####/preview/\nnewest main (#######)\nmass 16.9 kg, 2.25 mm, 413 min\n")
+                                        "http://127.0.0.1:####/preview/\nnewest main (#######)\nmass 16.9 kg, 2.25 mm, 413 min\n"
+                                        "0.123456789 96.0\n")
     assert cr.shorten("a\nb\nc\nd\n", "1+1") == "a\n… more lines, not shown …\nd\n"
     assert cr.shorten("x" * 200, None) == "x" * cr.WIDTH + " …\n"

@@ -71,6 +71,10 @@ def solve() -> Dict[str, Any]:
     dirty = _git("status", "--porcelain", "--", "software", "tools/figures")
     if dirty:
         raise SystemExit(f"commit the toolkit first, so the record names what made it:\n{dirty}")
+    src = ("software/cadagent/simulation/insert_fea.py", "software/cadagent/simulation/fea.py",
+           "software/cadagent/mechanical/inserts.py")
+    source = {"commit": _git("rev-parse", "HEAD"),
+              "inputs": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in src}}
     cases = {}
     for name in CASES:
         clamp = name.startswith("clamp")
@@ -85,12 +89,9 @@ def solve() -> Dict[str, Any]:
         end.pop("limits")
         cases[name] = {"ladder": _plain(lad), "finest": _plain(end)}
         print(name, lad["tets"], "converged" if lad["converged"] else "NOT CONVERGED", end["problems"], flush=True)
-    src = ("software/cadagent/simulation/insert_fea.py", "software/cadagent/simulation/fea.py",
-           "software/cadagent/mechanical/inserts.py")
     return {"schema": "cadagent.insert-fea/1", "recorded": datetime.date.today().isoformat(),
             "made_by": "tools/figures/insert_fea_figure.py",
-            "source": {"commit": _git("rev-parse", "HEAD"),
-                       "inputs": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in src}},
+            "source": source,
             "mesher": mesher, "material_data": material, "limits": list(F.LIMITS), "cases": cases}
 
 
@@ -99,12 +100,12 @@ def solve() -> Dict[str, Any]:
 BANDS = (0.1, 0.2, 0.3, 0.45, 0.6, 0.8, 1.0)                       # share of the allowable; past the last: accent
 _LIGHT = ("#e3edf5", "#c6dcec", "#a2c6e1", "#78abd2", "#4e8ebf", "#2d6ea4", "#194d7a")
 _DARK = ("#1a2a36", "#1f3f57", "#285979", "#39769f", "#5595c3", "#82b5de", "#b8d8f2")
-THEME = S.Theme(light={**B.THEME.light, "even": "#a8700c", **{f"b{i}": c for i, c in enumerate(_LIGHT)}},
-                dark={**B.THEME.dark, "even": "#d9952a", **{f"b{i}": c for i, c in enumerate(_DARK)}})
+THEME = S.Theme(light={**B.THEME.light, "rigid": "#2b7bb9", "even": "#a8700c", **{f"b{i}": c for i, c in enumerate(_LIGHT)}},
+                dark={**B.THEME.dark, "rigid": "#4a90d0", "even": "#c08326", **{f"b{i}": c for i, c in enumerate(_DARK)}})
 U = S.UNITS_PER_PX
 CSS = B.CSS + "".join(f".b{i}{{fill:var(--b{i})}}" for i in range(len(BANDS))) + (
     ".past{fill:var(--accent)}.grid{stroke:var(--line);stroke-width:" + str(U) + "}"
-    f".l1,.l2{{fill:none;stroke-width:{2 * U};stroke-linejoin:round}}.l1{{stroke:var(--trace)}}.l2{{stroke:var(--even)}}"
+    f".l1,.l2{{fill:none;stroke-width:{2 * U};stroke-linejoin:round}}.l1{{stroke:var(--rigid)}}.l2{{stroke:var(--even)}}"
     f".mean{{stroke:var(--muted);stroke-width:{1.2 * U};stroke-dasharray:{5 * U} {4 * U}}}"
     f".outline{{fill:none;stroke:var(--edge);stroke-width:{U}}}")
 

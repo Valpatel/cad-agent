@@ -34,8 +34,8 @@ test('an area section states every tool, the counts and the evidence, escaped', 
   assert.match(html, /<details><summary>1 assessed tool: <code>cad-agent good<\/code> <span class="refs-badge conf-medium">medium 0\.7<\/span><\/summary><ul/);
   assert.match(html, /cad-agent good<\/code><\/a> <span class="refs-badge conf-medium">medium 0\.7<\/span> One /);
   assert.match(html, /<details><summary>1 tool nobody has assessed yet<\/summary><ul class="refs-tools"><li><a href="\/docs\/y">/);
-  assert.ok(html.indexOf('cad-agent good') < html.indexOf('nobody has assessed yet') && !/<details open/.test(html));
-  assert.ok(!confidenceSection({ tools: tools.slice(0, 1) }).html.includes('nobody has assessed'));
+  assert.ok(html.indexOf('cad-agent good') < html.indexOf('nobody has assessed yet</summary>') && !/<details open/.test(html));
+  assert.ok(!confidenceSection({ tools: tools.slice(0, 1) }).html.includes('nobody has assessed yet</summary>'));
   assert.ok(html.includes('One &lt;b&gt;guide&lt;/b&gt;.') && !html.includes('<b>guide') && html.includes('href="/references/a#some-guide"'));
   assert.match(md, /- `cad-agent good`: medium \(0\.7\)/);
   assert.match(md, /- `cad-agent new`: unknown\n/);

@@ -1163,7 +1163,7 @@ cleanability or durability: those still need the project's print and feedback lo
 [materialise-pa12-sls-guidelines]: https://www.materialise.com/en/academy/industrial/design-am/pa12-sls
 [materialise-pa12-mjf-guidelines]: https://www.materialise.com/en/academy/industrial/design-am/pa12-mjf
 [stratasys-direct-mjf-design-guide]: https://www.stratasys.com/siteassets/sdm/content---website-storage/design-guides/dg_mjf_stratasys_direct_03062023.pdf
-[eos-design-rules-overview-ls]: https://www.3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
+[eos-design-rules-overview-ls]: https://3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
 [jlc3dp-design-guideline]: https://jlc3dp.com/help/article/3d-printing-design-guideline
 [elegoo-satellite-hollowing]: https://www.elegoo.com/blogs/3d-printer-user-guide/mastering-hollowing-and-adding-holes-in-elegoo-satellite
 [lychee-voxels-hollowing]: https://lychee.co/whats-new/new-feature-voxels-hollowing-3-d-we-made-hollowing-way-better

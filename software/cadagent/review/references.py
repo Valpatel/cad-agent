@@ -84,8 +84,8 @@ PRIMARY = ("primary", "independent-tested")           # authorities that count a
 # and in any code table or profile rule, it is a problem.
 CATALOGUED_TAG_OK = ("docs/research/",)
 # Record fields a shard may carry. A typo elsewhere would silently drop a fact, so check() reports any other key.
-FIELDS = ("id", "extends", "kind", "category", "title", "authors", "org", "year", "url", "isbn", "mirrors", "access",
-          "terms", "licence", "reuse", "areas", "processes", "process_groups", "domains", "evidence", "confidence",
+FIELDS = ("id", "extends", "kind", "category", "title", "authors", "org", "year", "url", "gone", "isbn", "mirrors",
+          "access", "terms", "licence", "reuse", "areas", "processes", "process_groups", "domains", "evidence", "confidence",
           "verified", "archive", "used_for", "rules", "checks", "claims", "summary", "assessment", "projects",
           "aliases", "upstream", "imported")
 # value field -> the vocab.yaml vocabulary it is drawn from
@@ -156,8 +156,8 @@ class Reference:
 
     @property
     def link(self) -> str:
-        """The URL, else ``ISBN <isbn>``, else ''."""
-        if self.data.get("url"):
+        """The URL unless the record marks it ``gone``, else ``ISBN <isbn>``, else ''."""
+        if self.data.get("url") and not self.data.get("gone"):
             return self.data["url"]
         return f"ISBN {self.data['isbn']}" if self.data.get("isbn") else ""
 
@@ -172,6 +172,8 @@ class Reference:
         text = ", ".join(p for p in parts if p)
         if self.link:
             text += f": {self.link}"
+        if self.data.get("gone"):
+            text += " (original link gone)"
         return text + {"unverified": " (unverified)", "catalogued": f" ({self.evidence_class})"}.get(self.kind, "")
 
     @property
@@ -727,6 +729,21 @@ def _date(text: Any) -> Optional[dt.date]:
         return None
 
 
+def _gone_problems(gone: Any, url: Any, today: dt.date) -> List[str]:
+    """``gone`` is ``YYYY-MM-DD: what was found``. The dead ``url`` stays, as the record of what was read."""
+    out = [] if url else ["gone without the url it is about: keep the dead url"]
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2}): (\S.*)", gone, re.S) if isinstance(gone, str) else None
+    try:
+        day = dt.date.fromisoformat(m.group(1)) if m else None
+    except ValueError:
+        day = None
+    if day is None:
+        out.append("gone must be 'YYYY-MM-DD: what was found' (the day someone checked, and the answer)")
+    elif day > today:
+        out.append(f"gone is dated {day}, in the future")
+    return out
+
+
 def isbn_ok(isbn: str) -> bool:
     """True for a well-formed ISBN-10 or ISBN-13 (hyphens allowed) with a correct check digit."""
     digits = isbn.replace("-", "").replace(" ", "").upper()
@@ -796,6 +813,8 @@ def _entry_problems(ref: Reference, reg: Registry, root: Path, today: dt.date) -
         out.append("no url and no isbn")
     if url and (not isinstance(url, str) or not url.startswith("https://") or " " in url):
         out.append(f"url {url!r} is not an https link")
+    if "gone" in d:
+        out += _gone_problems(d["gone"], url, today)
     if isbn and not (isinstance(isbn, str) and isbn_ok(isbn)):
         out.append(f"isbn {isbn!r} has a bad check digit or length")
     if d.get("access") == "print" and not isbn:

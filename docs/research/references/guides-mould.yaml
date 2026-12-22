@@ -240,6 +240,7 @@ sources:
   org: Stratasys Direct
   year: null
   url: https://info.stratasysdirect.com/rs/626-SBR-192/images/Stratasys_Direct_Design_Guidelines_Urethane_Casting_201907.pdf
+  gone: '2026-12-21: HTTP 404; no live copy found.'
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -3125,6 +3126,7 @@ sources:
   org: Zhengna Technology
   year: 2026
   url: https://www.zenatc.com/polypropylene-injection-molding-shrinkage-warpage-rfq-guide
+  gone: '2026-12-21: HTTP 404, and the publisher''s resource list no longer has the guide. No archived copy was found.'
   access: free
   terms: cited and summarised, never copied
   licence:

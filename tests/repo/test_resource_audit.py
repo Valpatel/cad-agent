@@ -99,9 +99,45 @@ def test_versions_floors_and_lowest_release():
     assert ra.vkey("0.160.0") > ra.vkey("0.16.0")
     assert ra.spec_floor(">=3.7,<4") == (">=", "3.7") and ra.spec_floor("") is None and ra.spec_floor("<2") is None
     releases = {"9.9": [{}], "10.0.0": [{"yanked": True}], "10.0.1": [{}], "10.1.0b1": [{}], "11.0": [{}]}
-    assert ra.lowest_release(releases, (">=", "10.0")) == "10.0.1"            # yanked and pre-releases skipped
-    assert ra.lowest_release(releases, (">", "10.0.1")) == "11.0"
-    assert ra.lowest_release(releases, ("==", "9.9")) == "9.9"
+    assert ra.allowed_releases(releases, ">=10.0")[0] == "10.0.1"            # yanked and pre-releases skipped
+    assert ra.allowed_releases(releases, ">10.0.1")[0] == "11.0"
+    assert ra.allowed_releases(releases, "==9.9") == ["9.9"]
+
+
+VERSIONS = ["1.0.dev1", "1.0a1.dev2", "1.0a1", "1.0b2", "1.0rc1", "1.0rc1.post1", "1.0", "1.0.post1.dev1", "1.0.post1", "1.0.1", "1.2", "1.2.0",
+            "1.2.3", "1.10", "1.20.1", "2.0.0rc1", "2.0", "2.0.0.post2", "2.0.1", "2.1b1", "4.11", "4.15.2", "5.0.0rc1", "5.0.0",
+            "2014.4", "1!0.5"]
+SPECS = ["", ">=1.0", ">=4.11,<5", ">=4.11,<6", "<5", "<=5", ">1.0", ">1.0.post1", ">1.0rc1", ">1.0.dev1", "<1.0.post1", "<1.0", "<1.0rc1", "==1.2", "==1.2.*", "!=1.2.*",
+         "==1.0.*", "~=1.2", "~=1.2.0", "~=2.0", "~=1.0rc1", ">=5.0.0rc1", ">=2.0,!=2.0.1", "==5.0.0rc1", ">=1.0a1,<1.0",
+         ">=2.0.1,<2.2", ">2.0.1,<2.2", ">=3,<4", "===1.2", "==2.*", "<2.0", ">=1!0", "== 1.2", ">=1.2, <2"]
+
+
+def test_versions_sort_as_packaging_sorts_them():
+    """The audit cannot import packaging (CI's supply-chain job installs pyyaml alone); here it can be compared with it."""
+    from packaging.version import Version
+    for a in VERSIONS:
+        for b in VERSIONS:
+            assert (ra.pep440(a) < ra.pep440(b)) == (Version(a) < Version(b)), (a, b)
+            assert (ra.pep440(a) == ra.pep440(b)) == (Version(a) == Version(b)), (a, b)
+    assert ra.pep440("not-a-version") is None and ra.pep440("1.0-1") == ra.pep440("1.0.post1")
+
+
+@pytest.mark.parametrize("spec", SPECS)
+def test_ranges_allow_what_packaging_allows(spec):
+    """Pre-releases included: they count when the range names one, or when no final release satisfies it."""
+    from packaging.specifiers import SpecifierSet
+    got = ra.allowed_releases({v: [{}] for v in VERSIONS}, spec)
+    assert sorted(got) == sorted(SpecifierSet(spec).filter(VERSIONS))
+    assert got == sorted(got, key=ra.pep440)
+
+
+def test_yanked_releases_count_only_for_an_exact_pin():
+    releases = {"4.15.1": [{"yanked": False}, {"yanked": True}], "4.15.2": [{"yanked": True}, {"yanked": True}], "4.15.3": [],
+                "5.0.0": [{}]}
+    assert ra.allowed_releases(releases, ">=4.11,<5") == ["4.15.1"]        # 4.15.2 is all yanked, 4.15.3 has no file
+    assert ra.allowed_releases(releases, "==4.15.2") == ["4.15.2"]         # as pip installs a pinned yanked release
+    assert ra.allowed_releases(releases, "==4.15.3") == [] == ra.allowed_releases(releases, ">=6")
+    assert ra.allowed_releases(releases, ">=4.11;<5") is None and ra.allowed_releases(releases, "~=4") is None
 
 
 @pytest.mark.parametrize("tool,args,pkg", [
@@ -946,6 +982,109 @@ def test_an_empty_osv_result_means_no_advisories(tmp_path):
     asks = [dict(q={"package": {"ecosystem": "npm", "name": "a"}, "version": "1.0.0"}, subject="npm:a")]
     assert ra.osv_lookup(rep, BatchNet(lambda qs: {"results": [{}]}), asks)[0]["vulns"] == []
     assert not rep.unverified and not rep.findings
+
+
+def test_the_fea_extra_leaves_out_gmsh_5():
+    """The owner has not yet accepted Gmsh 5's licence, so the extra must not install it (#963). Whoever moves the bound
+    changes this test with it."""
+    _, pkgs, _ = ra.python_packages((Path(ra.ROOT) / "pyproject.toml").read_text(encoding="utf-8"))
+    releases = {v: [{}] for v in ("4.10.5", "4.11.0", "4.15.2", "5.0.0rc1", "5.0.0", "5.1.0")}
+    assert ra.allowed_releases(releases, pkgs["gmsh"]["specs"]["fea"]) == ["4.11.0", "4.15.2"]
+
+
+def mesher(**releases):
+    """PyPI's answer for a made-up `mesher`, whose newest release is 5.0.0 under another licence."""
+    files = {v.replace("_", "."): f for v, f in releases.items()} or {"4.11.0": [{}], "4.15.2": [{}], "5.0.0": [{}]}
+    return {"info": {"version": "5.0.0", "license": "AGPLv3+", "classifiers": []},
+            "releases": {v: [{"upload_time": "2026-10-18T00:00:00", **f} for f in fs] for v, fs in files.items()}}
+
+
+def audit_mesher(tmp_path, spec, meta=None, http=None, vulns=()):
+    """check_python over a project whose only requirement is mesher<spec>; vulns: the versions OSV has an advisory on."""
+    root = checkout(tmp_path)
+    write(root, "pyproject.toml", f'[project]\nname = "x"\ndependencies = []\n[project.optional-dependencies]\nfea = ["mesher{spec}"]\n')
+    asked = []
+
+    def osv(q):
+        asked.append(q["version"])
+        return ["GHSA-mesh"] if q["version"] in vulns else []
+    rep = ra.Report(root, AS_OF, True)
+    ra.check_python(rep, online_net(tmp_path, osv=osv, http={
+        "https://pypi.org/pypi/mesher/json": meta or mesher(),
+        "https://pypi.org/pypi/mesher/4.15.2/json": {"info": {"version": "4.15.2", "license": "GPLv2+"}},
+        f"{ra.OSV}/vulns/GHSA-mesh": vuln("GHSA-mesh", "HIGH", "5.0.0", "PyPI", "mesher"), **(http or {})}))
+    return rep, rep.inventory["python"][0], asked
+
+
+def test_the_licence_and_advisories_are_those_of_a_release_the_range_allows(tmp_path):
+    """Gmsh 5.0.0 changed its licence while our range stopped below 5 (#963): the report must not read 5.0.0 for us."""
+    rep, row, asked = audit_mesher(tmp_path, ">=4.11,<5", vulns=("4.15.2",))
+    assert (row["allowed"], row["latest"], row["floor_release"], row["licence"]) == ("4.15.2", "5.0.0", "4.11.0", "GPLv2+")
+    assert sorted(asked) == ["4.11.0", "4.15.2"]
+    found = next(f for f in rep.findings if f["check"] == "advisory")
+    assert found["severity"] == "high" and "the newest release our range allows, mesher 4.15.2" in found["title"]
+    assert "widen the range (the newest is 5.0.0)" in found["action"]
+    assert next(f for f in rep.findings if f["check"] == "licence-copyleft-unlisted")["evidence"] == "PyPI licence: GPLv2+"
+    page = ra.to_markdown(rep.to_json())
+    assert "| 4.15.2 (5.0.0 is outside the range) |" in page and "GPLv2+" in page and "AGPL" not in page
+
+
+def test_an_advisory_on_a_release_outside_the_range_is_not_ours(tmp_path):
+    rep, row, _ = audit_mesher(tmp_path, ">=4.11,<5", vulns=("5.0.0",))
+    assert not [f for f in rep.findings if f["check"] == "advisory"] and row["advisories"] == {"latest": [], "floor": []}
+    rep, row, _ = audit_mesher(tmp_path, ">=4.11", vulns=("5.0.0",))       # the control: this range allows it
+    assert row["allowed"] == "5.0.0" and row["licence"] == "AGPLv3+"
+    assert next(f for f in rep.findings if f["check"] == "advisory")["severity"] == "high"
+
+
+@pytest.mark.parametrize("answer", [DOWN, None, {"info": None}])
+def test_an_unread_licence_is_unverified_never_the_newest_releases(tmp_path, answer):
+    rep, row, _ = audit_mesher(tmp_path, ">=4.11,<5", http={"https://pypi.org/pypi/mesher/4.15.2/json": answer})
+    assert row["licence"] is None and "pypi:mesher" in rep.unverified
+    assert any(f["check"] == "py-unverified" and "4.15.2" in f["title"] for f in rep.findings)
+
+
+def test_a_yanked_or_pre_release_is_not_what_we_judge(tmp_path):
+    yanked = mesher(**{"4_11_0": [{}], "4_15_2": [{}], "4_15_3": [{"yanked": True}], "4_16_0rc1": [{}], "5_0_0": [{}]})
+    assert audit_mesher(tmp_path, ">=4.11,<5", yanked)[1]["allowed"] == "4.15.2"
+
+
+@pytest.mark.parametrize("spec,files", [(">=6", {}), (">=4.15,<5", {"4_15_2": [{"yanked": True}], "5_0_0": [{}]}), ("==4.15.9", {})])
+def test_a_range_nothing_satisfies_is_a_finding_and_judges_nothing(tmp_path, spec, files):
+    rep, row, asked = audit_mesher(tmp_path, spec, mesher(**files))
+    found = next(f for f in rep.findings if f["check"] == "py-range-empty")
+    assert found["severity"] == "high" and spec in found["evidence"] and "5.0.0" in found["evidence"]
+    assert row["allowed"] is None and row["licence"] is None and row["floor_release"] is None
+    assert "5.0.0" not in asked and "| none (5.0.0 is outside the range) |" in ra.to_markdown(rep.to_json())
+
+
+def test_a_range_that_cannot_be_read_is_unknown_not_empty(tmp_path):
+    rep, row, asked = audit_mesher(tmp_path, "~=4")
+    assert row["allowed"] is None and "5.0.0" not in asked
+    assert any(f["check"] == "py-unverified" and "cannot be read" in f["title"] for f in rep.findings)
+    page = ra.to_markdown(rep.to_json())
+    assert "| unknown: the range cannot be read |" in page and "is outside the range" not in page
+
+
+def test_an_unreadable_range_or_release_list_is_unverified(tmp_path):
+    for spec, meta in (("~=4", None), (">=4", {"info": {"version": "5.0.0"}})):
+        rep, row, asked = audit_mesher(tmp_path, spec, meta)
+        assert "pypi:mesher" in rep.unverified and not row.get("licence") and not asked
+        assert not [f for f in rep.findings if f["check"] == "py-range-empty"]
+
+
+def test_each_group_is_judged_at_its_own_newest_release(tmp_path):
+    """Two extras with different ranges install different releases: both are checked and both licences are named."""
+    root = checkout(tmp_path)
+    write(root, "pyproject.toml", '[project]\nname = "x"\ndependencies = []\n[project.optional-dependencies]\n'
+          'old = ["mesher>=4.11,<5"]\nnew = ["mesher>=5"]\n')
+    asked = []
+    rep = ra.Report(root, AS_OF, True)
+    ra.check_python(rep, online_net(tmp_path, osv=lambda q: asked.append(q["version"]) or [], http={
+        "https://pypi.org/pypi/mesher/json": mesher(),
+        "https://pypi.org/pypi/mesher/4.15.2/json": {"info": {"license": "GPLv2+"}}}))
+    assert sorted(asked) == ["4.11.0", "4.15.2", "5.0.0"]
+    assert rep.inventory["python"][0]["licence"] == "5.0.0: AGPLv3+; 4.15.2: GPLv2+"
 
 
 def test_transitive_python_dependencies_are_checked(tmp_path):

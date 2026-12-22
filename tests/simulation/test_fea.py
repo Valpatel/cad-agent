@@ -377,15 +377,24 @@ def test_a_peak_in_an_element_without_a_surface_triangle_still_shows(tmp_path, m
     assert np.all(np.isclose(drawn[0][~st._touches_bc[st._surface_stress()[1]]], top), axis=1).any()
 
 
-@pytest.mark.parametrize('place', ['inside the material', 'beside a patch'])
-def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
+@pytest.mark.parametrize('place, low, words', [
+    ('inside the material', ['colours', 'elements'], 'The colours, the black mark and the element values read low'),
+    ('beside a patch', ['elements'], 'The black mark and the element values read low'),
+    ('inside, element with a triangle', ['colours'], 'The colours read low'),
+])
+def test_the_viewer_says_what_misses_the_peak(tmp_path, place, low, words):
     """A peak at a node inside the material, or at a surface node whose triangles all belong to elements on a clamp or
-    load patch, has no checked triangle to show it: the exported case says that the surface reads low."""
+    load patch, has no checked triangle to show it. The vertex colours show the second and miss the first, also when the element has
+    a triangle. The exported case names what reads low, and the exported arrays agree."""
     st = _solved_beam(3.0)
-    assert 'read low' not in _viewer(st, tmp_path / 'plain.json')[0]['assumptions']
+    plain = _viewer(st, tmp_path / 'plain.json')[0]
+    assert plain['failure']['reads_low'] == [] and 'read low' not in plain['assumptions']
     if place == 'inside the material':
         def choose(nodes, surface, judged, owner):
             return None if owner else next((k for k, n in enumerate(nodes) if n not in surface), None)
+    elif place == 'inside, element with a triangle':
+        def choose(nodes, surface, judged, owner):
+            return next((k for k, n in enumerate(nodes) if n not in surface), None) if owner else None
     else:
         # every judged triangle at one judged element's surface node goes to the patch, as a mesh beside a clamp can do
         import numpy as np
@@ -400,9 +409,36 @@ def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
         def choose(nodes, surface, judged, owner):
             return nodes.index(node) if node in nodes and not owner else None
     peak = _plant_peak(st, choose)
+    st.vm_corner[st._touches_bc] = 10 * peak          # a clamp's spike is capped at the design stress: it must not count
     d, a = _viewer(st, tmp_path / 'low.json')
-    assert a['tri_von_mises'][a['tri_flags'] == 0].max() < 0.99 * peak
-    assert 'The surface colours read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+    assert a['von_mises'][a['flags'] & 4 != 0].max() == pytest.approx(peak, rel=1e-5)
+    shown = {'colours': a['von_mises'][a['flags'] & 4 == 0].max(), 'elements': a['tri_von_mises'][a['tri_flags'] == 0].max()}
+    for what, value in shown.items():
+        assert value < 0.99 * peak if what in low else value == pytest.approx(peak, rel=1e-5), what
+    assert d['failure']['reads_low'] == low
+    assert words in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+
+
+def test_the_viewer_says_so_when_nothing_on_the_surface_is_checked(tmp_path):
+    """On a thin pad between two patches every surface element touches one: the case says that nothing is checked, not that
+    the peak is inside the material. With a peak inside, the colours at the checked vertices read low as well."""
+    pad = Study(cq.Workplane('XY').box(60, 30, 2), STEEL, mesh_mm=4.0, name='pad')
+    pad.fix(plane_at(2, -1.0)).force(plane_at(2, 1.0), (0, 0, -100.0))
+    pad.solve()
+    d, a = _viewer(pad, tmp_path / 'pad.json')
+    assert a['tri_flags'].all() and (a['flags'] & 4).all() and d['hot_spots'] == []
+    assert d['failure']['reads_low'] == ['colours', 'elements']
+    assert 'The colours, the black mark and the element values are not checked' in d['assumptions']
+    assert 'inside the material' not in d['assumptions'] and 'read low' not in d['assumptions']
+
+    st = _solved_beam(3.0)
+    peak = _plant_peak(st, _inside)
+    st._touches_bc = st._touches_bc.copy()
+    st._touches_bc[st._m.f2t[0, st._m.boundary_facets()]] = True
+    d, a = _viewer(st, tmp_path / 'covered.json')
+    assert a['tri_flags'].all() and a['von_mises'][a['flags'] & 4 == 0].max() < 0.99 * peak
+    assert 'The black mark and the element values are not checked' in d['assumptions']
+    assert 'The colours read low' in d['assumptions'] and 'show it' not in d['assumptions']
 
 
 def _inside(nodes, surface, judged, owner):

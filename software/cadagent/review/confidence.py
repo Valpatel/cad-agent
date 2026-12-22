@@ -14,18 +14,24 @@ tests that reproduce a source's numbers or a worked example). ``unknown`` means 
 wrong; the field may say unknown but may not be missing.
 
 **A rule's level is derived**, with the ladder of :func:`cadagent.review.references.confidence`, so it cannot drift from
-the registry; and since every rule is about a physical part, ``high`` also needs a source in the ``measured`` class. A person adds only the evidence that belongs to that rule: its tests, and after its own source any
-record that states the same number (the registry must already list it as a corroborator). So a rule can rate below its
-source: a source's best claim does not vouch for every number on its page.
+the registry; and since every rule is about a physical part, ``high`` also needs a source in the ``measured`` class. A
+person adds only the evidence that belongs to that rule: its tests, and after its own source any record that states the
+same number. That record counts only when the registry lists it under the claim the rule encodes: a claim of the rule's
+source that names the rule in ``claims[].rules``, has the record in ``corroborated_by`` and is not ``conflicting``. So a
+rule can rate below its source: a source's best claim does not vouch for every number on its page.
 
 **A tool's level is judged**, and ``basis`` says why in a sentence. The evidence sets a ceiling (:func:`tool_ceiling`);
 a person may rate below it, never above.
 
 Limits: the check sees that a source is read and that a test exists and is not marked skipped or expected to fail, on
-itself or for its whole file. It does not see a conditional skip: a test behind ``importorskip`` or ``skipif`` counts,
-and runs only where its dependency is installed. It cannot see that a test really reproduces the source, that two
-sources agree on a tool's method, or what a ``measured`` record says: ``basis`` and the review answer for that. The
-estimate is the level's round number, not a measured success rate, and it does not say that a part will fit or hold.
+itself or for its whole file, by a mark that ends in ``.skip`` or ``.xfail``. It does not see a mark kept under another
+name (``later = pytest.mark.skip``, then ``@later``), a ``pytest.skip()`` in the body or a conditional skip: a test behind
+``importorskip`` or ``skipif`` counts, and runs only where its dependency is installed. It cannot see that
+``claims[].rules`` names the right claim, that a corroborating record states the rule's exact number, that a test really
+reproduces the source (or would fail if the stored number moved), that two sources agree on a tool's method, or what a
+``measured`` record says: ``basis`` and the review answer for that. A ``conflicting`` claim takes no second source, but a
+test may still reproduce it, so its rule can be medium. The estimate is the level's round number, not a measured success
+rate, and it does not say that a part will fit or hold.
 """
 from __future__ import annotations
 
@@ -127,17 +133,17 @@ def _evidence(source: Any, reg: R.Registry) -> Optional[R.Reference]:
     return ref if R.confidence(ref, reg)["level"] != "unknown" else None
 
 
-def rule_confidence(source: Any, stored: Any, reg: R.Registry) -> Dict[str, Any]:
-    """The block a rule must carry: ``stored``'s tests and agreeing sources, and the level they give with the
-    registry's evidence for ``source``."""
-    ref = _evidence(source, reg)
+def rule_confidence(item: Mapping[str, Any], reg: R.Registry) -> Dict[str, Any]:
+    """The block a rule must carry: its stored tests and the sources that agree on its own claim, and the level they
+    give with the registry's evidence for its source."""
+    ref, stored = _evidence(item.get("source"), reg), item.get("confidence")
     if ref is None:
         return {k: list(v) if isinstance(v, list) else v for k, v in UNKNOWN.items()}
     kept = stored if isinstance(stored, dict) else {}
     tests = [t for t in kept.get("tests") or [] if isinstance(t, str)]
     names = [s for s in kept.get("sources") or [] if isinstance(s, str) and s in reg]
     named = {reg.resolve(s).id for s in names}
-    others = [o for o in R.corroborators(ref, reg) if o.id in named]
+    others = [o for o in R.corroborators(ref, reg, str(item.get("id"))) if o.id in named]
     level = R.grade(ref, others, reproduced=bool(tests) and ref.evidence_class in R.REPRODUCED)
     if level == "high" and ref.evidence_class != "measured":              # a rule is about a physical part
         level = "medium"
@@ -151,14 +157,20 @@ def rule_problems(item: Mapping[str, Any], reg: R.Registry, root: Path = R.ROOT)
     if out:
         return out
     out = test_problems(conf["tests"], root)
-    want = rule_confidence(item.get("source"), conf, reg)
+    want = rule_confidence(item, reg)
     if want["level"] == "unknown" and conf["tests"]:
         out.append(f"lists tests, but its source {item.get('source')} has no evidence block in the registry: assess "
                    "the source first")
     extra = [s for s in conf["sources"] if s not in want["sources"]]
     if extra:
-        out.append(f"sources {extra}: the registry does not list them as independent, read corroborators of "
-                   f"{item.get('source')}")
+        rid, source = str(item.get("id")), item.get("source")
+        claims = R.claims_of(reg.resolve(source), rid) if isinstance(source, str) and source in reg else []
+        why = (f"{source} has no claim that names {rid} in its rules" if not claims else
+               "the claim it encodes is conflicting, which is no support" if any(
+                   c.get("status") == "conflicting" for c in claims) else
+               "the claim it encodes does not name them in corroborated_by")
+        out.append(f"sources {extra}: the registry does not list them as independent, read corroborators of this rule's "
+                   f"own claim ({why})")
     if not out and conf != want:
         out.append(f"confidence {conf} is not the derived {want}: {FIX}")
     return out
@@ -182,7 +194,7 @@ def write_rules(text: str, reg: R.Registry) -> str:
     """``process-profiles.yaml`` with every rule's confidence settled, under its ``source`` line. Every other line,
     comments included, stays as it is."""
     data = R._yaml(text) or {}
-    want = {i["id"]: _flow(rule_confidence(i.get("source"), i.get("confidence"), reg))
+    want = {i["id"]: _flow(rule_confidence(i, reg))
             for s in SECTIONS for i in data.get(s) or []}
     out: List[str] = []
     section, item, open_ = None, None, 0

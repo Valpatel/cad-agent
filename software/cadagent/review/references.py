@@ -437,6 +437,7 @@ class _Schema2:
         self.vocab = reg.vocab if isinstance(reg.vocab, dict) else {}
         self.tree = load_tree(root / "docs" / "areas.yaml")
         self._rules: Optional[set] = None
+        self._rule_sources: Dict[str, Any] = {}          # rule, formula or shop table -> its source, with _rules
 
     def words(self, name: str) -> Dict[str, Any]:
         v = self.vocab.get(name)
@@ -532,7 +533,26 @@ class _Schema2:
             pp = self.root / "docs" / "research" / "process-profiles.yaml"
             data = _yaml(pp.read_text(encoding="utf-8")) or {} if pp.is_file() else {}
             self._rules = {r.get("id") for r in data.get("rules") or [] if isinstance(r, dict)}
+            self._rule_sources = {r.get("id"): r.get("source") for s in ("rules", "formulas", "shop_tables")
+                                  for r in data.get(s) or [] if isinstance(r, dict)}
         return self._rules
+
+    def _claim_rules(self, d: Dict[str, Any], claim: Dict[str, Any], where: str) -> List[str]:
+        """Problems of ``claims[].rules``: each names a rule, formula or shop table whose source is this record."""
+        rules = claim.get("rules", [])
+        if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+            return [f"{where}.rules must be a list of rule ids"]
+        if not rules:
+            return []
+        self.rule_ids()
+        out = []
+        for rule in rules:
+            source = self._rule_sources.get(rule)
+            if rule not in self._rule_sources:
+                out.append(f"{where}.rules {rule!r} is not in docs/research/process-profiles.yaml")
+            elif source not in self.reg or self.reg.resolve(source).id != d.get("id"):
+                out.append(f"{where}.rules {rule!r} cites {source!r}, not this record")
+        return out
 
     def record_problems(self, d: Dict[str, Any], file: str, core: bool = False) -> List[str]:
         """Problems of one schema-2 record. A shard's own record (not an extension, not a core entry) must also say
@@ -637,13 +657,16 @@ class _Schema2:
         if claims is None:
             return []
         if not isinstance(claims, list):
-            return ["claims must be a list of {text, status, evidence, corroborated_by}"]
+            return ["claims must be a list of {text, status, evidence, corroborated_by, rules}"]
         out = []
         for i, claim in enumerate(claims):
             if not isinstance(claim, dict) or not str(claim.get("text") or "").strip():
                 out.append(f"claims[{i}] needs text: the rule as the source states it")
                 continue
             out += self._in("claim_status", claim.get("status"), f"claims[{i}].status")
+            out += self._claim_rules(d, claim, f"claims[{i}]")
+            if claim.get("status") == "conflicting" and claim.get("corroborated_by"):
+                out.append(f"claims[{i}] is conflicting, so it has no corroborated_by: name the other source in its evidence")
             by = claim.get("corroborated_by", [])
             if not isinstance(by, list):
                 out.append(f"claims[{i}].corroborated_by must be a list of record ids")
@@ -825,13 +848,24 @@ def is_primary(ref: Reference) -> bool:
     return _get(ref.data, ("evidence", "authority")) in PRIMARY
 
 
-def corroborators(ref: Reference, reg: Registry) -> List[Reference]:
+def claims_of(ref: Reference, rule: str) -> List[Dict[str, Any]]:
+    """The claims of a record that a profile rule encodes: those that name it in ``claims[].rules``."""
+    return [c for c in ref.get("claims") or [] if isinstance(c, dict) and rule in (c.get("rules") or [])]
+
+
+def corroborators(ref: Reference, reg: Registry, rule: Optional[str] = None) -> List[Reference]:
     """The other records that corroborate ``ref``'s claims (``claims[].corroborated_by``), each counted once, and only
     when independent (a different record from a different publisher: ``org``, else the credited people) and read (a
-    snippet corroborates nothing)."""
+    snippet corroborates nothing). With ``rule``, only the claims that rule encodes count (``claims[].rules``), and none
+    do when one of those is ``conflicting``: agreement on another claim of the page says nothing about this rule."""
     me = publisher(ref)
     out: Dict[str, Reference] = {}
-    for claim in ref.get("claims") or []:
+    claims = ref.get("claims") or []
+    if rule is not None:
+        claims = claims_of(ref, rule)
+        if any(c.get("status") == "conflicting" for c in claims):
+            return []
+    for claim in claims:
         if not isinstance(claim, dict) or claim.get("status") not in ("corroborated", "encoded"):
             continue
         for key in claim.get("corroborated_by") or []:

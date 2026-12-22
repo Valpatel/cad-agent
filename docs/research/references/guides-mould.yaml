@@ -1329,6 +1329,8 @@ sources:
     evidence: '2026-11-04: read on the page. RapidDirect gives about 60 percent of the nominal wall'
     corroborated_by:
     - rapiddirect-screw-boss-design-injection-molding
+    rules:
+    - im-boss-wall-protolabs
   summary: 'Boss design advice: tie bosses to walls with ribs rather than thick solid sections; rib-to-wall ratio 40-60%.'
 - id: protolabs-living-hinge
   extends: true

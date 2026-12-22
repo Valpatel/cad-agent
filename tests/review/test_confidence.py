@@ -92,6 +92,30 @@ def test_an_inconsistent_rule_fails(reg, change, says):
     assert says in " ".join(C.rule_problems(r, reg))
 
 
+@pytest.mark.parametrize("rule_id, other, says", [
+    ("fdm-insert-iron-temp-cnckitchen", "ruthex", "is conflicting"),             # ruthex agrees on the blind depth only
+    ("fdm-insert-contours-padt", "spirol-3dp", "no claim that names"),           # agrees on "several", not four to six
+    ("fdm-insert-wall-perimeters-lulzbot", "cnck-2019", "does not name them"),
+])
+def test_a_second_source_counts_only_for_the_rule_s_own_claim(reg, rule_id, other, says):
+    r = rule(rule_id)
+    assert C.rule_problems(r, reg) == []
+    own = r["confidence"]["level"]
+    r["confidence"]["sources"].append(reg.resolve(other).id)
+    assert says in " ".join(C.rule_problems(r, reg))
+    assert C.rule_confidence(r, reg)["level"] == own, "--write drops it and does not raise the rule"
+
+
+def test_a_claim_that_turns_conflicting_stops_supporting_its_rule():
+    reg, r = R.load(), rule("fdm-insert-blind-depth-cnckitchen")
+    assert C.rule_confidence(r, reg)["level"] == "medium"
+    reg.resolve(r["source"]).data["claims"] = copy.deepcopy(reg.resolve(r["source"]).data["claims"])
+    claim = R.claims_of(reg.resolve(r["source"]), r["id"])[0]
+    claim["status"] = "conflicting"
+    assert C.rule_confidence(r, reg)["level"] == "low"
+    assert "conflicting" in " ".join(C.rule_problems(r, reg))
+
+
 @pytest.mark.parametrize("change, says", [
     ({"estimate": 0.75}, "the estimate of medium"),
     ({"level": "high", "estimate": 0.9}, "above medium"),

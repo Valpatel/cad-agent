@@ -82,7 +82,7 @@ A shard record has the core entry's fields (`id`, `title`, `authors`, `org`, `ye
 | `areas` | Slugs of [`docs/areas.yaml`](../../areas.yaml): an area, a topic, or `area/topic` |
 | `processes`, `process_groups`, `domains`, `category` | From `vocab.yaml` |
 | `evidence` | `class` (the ladder below), `numbers`, `tested`, `authority`; and `lowered` (`from`, `date`, `why`) when the weekly link check lowered the class because the link stayed dead (drop it when the record is promoted again) |
-| `claims` | The rules a source states: `text`, `status` (unconfirmed, corroborated, conflicting, encoded), `evidence`, `corroborated_by` (ids of other records) |
+| `claims` | The rules a source states: `text`, `status` (unconfirmed, corroborated, conflicting, encoded), `evidence`, `corroborated_by` (ids of other records), `rules` (optional: the profile rules that encode this claim; a second source raises a rule only through its own claim, #143) |
 | `confidence` | Optional, and only as `confidence()` derives it (#143); check() rejects a typed value that differs. A rule or tool that cites the record has [its own](../../vision.md#confidence-on-tools-and-rules) |
 | `assessment` | For a project, objective answers only: `built`, `supply`, `cost`, `make`, `docs`, `activity`, `role`, `cad`, `answers`, `caveat`, `assessed`. `role` (leader, reference, lessons, context) names no project. It was scored while surveying for one kind of build (a printed two-wheeled, legged balancing robot), so it is not a quality grade (`vocab.yaml` says more) |
 | `projects` | Optional join: a `docs/areas.yaml` project key mapped to that project's mechanism slugs |

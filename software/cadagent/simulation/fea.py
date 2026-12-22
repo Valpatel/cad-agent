@@ -1681,18 +1681,19 @@ class Study:
         vm[judged] = np.maximum(vm[judged], node[tris[judged]].max(axis=1))
         return tris, own, vm
 
-    def _surface_note(self) -> str:
+    def _surface_note(self, what: str = 'The surface colours') -> str:
         """'' when a judged surface triangle shows the design stress, else a sentence saying that the surface reads low:
-        the peak is inside the material, or every triangle at it belongs to an element on a clamp or load patch."""
+        the peak is inside the material, or every triangle at it belongs to an element on a clamp or load patch.
+        ``what`` names what the picture draws from the triangles."""
         _, own, vm = self._surface_stress()
         judged = ~self._touches_bc[own]
         design = self._design_stress()
         if not judged.any():
-            return 'The surface colours are not checked: every surface element touches a clamp or load patch.'
+            return f'{what} are not checked: every surface element touches a clamp or load patch.'
         shown = float(vm[judged].max())
         if shown >= design * (1 - 1e-6):
             return ''
-        return (f'The surface colours read low: the highest checked triangle shows {shown:.4g} MPa and the design stress is '
+        return (f'{what} read low: the highest checked triangle shows {shown:.4g} MPa and the design stress is '
                 f'{design:.4g} MPa, at a point inside the material or beside a clamp or load patch.')
 
     def overstressed_share(self, load_factor: float) -> float:
@@ -1918,8 +1919,8 @@ class Study:
         per-vertex flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element
         touches a clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
         capped at the design stress and left out of the failure test, and their share is reported. When no other triangle
-        shows the design stress (the peak is inside the material, or beside a patch), `assumptions` says that the
-        surface reads low, and so does the viewer.
+        shows the design stress (the peak is inside the material, or beside a patch), `failure.surface_reads_low` is
+        true and `assumptions` says that the black mark and the element values read low, and so does the viewer.
 
         Also the material, the result, the loads (arrows for forces, an axis for torques), the overstressed volume as
         an exact step curve over the load factor (the volume of the elements whose peak is past the strength: an
@@ -1961,6 +1962,9 @@ class Study:
             np.add.at(den, T[sel].ravel(), np.repeat(vol[sel], 4))
             return num / np.maximum(den, 1e-30)
         node_smooth = np.where(has_free, averaged(free), averaged(touches))   # shown as "smoothed"
+
+        # the viewer colours by vertex, so its colours can show a peak that its black mark and element values miss
+        hidden = self._surface_note('The black mark and the element values')
 
         # the boundary surface, wound so the normals point out of the material
         bf = m.boundary_facets()
@@ -2090,6 +2094,7 @@ class Study:
             'loads': loads,
             'failure': {
                 'design_stress_mpa': round(vm_design, 3), 'first_failure_factor': round(lam_fail, 4) if np.isfinite(lam_fail) else None,
+                'surface_reads_low': bool(hidden),
                 'max_load_factor': round(lam_max, 4), 'capped_at_mpa': round(vm_design, 3),
                 'excluded': {'surface_share': round(sup_area, 5), 'volume_share': round(float(vol[touches].sum() / vtot), 5),
                              'why': 'elements touching a clamp or load patch: idealised supports make artificial spikes '
@@ -2109,7 +2114,7 @@ class Study:
                             'capped at the design stress (their spikes are artefacts of the idealised supports). Stresses '
                             'are element corner peaks, as the safety factor uses; the overstressed volume counts whole '
                             'elements (an upper bound). The section cut shows the surface skin, not the stress inside. '
-                            + self._surface_note()).strip(),
+                            + hidden).strip(),
         }
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)

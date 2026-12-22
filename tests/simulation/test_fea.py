@@ -382,7 +382,8 @@ def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
     """A peak at a node inside the material, or at a surface node whose triangles all belong to elements on a clamp or
     load patch, has no checked triangle to show it: the exported case says that the surface reads low."""
     st = _solved_beam(3.0)
-    assert 'read low' not in _viewer(st, tmp_path / 'plain.json')[0]['assumptions']
+    plain = _viewer(st, tmp_path / 'plain.json')[0]
+    assert plain['failure']['surface_reads_low'] is False and 'read low' not in plain['assumptions']
     if place == 'inside the material':
         def choose(nodes, surface, judged, owner):
             return None if owner else next((k for k, n in enumerate(nodes) if n not in surface), None)
@@ -402,7 +403,8 @@ def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
     peak = _plant_peak(st, choose)
     d, a = _viewer(st, tmp_path / 'low.json')
     assert a['tri_von_mises'][a['tri_flags'] == 0].max() < 0.99 * peak
-    assert 'The surface colours read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+    assert d['failure']['surface_reads_low'] is True
+    assert 'The black mark and the element values read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
 
 
 def _inside(nodes, surface, judged, owner):

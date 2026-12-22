@@ -470,15 +470,17 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   // that touch the surface with only a corner or an edge
   let shownMax = 0, checked = 0;
   for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
-  // the export rounds the design stress to 0.001 MPa and the triangles to 32 bits: a gap that small is no hidden peak
-  const readsLow = vmDesign - shownMax > Math.max(1e-4 * vmDesign, 5.1e-4);
-  if (readsLow) rows.push(['highest stress on the surface', checked ? `${fmt(shownMax, 1)} MPa` : 'none checked', 'warn']);
+  // The export says so itself. An older case does not, and it rounds the design stress to 0.001 MPa and the triangles to
+  // 32 bits: there, a gap that small is no hidden peak.
+  const readsLow = typeof F.surface_reads_low === 'boolean' ? F.surface_reads_low
+    : vmDesign - shownMax > Math.max(1e-4 * vmDesign, 5.1e-4);
+  if (readsLow) rows.push(['highest element value on the surface', checked ? `${fmt(shownMax, 1)} MPa` : 'none checked', 'warn']);
   info.set(rows);
   if (readsLow) {
     const low = document.createElement('p');
     low.className = 'fea-note fea-reads-low';
-    low.textContent = 'The surface colours can read low: no checked triangle shows the design stress. It is inside the material or beside '
-      + 'a support patch, or an older cad-agent exported this case. Use the design stress and the hot spots.';
+    low.textContent = 'The black mark and the element values can read low: no checked triangle shows the design stress. It is inside the '
+      + 'material or beside a support patch, or an older cad-agent exported this case. Use the design stress and the hot spots.';
     rsec.appendChild(low);
   }
 

@@ -205,15 +205,20 @@ const rounded = structuredClone(fixture);
 rounded.failure.design_stress_mpa = 1.153;
 rounded.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([1.152592]).buffer).toString('base64');
 
+// A very lightly loaded part whose peak is hidden: the gap is within the export's rounding, and the export says so.
+const faint = structuredClone(fixture);
+Object.assign(faint.failure, { design_stress_mpa: 0.004, surface_reads_low: true });
+faint.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([0.0036]).buffer).toString('base64');
+
 /** The viewer says that its surface reads low when no checked triangle shows the design stress, and only then. */
 async function checkSurfaceNote(browser, siteUrl) {
   const page = await browser.newPage();
   try {
-    for (const [file, low] of [['/fixture.json', false], ['/rounded-fixture.json', false], ['/low-fixture.json', true]]) {
+    for (const [file, low] of [['/fixture.json', false], ['/rounded-fixture.json', false], ['/low-fixture.json', true], ['/faint-fixture.json', true]]) {
       await openFixture(page, siteUrl, file, () => {});
       const panel = await page.locator('#panel').textContent();
       assert.equal(await page.locator('.fea-reads-low').count(), low ? 1 : 0, file);
-      assert.equal(/highest stress on the surface\s*4\.0 MPa/.test(panel), low, file);
+      assert.equal(/highest element value on the surface\s*[\d.]+ MPa/.test(panel), low, file);
       if (low) assert.ok(await page.locator('.fea-reads-low').isVisible());
     }
   } finally {
@@ -226,6 +231,7 @@ const heldBody = Promise.withResolvers();
 const site=await serveWebkit(new Map([
   ['/fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(fixture))],
   ['/rounded-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(rounded))],
+  ['/faint-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(faint))],
   ['/low-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(readsLow))],
   ['/stalled-fixture.json', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });

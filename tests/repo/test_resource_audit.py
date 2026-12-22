@@ -1087,6 +1087,15 @@ def test_each_group_is_judged_at_its_own_newest_release(tmp_path):
     assert rep.inventory["python"][0]["licence"] == "5.0.0: AGPLv3+; 4.15.2: GPLv2+"
 
 
+def test_the_transitive_packages_are_those_of_the_release_the_range_allows(tmp_path):
+    def graph(name):
+        return {"nodes": [{"versionKey": {"system": "PYPI", "name": name, "version": "1.0"}, "relation": "INDIRECT"}]}
+    base = "https://api.deps.dev/v3/systems/pypi/packages/mesher/versions/"
+    rep, _, _ = audit_mesher(tmp_path, ">=4.11,<5", http={f"{base}4.15.2:dependencies": graph("ours"),
+                                                          f"{base}5.0.0:dependencies": graph("not-ours")})
+    assert [p["name"] for p in rep.extra["python_transitive"]] == ["ours"]
+
+
 def test_transitive_python_dependencies_are_checked(tmp_path):
     """deps.dev's resolved graph of a direct dependency's newest release: OSV is asked about every package in it."""
     graph = {"nodes": [{"versionKey": {"system": "PYPI", "name": "pyyaml", "version": "6.0.3"}, "relation": "SELF"},

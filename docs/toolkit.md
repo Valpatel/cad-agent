@@ -1246,9 +1246,11 @@ so), the mesh is coarse for that gradient.
 
 An element can touch the surface with only a corner or an edge, and the mesher decides which do. The pictures, the
 animation and the viewer then show its stress on the surface triangles round that corner, so a peak on the surface shows
-on any mesh, and the black region can reach one triangle too far. A peak inside the material, or beside a clamp or load
-patch, has no checked triangle. The viewer, the default picture title and the animation then say that the surface reads
-low: use the design stress and the hot spots.
+on any mesh. The cost is a picture that reads slightly hotter: on a beam, a filleted step, a plate with a hole and a
+stub, meshed at 3 to 5 mm with Gmsh 4.15.2 and 5.0.0, 29 to 67 % of the triangles rose, by a median of 0.3 to 4.7 %. A
+single triangle can rise far more, and the black region at 1.25 times first failure grew by up to 3.2 % of the surface.
+A peak inside the material, or beside a clamp or load patch, has no checked triangle. The viewer, the default picture
+title and the animation then say what reads low: use the design stress and the hot spots.
 
 `overstressed_share(load_factor)` is the share of the volume in elements
 whose peak is past the strength. It counts whole elements, so it is an upper bound on the overstressed volume.

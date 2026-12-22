@@ -1564,10 +1564,13 @@ class Study:
                     comp[arr[c].ravel()] = c % 3
         return comp
 
-    def _reaction_of(self, tags: Sequence[int], about) -> dict:
+    def _face_dofs(self, tags: Sequence[int]) -> np.ndarray:
         lookup = {tuple(f): i for i, f in enumerate(np.sort(self._m.facets, axis=0).T.tolist())}
         fac = np.unique([lookup[tuple(sorted(t))] for tg in tags for t in self.face_tris[tg].tolist()])
-        d = self._ib.get_dofs(facets=fac).all()
+        return self._ib.get_dofs(facets=fac).all()
+
+    def _reaction_of(self, tags: Sequence[int], about) -> dict:
+        d = self._face_dofs(tags)
         F = np.zeros((len(d), 3))
         F[np.arange(len(d)), self._components(self._ib)[d]] = self._held_force[d]
         arm = self._ib.doflocs[:, d].T - np.asarray(about, float)
@@ -1581,6 +1584,17 @@ class Study:
         if not hasattr(self, '_held_force'):
             raise RuntimeError('solve() the study before reaction()')
         return self._reaction_of(self.select(selector), about)
+
+    def face_forces(self, selector: Selector) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The selected faces node by node: where each node is (mm), how far it moved (mm) and the force on it from
+        outside (N), held, moved or loaded, each (n, 3). The forces add up to the load or the reaction, and force times
+        movement to the work done. One node's force is its share of the mesh, not a pressure."""
+        if not hasattr(self, '_held_force'):
+            raise RuntimeError('solve() the study before face_forces()')
+        d = self._face_dofs(self.select(selector))
+        comp = self._components(self._ib)[d]
+        d = np.stack([np.sort(d[comp == c]) for c in range(3)], axis=1)      # a node's three are numbered in the same order
+        return self._ib.doflocs[:, d[:, 0]].T, self._u[d], (self._held_force + self._load)[d]
 
     def stress_at(self, points) -> np.ndarray:
         """The Cauchy stress (n, 3, 3) in MPa at points (n, 3) inside the part, nan outside its mesh. The strain of a

@@ -5,6 +5,7 @@ clamp need two displacements (u_r, u_z) and the turn one (u_theta), and a half s
 at the sharp corners, where the solid mesh cannot go. The run's stated errors are held to the difference.
 """
 import dataclasses
+import functools
 import json
 import math
 from pathlib import Path
@@ -198,25 +199,61 @@ def test_the_run_is_within_its_stated_error_of_this_solver(second):
             assert stated is None or off <= stated + 0.01, (name, key, off, stated)
 
 
-def bond_per_load(key, crests, boss, turn, rigid):
-    """The bond's peak one line in per unit of load, with the knurl's crests at ``crests`` mm, or None: not read."""
+@functools.lru_cache(maxsize=4)
+def unread_section(key, crests, boss, h, fine):
+    """The boss with the knurl's crests at ``crests`` mm, or None: not read. Its dimensions and its mesh."""
     d = F.boss_solid(dataclasses.replace(I.insert(key), outer_mm=crests), boss)[1]
+    return d, boss_section(d, h, fine)
+
+
+def per_load(key, crests, boss, turn, rigid, h=0.15, fine=0.002):
+    """The bond's and the shear's peaks one line in per unit of load, and the stiffness, with the knurl's crests at
+    ``crests`` mm, or None: not read."""
+    d, mesh = unread_section(key, crests, boss, h, fine)
     R, n = d["loaded"] / 2, 96
-    s = Round(boss_section(d, 0.15, 0.002), lambda r, z: (np.abs(r - R) < 1e-6) & (z > d["tip"] - 1e-6), turn)
+    s = Round(mesh, lambda r, z: (np.abs(r - R) < 1e-6) & (z > d["tip"] - 1e-6), turn)
     s = s.moved() if rigid else s.spread()
     z = d["tip"] - 1 + (np.arange(n) + 0.5) * (d["length"] + 1) / n
-    return s.stress(np.full(n, R + LINE), z)[2].max() / s.load
+    _, shear, bond = s.stress(np.full(n, R + LINE), z)
+    return {"bond": bond.max() / s.load, "shear": -shear.min() / s.load,             # along the pull, as the run
+            "stiffness": s.load if rigid else 1 / s.travel}
+
+
+def shift(key, crests, boss, turn, rigid, **mesh):
+    """Each number with the hole's wall loaded, over the same with the crests loaded."""
+    wall, read = (per_load(key, c, boss, turn, rigid, **mesh) for c in (None, crests))
+    return {q: wall[q] / read[q] for q in wall}
 
 
 @pytest.mark.parametrize("key, crests, boss, turn, rigid, low, high", [
     ("mcmaster-94459A160", 6.6, 8.3, True, False, 0.75, 0.80),          # thin wall, evenly turned: a quarter low
+    ("mcmaster-94459A778", 10.6, 12.28, True, False, 0.71, 0.74),       # the lowest of all: the M8 in its thinnest wall
     ("mcmaster-94459A778", 10.6, 12.6, False, False, 0.75, 0.85),       # evenly pulled
     ("mcmaster-94459A160", 6.6, 11.2, True, False, 0.92, 0.96),         # the recommended boss: at most 8 % low
+    ("mcmaster-94459A778", 10.6, 19.2, True, False, 0.92, 0.96),
+    ("mcmaster-94459A130", 5.0, 40.0, True, True, 1.35, 1.4),           # the highest: a small insert in a wide boss
     ("mcmaster-94459A160", 6.6, 8.3, True, True, 0.965, 1.0),           # rigid: 3 % low
     ("mcmaster-94459A160", 6.4, 8.1, False, True, 1.1, 1.2)])           # to a fifth high
-def test_the_hole_s_wall_shifts_the_bond_as_loaded_face_says(key, crests, boss, turn, rigid, low, high):
-    """The bounds loaded_face and the page give for an insert whose knurl was not read, at their ends."""
-    assert low < bond_per_load(key, None, boss, turn, rigid) / bond_per_load(key, crests, boss, turn, rigid) < high
+def test_the_hole_s_wall_shifts_the_bond_by_this_much(key, crests, boss, turn, rigid, low, high):
+    got = shift(key, crests, boss, turn, rigid)["bond"]
+    assert low < got < high
+    least, most = F.WALL_SHIFT["rigid" if rigid else "uniform"]["bond"]
+    assert least <= got <= most
+
+
+@pytest.mark.parametrize("key", [k for k in sorted(I.INSERTS) if I.INSERTS[k].thread != "M2"])
+def test_the_stated_bounds_hold_every_insert_s_extremes(key):
+    """WALL_SHIFT, which the results' text and the page quote, at the ends of the range it is stated for: the thinnest wall
+    outside the widest crests, a boss too wide to matter, and the nearest crests. A sweep of every size between, in PLA's and
+    PETG's Poisson's ratio, found its extremes at these ends."""
+    hole = I.hole_design(I.insert(key))["diameter_mm"]
+    near, far = (hole + c for c in F.UNREAD_CRESTS_MM)
+    for crests, boss in ((far, far + 4 * F.OFFSET_MM), (far, 60.0), (near, near + 4 * F.OFFSET_MM), (near, 2 * near)):
+        for turn in (False, True):
+            for rigid in (True, False):
+                for q, got in shift(key, crests, boss, turn, rigid, h=0.3, fine=0.01).items():
+                    low, high = F.WALL_SHIFT["rigid" if rigid else "uniform"][q]
+                    assert low <= got <= high, (crests, boss, turn, rigid, q)
 
 
 def test_the_page_quotes_this_solver(second):

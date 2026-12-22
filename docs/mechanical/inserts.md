@@ -267,15 +267,19 @@ fea.ladder(lambda c: fea.boss_study(load="torque", corner_mm=c), (0.3, 0.15, 0.0
 loads the printed hole's wall over the insert's length instead, and `case["loaded_face"]` says so. The plastic solved is
 always the filament's own data-sheet row, and a filament without one is refused.
 
-**Loading the hole's wall is not always the safe side.** The real crests sit further out. Solved both ways
-with the second solver below, for an M3, M4, M5 and M8 insert with crests 0.4 to 0.8 mm wider than the hole, the wall gave:
+**Loading the hole's wall is not always the safe side.** The real crests sit further out. The second solver below did
+both, for M3, M4, M5 and M8 inserts with crests 0.4 to 0.8 mm wider than the hole, in PLA and PETG, pulled and turned.
+The bosses ran from two printed lines of wall outside the crests to as wide as makes a difference. Each number is the
+wall's over the crests':
 
-| The load enters | Layer bond one line in | So the bond's limit |
-|---|---|---|
-| spread evenly | about right to a quarter **low**; worst turned, in a thin wall | up to a third too high |
-| by a rigid insert | 3 % low (turned, in a thin wall) to a fifth high | about right or too low |
+| The load enters | Layer bond, one line in | Shear, one line in | Stiffness | So the bond's limit |
+|---|---|---|---|---|
+| spread evenly | 0.7 to 1.3 | 0.55 to 1.8 | 0.65 to 1.3 | up to 43 % too high |
+| by a rigid insert | 0.95 to 1.4 | 1.05 to 1.6 | 0.65 to 1 | up to 6 % too high |
 
-At the recommended boss diameter the evenly loaded bond was at most 8 % low. Leave that much more margin on `bond_limit` where the knurl was not read.
+The bond reads lowest in the thinnest wall, turned, and highest in a wide boss. At the recommended boss diameter the
+evenly loaded bond of the M4 and the M8 was at most 8 % low. Leave that much more margin on `bond_limit` where the
+knurl was not read. In a boss thinner than that range the bond can read lower still, and the result says when yours is.
 
 **What it is not.** The knurl is an interface, a cylinder at its crests, not modelled teeth. The run therefore solves
 two extremes of how the load enters: a rigid insert, and a load spread evenly. Creep is not modelled, and a held clamp in plastic
@@ -287,9 +291,11 @@ creeps. The plastic is solid, elastic and the same in every direction. **Simulat
 
 "Bond" is the stress on the layer bond over its allowable, averaged round the insert, 0.42 mm into the plastic. "Rigid"
 and "even" are the two ways the load enters. "Left" estimates, from how the steps shrink, the share of the fine value
-still to settle as the corners get finer, and sees no other error. The last column is a second solver: the same parts in
-two dimensions, with elements of a micrometre at the sharp corners. Every value the run records is within 2.5 % of
-it on the finest mesh.
+still to settle as the corners get finer. Where the whole ladder moved by under 0.5 % the steps are the mesh's scatter,
+and "left" is four times the larger of the last two steps. It sees no other error: the rest of the solid mesh leaves up
+to about 0.3 % more, so a number can be "under 0.1 %" from settled and still 0.3 % from the second solver. The last
+column is a second solver: the same parts in two dimensions, with elements of a micrometre at the sharp corners. Every
+value the run records is within 2.5 % of it on the finest mesh.
 
 | Number | coarse | medium | fine | left | second solver |
 |---|---:|---:|---:|---:|---:|

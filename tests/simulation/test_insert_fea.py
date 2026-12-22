@@ -84,6 +84,26 @@ def test_a_reaction_s_moment_is_about_the_point_asked(F):
     assert foot((7.0, 5.0, 3.0)) == pytest.approx([0, 0, -0.15], abs=1e-5)
 
 
+def test_face_forces_add_up_to_the_reaction_and_the_work(sleeve):
+    import cadquery as cq
+    from cadagent.simulation.fea import MATERIALS, Study, plane_at
+    st, bore, _, ri, _, _ = sleeve
+    x, moved, push = st.face_forces(bore)
+    assert np.hypot(x[:, 0], x[:, 1]) == pytest.approx(ri, abs=0.05)              # the bore's nodes, turned by 0.001
+    assert moved == pytest.approx(1e-3 * np.c_[-x[:, 1], x[:, 0], 0 * x[:, 2]], abs=1e-9)
+    got = st.reaction(bore)
+    assert push.sum(axis=0) == pytest.approx(got["force_n"], abs=1e-9)
+    assert np.cross(x, push).sum(axis=0) / 1000 == pytest.approx(got["moment_nm"])
+    # a block pulled by its top, F = 30 N: the loaded face carries it, and the work is F times the mean travel, near F L / (E A)
+    st = Study(cq.Workplane("XY").box(6, 6, 30), MATERIALS["pla"], mesh_mm=3.0)
+    with pytest.raises(RuntimeError, match="solve"):
+        st.face_forces(plane_at(2, 15.0))
+    st.fix(plane_at(2, -15.0)).force(plane_at(2, 15.0), (0, 0, 30.0)).solve()
+    x, moved, push = st.face_forces(plane_at(2, 15.0))
+    assert x[:, 2] == pytest.approx(15.0) and push.sum(axis=0) == pytest.approx([0, 0, 30.0], abs=1e-6)
+    assert np.sum(push * moved) / 30.0 == pytest.approx(30.0 * 30.0 / (st.material.E_mpa * 36.0), rel=0.03)
+
+
 def test_stress_at_reads_the_corners_and_nothing_outside(sleeve):
     st = sleeve[0]
     e = 17
@@ -185,9 +205,18 @@ def test_loading_the_hole_s_wall_can_read_low_and_the_result_says_so(F, monkeypa
     even, rigid = (w["values"]["bond_peak"] / c["values"]["bond_peak"] for w, c in zip(wall, crests))
     assert 0.75 < even < 0.92 and 1.1 < rigid < 1.3
     assert 1.05 < wall[0]["bond_limit"] / crests[0]["bond_limit"] < 4 / 3
+    for (_, how), w, c in zip(cases, wall, crests):                 # and inside the bounds the text quotes, both ways
+        for q, k in (("bond", "bond_peak"), ("shear", "shear_peak_mpa")):
+            low, high = F.WALL_SHIFT[how][q]
+            assert low < w["values"][k] / c["values"][k] < high, (how, q)
     for out in wall:
         said = out["case"]["loaded_face"]
-        assert "a quarter low" in said and "bond_limit up to a third too high" in said and "from 3 % low" in said
+        assert "0.7 to 1.3 times the crests' value with the load spread evenly, so bond_limit can be 43 % too high" in said
+        assert "0.95 to 1.4 times the crests' value with a rigid insert, so bond_limit can be 6 % too high" in said
+        assert "crests 0.4 to 0.8 mm wider than the hole and a boss of at least 6.68 mm" in said in said
+        assert "This boss, 6.42 mm, is thinner than that: those bounds do not hold" in said
+    wide = F.loaded_face(dataclasses.replace(real, outer_mm=None), 6.68)[1]
+    assert "This boss" not in wide and "In a thinner boss or with other crests they do not hold" in wide
     assert crests[0]["case"]["loaded_face"] == "the knurl's crests"
 
 
@@ -421,6 +450,9 @@ def test_the_ladder_flags_what_does_not_settle(F):
     assert same["values"]["v"]["error"] is None and not same["values"]["v"]["converged"] and not same["converged"]
     assert same["values"]["v"]["change"] < F.TOLERANCE                          # the last step alone would have passed it
     assert _ladder(F, (1.0, 1.0, 1.0))["values"]["v"]["error"] == 0.0
+    stuck = _ladder(F, (1.0, 1.1, 1.1))["values"]["v"]                           # moved, then not at all: a coincidence
+    assert stuck["error"] is None and not stuck["converged"]
+    assert _ladder(F, (1.0, 1.001, 1.001))["values"]["v"]["error"] == pytest.approx(4 * 0.001 / 1.001)      # scatter still
     noise = _ladder(F, (1.0, 1.001, 0.999))["values"]["v"]                      # the mesh's scatter
     assert noise["converged"] and noise["error"] > 0.002
     lad = _ladder(F, (1.0, 1.0, 1.0))
@@ -536,6 +568,16 @@ def test_the_page_s_table_is_the_record(record):
     for lad in lads:
         assert "{}, {} and {} mm".format(*(f"{x:g}" for x in lad["sizes_mm"])) in page
     assert [x["mesh_mm"] for x in lads] == [[0.9, 0.75, 0.6]] * 2 and "0.9, 0.75 and 0.6 mm" in page
+
+
+def test_the_page_s_wall_table_is_the_module_s(F):
+    page = page_text()
+    near, far = F.UNREAD_CRESTS_MM
+    assert f"with crests {near:g} to {far:g} mm wider than the hole" in page
+    for how, label in (("uniform", "spread evenly"), ("rigid", "by a rigid insert")):
+        cells = ["{:g} to {:g}".format(*F.WALL_SHIFT[how][q]) for q in ("bond", "shear", "stiffness")]
+        over = math.ceil(100 / F.WALL_SHIFT[how]["bond"][0] - 100)
+        assert f"| {label} | {' | '.join(cells)} | up to {over} % too high |" in page
 
 
 def test_the_page_s_sentences_are_the_record(record):

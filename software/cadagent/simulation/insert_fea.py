@@ -14,7 +14,7 @@ stresses in MPa.
 **What is modelled.** The boss is solid plastic on a round base held flat. The knurl is an interface, not teeth: the
 cylinder at its crests, over the insert's length, carries the whole load. Where the crests were not read, or are inside
 the printed hole, it is the printed hole's wall over that length (``case["loaded_face"]`` says which, and which way that
-shifts the numbers: the bond can read low, see :func:`loaded_face`). Two interfaces bracket the insert's stiffness:
+shifts the numbers: the bond can read low, see ``WALL_SHIFT``). Two interfaces bracket the insert's stiffness:
 ``rigid`` (the wall moves as one body, as if bonded to an insert that does not stretch) and ``uniform`` (the load spread evenly over the wall, as the shear model assumes). Brass sits between them, much
 nearer to rigid. In the clamped joint the head and the part below are rigid flat faces that do not slip; the plastic
 and the limiter are solved one at a time and share the preload as two springs under one head, the limiter only once the
@@ -54,6 +54,18 @@ NOISE = 0.005                        # a ladder that moves less than this in all
 SLOWEST = 0.4                        # the least power of the corner's element size an error is taken to fall with: a pulled
                                      # insert's stiffness showed about 0.6 in a half section and 0.4 in the solid mesh
 CORNER = 0.1                         # the element at the corner the load enters at, as a share of mesh_mm
+# What loading the printed hole's wall does where the knurl's crests were not read: each number over the one the crests
+# give, least and most, for crests this much wider than the hole. The one place these are written; the results' text and
+# the inserts page are made from it or held to it. From a settled half section
+# (tests/simulation/test_insert_fea_axisymmetric.py) of the M3, M4, M5 and M8 inserts, pulled and turned, in PLA and PETG,
+# in bosses from two printed lines outside the crests to as wide as makes a difference; rounded outward to 0.05. The low
+# bond and shear come from the thinnest wall (the bond turned, the shear pulled), the high bond and the low stiffness from
+# a wide boss.
+UNREAD_CRESTS_MM = (0.4, 0.8)
+WALL_SHIFT = {
+    "uniform": {"bond": (0.70, 1.30), "shear": (0.55, 1.80), "stiffness": (0.65, 1.30)},
+    "rigid": {"bond": (0.95, 1.40), "shear": (1.05, 1.60), "stiffness": (0.65, 1.00)},
+}
 _TRAVEL_MM, _TURN_RAD = 0.01, 0.001  # the rigid interface's unit move; the answer is linear and scaled to the load
 _ANGLES, _MAP_ANGLES = 96, 24         # samples round the axis: enough to average the elements' scatter, fewer for the map
 LIMITS = (
@@ -121,27 +133,34 @@ def _corner(corner_mm: Optional[float], mesh_mm: float) -> float:
 
 # ----------------------------------------------------------------------------- the boss
 
-def loaded_face(ins: I.Insert) -> Tuple[float, str]:
+def loaded_face(ins: I.Insert, outside_mm: Optional[float] = None) -> Tuple[float, str]:
     """The diameter (mm) of the cylinder the insert loads the plastic on, and which face that is. The knurl's crests,
     where they were read. Without them, the wall of the printed hole: the solid has no plastic further in, and the crests
     bite some unread distance past it.
 
-    That stand-in is not on the safe side for every number. The same boss and load solved both ways, for an M3, M4, M5
-    and M8 insert with the crests 0.4 to 0.8 mm (in diameter) past the hole: with ``uniform`` the wall's ``bond_peak``
-    read from about right to a quarter low, worst turned and in a thin wall, so ``bond_limit`` came out up to a third
-    too high; at the recommended boss diameter it was at most 8 % low. With ``rigid`` it read from 3 % low (turned, in a
-    thin wall) to a fifth high. The shear one line in mostly read high, but up to a third low in the M8's thinnest walls
-    with ``uniform``. The stiffness moved up to a tenth down (``rigid``) or a fifth up (``uniform``). Those figures are
-    a settled half section's (tests/simulation/test_insert_fea_axisymmetric.py); coarse solid meshes agree on the
-    direction and read ``rigid`` up to a quarter high."""
+    That stand-in is not on the safe side for every number: ``WALL_SHIFT`` says how far each one moves, and the text
+    returned quotes it, for the boss ``outside_mm`` across when that is given. (``inserts.capacity`` shears the plastic on
+    the maker's hole instead, a little under the printed one, because its calibration did. ``closed_form`` stands beside the
+    run, so it stays on the face the run loads.)"""
     hole = I.hole_design(ins)["diameter_mm"]
     if ins.outer_mm and ins.outer_mm > hole:
         return ins.outer_mm, "the knurl's crests"
-    why = (f"the knurl's crests ({ins.outer_mm:g} mm) are inside it" if ins.outer_mm else
-           "the knurl's diameter was not read, and there is no plastic further in. The real crests sit further out, so "
-           "the numbers are shifted, not always to the safe side: with the load spread evenly the bond can read up to a "
-           "quarter low, and bond_limit up to a third too high (worst turned, in a thin wall); with a rigid insert the "
-           "bond reads from 3 % low to a quarter high")
+    if ins.outer_mm:
+        why = f"the knurl's crests ({ins.outer_mm:g} mm) are inside it"
+    else:
+        near, far = UNREAD_CRESTS_MM
+        least = hole + far + 4 * OFFSET_MM                  # two printed lines outside the widest of those crests
+        thin = outside_mm is not None and outside_mm < least - 1e-9
+        said = ["{:g} to {:g} times the crests' value {}, so bond_limit can be {:.0f} % too high".format(
+            *WALL_SHIFT[i]["bond"], how, math.ceil(100 / WALL_SHIFT[i]["bond"][0] - 100))
+            for i, how in (("uniform", "with the load spread evenly"), ("rigid", "with a rigid insert"))]
+        why = ("the knurl's diameter was not read, and there is no plastic further in. The real crests sit further out, "
+               f"so the numbers are shifted, not always to the safe side. With crests {near:g} to {far:g} mm wider than the hole "
+               f"and a boss of at least {least:g} mm, the bond reads {'; and '.join(said)}. "
+               "insert_fea.WALL_SHIFT has the shear and the stiffness too. " +
+               (f"This boss, {outside_mm:g} mm, is thinner than that: those bounds do not hold, and the bond can read "
+                "lower still"
+                if thin else "In a thinner boss or with other crests they do not hold"))
     return hole, f"the printed hole's wall, over the insert's length: {why}"
 
 
@@ -220,8 +239,8 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
     it (``torque``: N m, about +z). ``amount`` defaults to the calibrated capacity's low end in ``filament`` over
     ``inserts.MARGIN``, the most the joint check passes. Layers lie flat (normal z: an upright boss). ``interface`` is
     ``rigid`` or ``uniform`` (the module's notes). An insert whose knurl was not read is loaded on the printed hole's wall,
-    where the bond can read low and ``bond_limit`` high: read ``case["loaded_face"]``. ``mesh_mm`` is the element round the
-    insert and ``corner_mm`` the one at the insert's tip (default a tenth of it).
+    where the bond can read low and ``bond_limit`` high: read ``case["loaded_face"]`` and ``WALL_SHIFT``.
+    ``mesh_mm`` is the element round the insert and ``corner_mm`` the one at its tip (default a tenth of ``mesh_mm``).
 
     Returns the converging numbers (``values``), the singular ``peak_mpa``, the closed forms beside them
     (``closed_form``), the ``equilibrium`` of the reactions and of the stress across a section, the shear along the
@@ -255,6 +274,7 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
     res = st.solve()
 
     # scale the solved field to the load: 1 where the load itself was applied
+    x, moved, push = st.face_forces(knurl)
     if interface == "rigid":
         m = res["moves"][0]
         got = m["force_n"][2] if load == "pull" else m["moment_nm"][2]
@@ -262,18 +282,13 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
         travel = k * (_TRAVEL_MM if load == "pull" else _TURN_RAD)
     else:
         # the wall's mean travel over its area, from the work the load does: a mean over nodes would lean to the fine corner
-        k, travel = 1.0, float(st._load @ st._u) / (F if load == "pull" else 1000 * F)
+        k, travel = 1.0, float(np.sum(push * moved)) / (F if load == "pull" else 1000 * F)
     base = st.reaction(plane_at(2, 0.0))
     net_f, net_m = (np.asarray(base[q]) * k for q in ("force_n", "moment_nm"))
 
     # where along the insert the load enters: its first moment, which quadratic elements carry exactly
     if interface == "rigid":
-        f, dof = np.zeros((3, st._ib.N)), st._ib.get_dofs(elements=True).all()
-        dof = dof[np.abs(np.hypot(*st._ib.doflocs[:2, dof]) - R) < 0.05 * R]
-        dof = dof[st._ib.doflocs[2, dof] > d["tip"] - 1e-6]
-        f[st._components(st._ib)[dof], dof] = st._held_force[dof]
-        x, y, h = st._ib.doflocs
-        part = f[2] if load == "pull" else x * f[1] - y * f[0]
+        part, h = push[:, 2] if load == "pull" else x[:, 0] * push[:, 1] - x[:, 1] * push[:, 0], x[:, 2]
         centre = float(np.sum(part * (h - d["tip"])) / np.sum(part) / L)
     else:
         centre = 0.5
@@ -303,8 +318,8 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
     out = {
         "case": {"insert": insert_key, "load": load, "amount": F, "unit": "N" if load == "pull" else "N m",
                  "interface": interface, "boss_outside_mm": boss_outside_mm, "loaded_mm": d["loaded"],
-                 "loaded_face": loaded_face(ins)[1], "material": mat.name, "filament": filament, "mesh_mm": mesh_mm,
-                 "corner_mm": corner, "offset_mm": OFFSET_MM},
+                 "loaded_face": loaded_face(ins, boss_outside_mm)[1], "material": mat.name, "filament": filament,
+                 "mesh_mm": mesh_mm, "corner_mm": corner, "offset_mm": OFFSET_MM},
         "values": values, "peak_mpa": res["max_von_mises_mpa"] * k,
         "bond_peak_at_mm": float(z[at] - d["tip"]),
         "closed_form": {"shear_mean_mpa": tau_mean, "shear_peak_mpa": tau_mean * lag["peak_over_mean"], **lag},
@@ -475,18 +490,19 @@ def _left(v: Sequence[float], sizes: Sequence[float]) -> Optional[float]:
 
     A singular corner of element size s leaves an error that falls as s to some power, so each step is q times the one
     before and what is left is the last step times q / (1 - q). q is read off the last two steps, but never taken below
-    what size^SLOWEST gives, since one small step can be luck. Steps that do not shrink have no limit to point at: None,
-    unless the whole ladder moved less than NOISE, where they are the mesh's scatter; q is then taken as 0.8."""
+    what size^SLOWEST gives, since one small step can be luck. Steps that do not shrink have no limit to point at, and a
+    step of exactly nothing after one that moved is a coincidence or a mesh that did not change: None, unless the whole
+    ladder moved less than NOISE, where the steps are the mesh's scatter: four times the larger one (q = 0.8)."""
     d1, d2 = abs(v[-2] - v[-3]), abs(v[-1] - v[-2])
-    if d1 == d2 == 0:
+    if d1 == d2 == 0:                                         # the mesh does not touch it
         return 0.0
     size = abs(v[-1])
     if not size:
         return None
-    if d2 < d1:
+    if 0 < d2 < d1:
         q = max(d2 / d1, (sizes[-1] / sizes[-2]) ** SLOWEST)
     elif max(v) - min(v) <= NOISE * size:
-        q = 0.8
+        q, d2 = 0.8, max(d1, d2)
     else:
         return None
     return q / (1 - q) * d2 / size

@@ -4,6 +4,7 @@
  * `checkHoles()` is a port of cadagent.mechanical.holes for this one family of parts, not of the whole check: the real
  * check reads any part's faces, this one knows where the hole and the rib are. It follows the same steps: each opening
  * needs 200 degrees of wall to count, is probed 0.05 mm inside its surface, and fails with more than 0.05 mm3 inside.
+ * Where the rib leaves a gap in the wall from end to end, the finding carries the check's hint.
  * tests/fixtures/hole-clearance.json holds the real check's rows and the real solids' volumes for sampled parts
  * (tools/figures/hole_clearance.py), and tests/webkit/webkit-hole-clearance.test.mjs holds this file to them.
  *
@@ -62,7 +63,7 @@ function probe(g, o, tol) {
 }
 
 const round = (x, n = 3) => Number(x.toFixed(n)) + 0;                         // + 0: never "-0"
-const decimal = x => (Number.isInteger(x) ? x.toFixed(1) : String(x));         // as Python prints a float
+export const decimal = x => (Number.isInteger(x) ? x.toFixed(1) : String(x));         // as Python prints a float
 export const point = p => `[${p.map(decimal).join(', ')}]`;
 const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
@@ -80,7 +81,8 @@ export function checkHoles(state) {
     openings.push(opening);
     // Under the rib the wall is whole. A rib that reaches the opening's floor leaves only what lies beside it, which
     // reaches furthest round at one of the two ends.
-    if (before && g.base <= o.z0 && Math.max(...[o.r0, o.r1].map(r => wallSpan(g.lo, g.hi, r, false))) < CHECK.minArc) { opening.counted = false; continue; }
+    const arc = before && g.base <= o.z0 ? Math.max(...[o.r0, o.r1].map(r => wallSpan(g.lo, g.hi, r, false))) : 360;
+    if (arc < CHECK.minArc) { opening.counted = false; continue; }
     if (conical) cones++; else holes++;
     if (!before) continue;                                                      // cut last: nothing is left inside
     const { volume, centre } = probe(g, o, CHECK.tolerance);
@@ -88,7 +90,7 @@ export function checkHoles(state) {
     opening.found = round(volume);
     const size = decimal(round(2 * o.r1));
     findings.push({ label: conical ? `countersink D${size} (90.0°)` : `D${size} hole`, from_mm: [0, 0, round(o.z0)], to_mm: [0, 0, round(o.z1)],
-      intrusion_mm3: opening.found, intrusion_centre_mm: centre.map(v => round(v)) });
+      intrusion_mm3: opening.found, intrusion_centre_mm: centre.map(v => round(v)), hint: arc < 359 ? CHECK.gapHint : '' });
   }
   // cut last, the cutter leaves its own wall in the rib: above a counterbore that is the same bore going up, above a
   // countersink a new one, counted when the rib wraps far enough round it

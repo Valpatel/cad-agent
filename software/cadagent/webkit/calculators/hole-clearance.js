@@ -18,7 +18,7 @@
  */
 import '../model/model.js';
 import { PLATE, RIB, SCREWS, CHECK } from './hole-clearance-data.js';
-import { SEATS, ORDERS, geometry, checkHoles, meshes, point } from './hole-clearance-model.js';
+import { SEATS, ORDERS, geometry, checkHoles, meshes, point, decimal } from './hole-clearance-model.js';
 
 export const CONTROLS = Object.freeze({
   offset: { label: 'Rib, from the hole\'s axis', min: 0, max: 8, step: 0.25 },
@@ -47,7 +47,7 @@ export function readState(get) {
 /** What the check finds inside, in all. Its probe is smaller than the hole, so this is less than what is there. */
 export const inside = r => `${r.inside.toFixed(2)} mm³`;
 /** A finding as the report's details print it. */
-export const finding = x => `${x.label} from ${point(x.from_mm)} to ${point(x.to_mm)}: ${x.intrusion_mm3} mm3 of material inside, centred at ${point(x.intrusion_centre_mm)}`;
+export const finding = x => `${x.label} from ${point(x.from_mm)} to ${point(x.to_mm)}: ${decimal(x.intrusion_mm3)} mm3 of material inside, centred at ${point(x.intrusion_centre_mm)}${x.hint ? ` (${x.hint})` : ''}`;
 const mm3 = v => (v < 0.005 ? 'under 0.01 mm³' : `${v.toFixed(2)} mm³`);
 const LIMIT = 'It does not check room for the head or the tool above the plate.';
 /** Everything the demo says about a result in its own words, next to the check's row. The verdict and the row are the
@@ -146,7 +146,7 @@ export class CadHoleClearance extends Base {
       this.state = readState(n => this.getAttribute(n));
       this.build();
       this.update();
-    }
+    } else this.showWhenReady();
     this.onScheme ??= () => this.applyTheme();
     this.dark.addEventListener?.('change', this.onScheme);
   }
@@ -210,10 +210,15 @@ ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Objec
     this.viewer.setAttribute('keyboard', '');
     this.viewer.setAttribute('label', 'Plate and rib, with any material inside the hole in orange');
     this.section.after(this.viewer);
+    this.showWhenReady();
+  }
+
+  /** The viewer starts from the meshes it was built with, also when the page puts the element back: give it today's. */
+  showWhenReady() {
     this.viewer.ready.then(() => {
       const live = this.viewer.dataset.state === 'ready';
       this.dataset.view = live ? '3d' : 'section';
-      if (live) this.viewer.setMeshes(Object.values(meshes(this.state)));           // the controls may have moved meanwhile
+      if (live) this.viewer.setMeshes(Object.values(meshes(this.state)));
     });
   }
 

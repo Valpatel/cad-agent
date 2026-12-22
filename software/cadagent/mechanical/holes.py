@@ -55,6 +55,8 @@ from cadagent._deps import require
 VERSION = 3
 TOL_MM = 0.05
 MIN_VOLUME_MM3 = 0.05
+HINT_GAP = ("the wall has a gap along the hole's full depth: a D-flat, double flat or key cut on purpose? If so, list it in "
+            "cad.holes.exceptions with the reason")
 MIN_ARC_DEG = 200.0
 MAX_DIAMETER_MM = 30.0
 LIMITS = ("cylindrical and conical (countersink) holes only (not polygonal or helical-thread geometry)",
@@ -356,7 +358,7 @@ def probe(shape: Any, bore: Bore, tol_mm: float = TOL_MM) -> Tuple[float, Option
     if vol <= 0:
         return 0.0, None
     c = common.Center()
-    return vol, [round(c.x, 3), round(c.y, 3), round(c.z, 3)]
+    return vol, [round(v, 3) + 0.0 for v in (c.x, c.y, c.z)]     # + 0.0: a centre on the axis is 0.0, never -0.0
 
 
 def _excepted(bore: Bore, exceptions: Sequence[Dict[str, Any]]) -> Optional[str]:
@@ -408,8 +410,7 @@ def check_shape(shape: Any, tol_mm: float = TOL_MM, min_volume_mm3: float = MIN_
             continue
         item = dict(b.to_dict(), intrusion_mm3=round(vol, 3), intrusion_centre_mm=centre)
         if b.arc_deg < 359.0:
-            item["hint"] = ("the wall has a gap along the hole's full depth: a D-flat, double flat or key cut on "
-                            "purpose? If so, list it in cad.holes.exceptions with the reason")
+            item["hint"] = HINT_GAP
         reason = _excepted(b, exceptions)
         if reason:
             excepted.append(dict(item, reason=reason))

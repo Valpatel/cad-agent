@@ -7,12 +7,28 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkHoles, meshes, wallSpan } from '../../software/cadagent/webkit/calculators/hole-clearance-model.js';
-import { readState, summary, words, gapWords, drawSection, drawStill, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
+import { readState, summary, words, finding, gapWords, drawSection, drawStill, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
 import { SCREWS, CHECK, RIB } from '../../software/cadagent/webkit/calculators/hole-clearance-data.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const { cases } = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/hole-clearance.json'), 'utf8'));
 const near = (a, b, tol, what) => assert.ok(Math.abs(a - b) <= tol, `${what}: ${a}, not ${b}`);
+
+/** A text and the numbers in it apart: the port's third decimal may differ by one from the solid's. */
+const apart = text => [text.replace(/-?\d+\.\d+/g, '#'), (text.match(/-?\d+\.\d+/g) || []).map(Number)];
+
+test('the details under the row are the report\'s own, hint and decimals included', () => {
+  for (const { state, details } of cases) {
+    const at = JSON.stringify(state), [words, numbers] = apart(checkHoles(state).findings.map(finding).join('\n')), [want, sizes] = apart(details);
+    assert.equal(words, want, at);
+    numbers.forEach((n, i) => near(n, sizes[i], 0.0015, `${at}: number ${i} of the details`));
+    assert.doesNotMatch(details, /-0\.0\b/);
+  }
+  const hinted = cases.filter(c => c.details.includes(CHECK.gapHint));
+  assert.ok(hinted.length > 3 && hinted.some(c => c.findings.length === 2) && hinted.length < cases.filter(c => !c.pass).length);
+  // Python prints a whole number with its ".0"
+  assert.match(finding({ ...checkHoles(DEFAULTS).findings[0], intrusion_mm3: 12 }), /: 12\.0 mm3 of/);
+});
 
 test('the port gives the real check\'s row for every sampled part', () => {
   assert.ok(cases.length >= 100 && cases.some(c => c.pass) && cases.some(c => c.findings.length === 2));
@@ -112,7 +128,8 @@ test('what the page and the alt text say about the starting part and the blind s
   const lost = at({ screw: 'M3', offset: 1.75, overlap: 1.5 });
   assert.ok(lost.pass && lost.cones === 0);
   assert.equal(words(lost).kind, 'missed');
-  assert.equal(lost.openings[1].volume.toFixed(2), '12.75');
+  assert.ok(page.includes(`passes the part with ${lost.openings[1].volume.toFixed(2)} mm³ of rib in it`));
+  assert.ok(page.includes(`the real check's rows for ${cases.length} parts built in CadQuery`));
 });
 
 /** Every position of the controls. */

@@ -22,7 +22,7 @@ flowchart TD
 
 | File or folder | Purpose |
 |---|---|
-| [hole-clearance-explorer.svg](hole-clearance-explorer.svg) | SVG: A rib beside an M4 countersink in section: added after the hole it leaves 11.95 mm³ inside and the hole check fails; with the hole cut last it passes. Drawn by [hole-clearance-still.mjs](../../../tools/site/figures/hole-clearance-still.mjs) |
+| [hole-clearance-explorer.svg](hole-clearance-explorer.svg) | SVG: A rib beside an M4 countersink in section: added after the hole, the hole check finds 11.95 mm³ of it inside and fails; with the hole cut last it passes. Drawn by [hole-clearance-still.mjs](../../../tools/site/figures/hole-clearance-still.mjs) |
 | [screw-boss-explorer.svg](screw-boss-explorer.svg) | SVG: Screw-boss explorer: a DELTA PT 30 screw (3 mm) in a 6 mm boss of Bambu PLA Basic, printed upright, 6 mm of thread, tightened to 0.30 N·m: clamp 22 to 374 N (the low end if the… |
 
 </details>

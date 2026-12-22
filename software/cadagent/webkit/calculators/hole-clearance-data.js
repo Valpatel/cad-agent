@@ -3,4 +3,4 @@
 export const PLATE = {"size": 24.0, "thickness": 8.0};
 export const RIB = {"width": 3.0, "height": 6.0};
 export const SCREWS = {"M3": {"hole": 3.4, "counterbore": {"head": 5.68, "diameter": 6.08, "depth": 3.3}, "countersink": {"head": 6.0, "diameter": 6.4, "depth": 1.5}}, "M4": {"hole": 4.5, "counterbore": {"head": 7.22, "diameter": 7.62, "depth": 4.3}, "countersink": {"head": 8.0, "diameter": 8.4, "depth": 1.95}}, "M5": {"hole": 5.5, "counterbore": {"head": 8.72, "diameter": 9.12, "depth": 5.3}, "countersink": {"head": 10.0, "diameter": 10.4, "depth": 2.45}}};
-export const CHECK = {"tolerance": 0.05, "minVolume": 0.05, "minArc": 200.0};
+export const CHECK = {"tolerance": 0.05, "minVolume": 0.05, "minArc": 200.0, "gapHint": "the wall has a gap along the hole's full depth: a D-flat, double flat or key cut on purpose? If so, list it in cad.holes.exceptions with the reason"};

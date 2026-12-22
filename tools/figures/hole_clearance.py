@@ -141,7 +141,7 @@ def rows(states: list, table: dict) -> list:
                 raise ValueError(f"{state}: {row}")
             shown = checks[project.part_label(f"p{i}")]
             out.append({"state": state, "volume_mm3": round(volumes[f"p{i}"], 2), "inside_mm3": inside[i], "pass": row["pass"],
-                        "message": shown["message"], "holes": row["holes"], "cones": row["cones"],
+                        "message": shown["message"], "details": shown.get("error", ""), "holes": row["holes"], "cones": row["cones"],
                         "findings": [{k: f[k] for k in ("label", "from_mm", "to_mm", "intrusion_mm3", "intrusion_centre_mm")}
                                      for f in row["findings"]]})
         return out
@@ -149,7 +149,7 @@ def rows(states: list, table: dict) -> list:
 
 def outputs() -> dict:
     table = screws()
-    check = {"tolerance": holes.TOL_MM, "minVolume": holes.MIN_VOLUME_MM3, "minArc": holes.MIN_ARC_DEG}
+    check = {"tolerance": holes.TOL_MM, "minVolume": holes.MIN_VOLUME_MM3, "minArc": holes.MIN_ARC_DEG, "gapHint": holes.HINT_GAP}
     data = "".join(f"export const {name} = {json.dumps(value)};\n"
                    for name, value in (("PLATE", PLATE), ("RIB", RIB), ("SCREWS", table), ("CHECK", check)))
     cases = ",\n  ".join(json.dumps(r) for r in rows(sampled(), table))

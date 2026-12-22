@@ -197,7 +197,8 @@ Field notes:
   verdict's status, so a pitfall can be measured and failing. `not_measured`: no gate here looked, and `why` says so:
   no verdict, a stale one, no check of this section, a check that is not in a packet (the hole check, the clearance
   sweep), or none at all. `review` is what a person still has to look at, in both lists. A measured pitfall is covered
-  only for what the project declared. The lists do not affect whether a packet is current.
+  only for what the project declared, and one checked part is enough: `section_checks` says which parts of this section
+  were checked and how each came out, while `gates` is the status of the whole gate. The lists do not affect whether a packet is current.
 - **`views`**: `file` is null for a view not rendered (`only=`); `rendered` counts the views with an image (0 in a
   plan). `options` are the planning options and `render` the rendering ones (`size`; null in a plan): an earlier
   image is reused by `only=` only when both, the section hash, the geometry digest and the context all match.

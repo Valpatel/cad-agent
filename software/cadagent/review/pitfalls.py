@@ -356,8 +356,12 @@ def packet_coverage(cat: Catalogue, gates: Mapping[str, Mapping[str, Any]]) -> D
     """What a review packet's gate measurements cover, for its manifest. ``gates`` is ``measurements.gates``.
 
     A pitfall is ``measured`` when one of its gates has a verdict that is current and holds a check of this section's
-    parts (the warning that a component is not drawn reaches every section, and is no check of it). Every other one is ``not_measured``, with the reason. A packet holds gate verdicts only, so a pitfall that
-    another check covers is not measured here: its reason names that check."""
+    parts (the warning that a component is not drawn reaches every section, and is no check of it). Every other one is
+    ``not_measured``, with the reason. A packet holds gate verdicts only, so a pitfall that another check covers is not
+    measured here: its reason names that check.
+
+    Limits: one check of one part is enough for ``measured``, so another part of the section may have none; and the
+    status under ``gates`` is the whole verdict's, not the section's. ``section_checks`` has both."""
     from cadagent.review.gates.verdict import NOT_DRAWN_CHECK
 
     measured, rest = [], []

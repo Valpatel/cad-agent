@@ -316,7 +316,7 @@ pitfalls:
     lessons:
       - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
 
-  # ---- Bought parts, sources and assumptions
+  # ---- Features that print or bend badly
   - id: thin-walls
     title: Walls or ribs too thin to print or carry load
     symptom: Weak parts; gaps in the slicer preview
@@ -368,6 +368,8 @@ pitfalls:
     review: every boss and column has a load path; FEA
     lessons:
       - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+
+  # ---- Bought parts, sources and assumptions
   - id: wrong-bought-part
     title: The wrong bought part
     detail: a similar model, a guessed size, another revision
@@ -461,6 +463,9 @@ pitfalls:
     caught: >-
       The connectivity gate: every part must reach a grounded part, and every declared interface must touch or be
       within its clearance
+    review: >-
+      interfaces that are not declared: a part that touches one neighbour passes although it hovers off the seat nobody
+      declared
     lessons: []
   - id: moving-part-collides
     title: A moving part that hits something inside its range

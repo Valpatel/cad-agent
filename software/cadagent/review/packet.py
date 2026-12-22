@@ -91,7 +91,8 @@ INSTRUCTIONS: Tuple[str, ...] = (
     "Answer every question with yes, no or unclear, citing the view you answered from. unclear is a valid answer "
     "and is never a pass: say what view would settle it.",
     "Read `pitfalls`: look for each entry of `not_measured` yourself, since no gate in this packet did, and for what "
-    "the `review` and `why` of each `measured` one say is left.",
+    "the `review` and `why` of each `measured` one say is left. One checked part is enough for `measured`, and `gates` "
+    "is the whole gate's status: `section_checks` says which parts were checked and how each came out.",
     "Do not answer a count, a gap, a wall thickness or an engagement from an image: read it from the gate named in "
     "`measured_only`.",
     "When an image and a measurement disagree, the measurement wins, and the disagreement is a finding (a wrong "

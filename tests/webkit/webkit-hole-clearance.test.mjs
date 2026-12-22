@@ -97,7 +97,7 @@ test('the wall left round a hole is measured as the check measures it', () => {
 const page = readFileSync(path.join(root, 'docs/practice/common-issues.md'), 'utf8').replace(/\s+/g, ' ');
 
 test('what the page says to try holds, step by step in the order it is written', () => {
-  let state = { ...DEFAULTS }, from = page.indexOf('</cad-hole-clearance>');
+  let state = { ...DEFAULTS }, from = page.indexOf('### Try it: a rib beside a screw hole');
   assert.match(page, /<cad-hole-clearance order="before" seat="countersink" screw="M4" offset="3" overlap="1.5">/);
   assert.deepEqual(state, { order: 'before', seat: 'countersink', screw: 'M4', offset: 3, overlap: 1.5 });
   // each step changes the state the last one left

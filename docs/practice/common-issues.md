@@ -66,12 +66,12 @@ It also has a blind spot you can reach here: an M3 countersink with the rib at 1
 leaves the countersink under 200° of wall, so the check does not count it as a hole, and passes the part with 12.75 mm³
 of rib in it. The demo says so. Look at blocked holes in a section view.
 
+From the starting part, move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.
+Change to M5, and it fails. Go back to M4 and 3 mm, then set 2.5 mm of overlap: the row lists both openings.
+
 <cad-hole-clearance order="before" seat="countersink" screw="M4" offset="3" overlap="1.5">
 <img src="../img/fasteners/hole-clearance-explorer.svg" alt="Rib beside a screw hole, before its controls load: an M4 countersink in section with a 3 mm rib 3 mm from its axis. Added after the hole, the rib fills part of the countersink: the Holes clear check finds 11.95 mm³ inside and fails; with the hole cut last, the check passes" width="640" height="300">
 </cad-hole-clearance>
-
-From the starting part, move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.
-Change to M5, and it fails. Go back to M4 and 3 mm, then set 2.5 mm of overlap: the row lists both openings.
 
 ## Features that print or bend badly
 

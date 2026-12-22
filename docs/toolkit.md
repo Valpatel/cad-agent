@@ -2015,4 +2015,5 @@ Limits:
 - A block from one side that covers half the hole or more over its full depth leaves too little wall to count as a
   hole; it reads as a slot end. Look at blocked holes in a section view.
 - Concentric openings under 30 mm that are not holes fail: a small fan guard's rings, or a recess around a post. List
-  them as exceptions. [common-issues.md](practice/common-issues.md) lists this check with the other recurring review findings.
+  them as exceptions. [common-issues.md](practice/common-issues.md#try-it-a-rib-beside-a-screw-hole) shows this check on a part you can
+  change, and lists it with the other recurring review findings.

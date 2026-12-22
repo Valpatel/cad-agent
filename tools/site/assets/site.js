@@ -1,6 +1,6 @@
 // The website owns its calculator refreshes; the shared theme controller only emits a preference event.
 document.addEventListener('cad-themechange', () => {
-  for (const element of document.querySelectorAll('cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss')) element.applyTheme?.();
+  for (const element of document.querySelectorAll('cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss,cad-hole-clearance')) element.applyTheme?.();
 });
 // Rendered diagrams (Mermaid through the shared kit) on any page that has them.
 import('/kit/documents/diagrams.js').then(m => {
@@ -30,6 +30,7 @@ if (document.querySelector('cad-fourbar')) import('/kit/calculators/fourbar.js')
 if (document.querySelector('cad-fan-curve')) import('/kit/calculators/fan-curve.js').catch(() => {});
 if (document.querySelector('cad-torsion-snap')) import('/kit/calculators/torsion-snap.js').catch(() => {});
 if (document.querySelector('cad-printed-boss')) import('/kit/calculators/printed-boss.js').catch(() => {});
+if (document.querySelector('cad-hole-clearance')) import('/kit/calculators/hole-clearance.js').catch(() => {});
 // A 3D model (the home page's Gyropup): the element waits for the page to load and come into view before it fetches
 // three.js and the model, so the poster is all the first paint needs.
 if (document.querySelector('cad-model')) import('/kit/model/model.js').catch(() => {});

@@ -200,7 +200,7 @@ const feedbackBox = (title, url, file) => `<aside class="feedback" aria-label="F
 // Pages with one of the kit's interactive demos load its stylesheet in <head> (it reserves the demo's size before the
 // script runs, so nothing moves) and preload its module; web/site.js imports it.
 const KIT_DEMOS = { 'cad-cantilever': 'cantilever', 'cad-fourbar': 'fourbar', 'cad-fan-curve': 'fan-curve',
-  'cad-torsion-snap': 'torsion-snap', 'cad-printed-boss': 'printed-boss' };
+  'cad-torsion-snap': 'torsion-snap', 'cad-printed-boss': 'printed-boss', 'cad-hole-clearance': 'hole-clearance' };
 const kitDemos = body => Object.entries(KIT_DEMOS).filter(([tag]) => body.includes(`<${tag}`))
   .map(([, f]) => `<link rel="stylesheet" href="/kit/calculators/${f}.css"><link rel="modulepreload" href="/kit/calculators/${f}.js">`).join('');
 const EXTERNAL_LINK_ARROW = '<svg class="external-link-arrow" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13 13 3M4 3h9v9"/></svg>';

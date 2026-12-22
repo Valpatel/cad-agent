@@ -13,6 +13,7 @@ flowchart TB
 
 | File | Checks |
 |---|---|
+| [hole-clearance.mjs](hole-clearance.mjs) | The hole-clearance demo's 3D view: highlight, keyboard, stillness, and the page without WebGL or script. |
 | [motion.mjs](motion.mjs) | Rendered hero and image motion, reduced-motion stills, deferred models and negative controls. |
 | [outline.mjs](outline.mjs) | Reader scroll boundaries, outline visibility, contrast and bounded failure receipts. |
 | [walls.mjs](walls.mjs) | Stretches of text without visuals, citation reflow and planted text walls. |

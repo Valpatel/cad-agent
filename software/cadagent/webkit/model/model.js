@@ -24,6 +24,12 @@
  * opened already scrolled counts as scrolled; the element is focusable, so the keyboard can start it too).
  * Properties: ready (a promise), frames (how many the loop has drawn), snapshot(width, height, type, quality) (a data: URL of one frame at that size;
  * tools/site-model-poster.mjs makes the poster with it), setExplode(0..1), view(azimuth, elevation).
+ *
+ * A page that computes its shape gives the element a model instead of a `src`: set the `model` property to
+ * { title, view, explode, parts: [{ name, color, opacity, bounds_mm }], meshes: [{ positions, index }] } (one mesh per
+ * part, in mm, z up, triangles anticlockwise from outside) before the element is connected. `explode: false` leaves out
+ * the Explode button. `setMeshes(meshes)` then replaces the shapes and keeps the reader's view; a mesh without
+ * positions hides its part. The `keyboard` attribute lets the arrow keys turn the model once it has the focus.
  * three.js is imported from ./vendor/three/ next to this file, without an import map, so pages with a strict
  * Content-Security-Policy (no inline script) can use it.
  */
@@ -273,8 +279,17 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
     };
     report('Preparing 3D viewer');
     try {
+      const three = import(new URL('../vendor/three/three.module.min.js', KIT).href);
+      if (this.model) {
+        const THREE = await three;
+        signal.throwIfAborted();
+        this.#build(THREE, this.model, this.model.meshes);
+        this.dataset.state = 'ready'; this.setAttribute('aria-busy', 'false');
+        this.#report('3D view ready · drag to turn'); this.#resolve(this);
+        return;
+      }
       const src = new URL(this.getAttribute('src'), location.href);
-      const [THREE, metadata] = await Promise.all([import(new URL('../vendor/three/three.module.min.js', KIT).href),
+      const [THREE, metadata] = await Promise.all([three,
         fetch(src, { signal }).then(r => modelBytes(r, (n, total) => report('Loading model structure', n, total)))]);
       const model = JSON.parse(new TextDecoder().decode(metadata));
       if (model.schema !== 'cad-agent-model/1') throw new Error(`unknown model schema ${model.schema}`);
@@ -326,7 +341,7 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
     this.#cleanup = () => {
       if (disposed) return; disposed = true;
       for (const dispose of disposers.reverse()) { try { dispose(); } catch { /* Preserve the original rendering failure. */ } }
-      for (const name of ['snapshot','view','setExplode','stats','captureAssemblyLandmarks']) delete this[name];
+      for (const name of ['snapshot','view','setExplode','stats','captureAssemblyLandmarks','setMeshes']) delete this[name];
       this.#arbitrate = null;
       this.classList.remove('cad-model-live');
     };
@@ -355,18 +370,23 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
     const zUp = new THREE.Group();                      // CAD is z-up; three.js is y-up
     zUp.rotation.x = -Math.PI / 2;
     const meshes = [];
-    model.parts.forEach((part, i) => {
-      const { positions, normals } = creasedNormals(decoded[i].positions, decoded[i].index);
+    const shapeOf = data => {
+      const { positions, normals } = creasedNormals(data.positions, data.index);
       const geo = new THREE.BufferGeometry();
-      disposers.push(() => geo.dispose());
       geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
       geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
       geo.computeBoundingSphere();
-      const mat = new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.62, metalness: 0.05 });
+      return geo;
+    };
+    model.parts.forEach((part, i) => {
+      const clear = part.opacity < 1;
+      const mat = new THREE.MeshStandardMaterial({ color: part.color, roughness: 0.62, metalness: 0.05,
+        ...(clear && { transparent: true, opacity: part.opacity, depthWrite: false }) });
       disposers.push(() => mat.dispose());
-      const mesh = new THREE.Mesh(geo, mat);
-      mesh.castShadow = mesh.receiveShadow = true;
-      mesh.visible = part.visible !== false;
+      const mesh = new THREE.Mesh(shapeOf(decoded[i]), mat);
+      disposers.push(() => mesh.geometry.dispose());
+      mesh.castShadow = mesh.receiveShadow = !clear;
+      mesh.visible = part.visible !== false && decoded[i].positions.length > 0;
       mesh.userData.part = part;
       zUp.add(mesh);
       meshes.push(mesh);
@@ -445,6 +465,7 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
     label.textContent = 'Drag to turn';
     const pause = BUTTON('Pause turning', false), apart = BUTTON('Explode', false);
     if (!turning) pause.hidden = true;
+    apart.hidden = model.explode === false;
     ui.append(label, apart, pause);
     const ray = new THREE.Raycaster(), pointer = new THREE.Vector2();
     const pick = (x, y) => {
@@ -531,6 +552,20 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
     listen(canvas, 'pointerup', release);
     listen(canvas, 'pointercancel', e => { down.delete(e.pointerId); if (drag && e.pointerId === drag.id) { drag = null; spin = 0; } });
     listen(canvas, 'pointerleave', e => { if (e.pointerType === 'mouse' && !drag) highlight(null); });
+    if (this.hasAttribute('keyboard')) {
+      canvas.tabIndex = 0;
+      canvas.setAttribute('role', 'application');                // so a screen reader passes the arrow keys on
+      canvas.setAttribute('aria-label', `${this.getAttribute('label') || model.title}: a 3D model, turned by dragging or with the arrow keys`);
+      listen(canvas, 'keydown', e => {
+        const [az, el] = { ArrowLeft: [8, 0], ArrowRight: [-8, 0], ArrowUp: [0, 6], ArrowDown: [0, -6] }[e.key] ?? [];
+        if (az === undefined || e.ctrlKey || e.metaKey || e.altKey) return;
+        e.preventDefault();
+        view.az += az * deg;
+        view.el = Math.min(70 * deg, Math.max(-4 * deg, view.el + el * deg));
+        spin = 0; lastInput = performance.now();
+        request();
+      });
+    }
     listen(pause, 'click', () => {
       paused = !paused;
       pause.textContent = paused ? 'Resume turning' : 'Pause turning';
@@ -603,6 +638,16 @@ class CadModel extends (typeof HTMLElement === 'undefined' ? class {} : HTMLElem
 
     this.setExplode = f => { anim = null; setExplode(Math.max(0, Math.min(1, f))); apart.setAttribute('aria-pressed', String(f > 0.5)); request(); };
     this.view = (azimuth, elevation) => { view.az = azimuth * deg; view.el = elevation * deg; lastInput = performance.now(); request(); };
+    this.setMeshes = next => {
+      if (next.length !== meshes.length) throw new Error(`${next.length} meshes for ${meshes.length} parts`);
+      highlight(null);
+      next.forEach((data, i) => {
+        meshes[i].geometry.dispose();
+        meshes[i].geometry = shapeOf(data);
+        meshes[i].visible = data.positions.length > 0;
+      });
+      request();
+    };
     this.snapshot = (width, height, type = 'image/png', quality = 0.9) => {
       const old = [renderer.getPixelRatio(), this.clientWidth, this.clientHeight];
       renderer.setPixelRatio(1);

@@ -34,6 +34,7 @@ flowchart TD
 | `webkit-formulas.test.mjs` | `formulas.js` against the golden vectors the Python writes |
 | `webkit-fourbar.test.mjs` | `<cad-fourbar>`'s pure parts in Node |
 | `webkit-gallery.test.mjs` | `<cad-gallery>`'s pure parts: URL state, search, facets and sorting |
+| `webkit-hole-clearance.test.mjs` | `<cad-hole-clearance>` without a browser: its port gives the real hole check's rows, its meshes hold the real solids' volumes |
 | `webkit-model-explode-browser.mjs` | `<cad-model>` Explode by pointer and Enter, ordinary and reduced motion, with a first frame timed just before the event (#680): pose, completion, reverse, mid-flight reversal, off-screen stop |
 | `webkit-model.test.mjs` | `model.js`, the `<cad-model>` decoder, against the Python reference |
 | `webkit-model-touch-browser.mjs` | `<cad-model>` touch arbitration: real CDP touch drags turn both homepage models without scrolling the page, phone portrait and landscape; scrolling beside the canvas, cancel, second finger, tap; a full-screen viewer keeps vertical swipes for the page. WebKit checks only the contract and a tap |

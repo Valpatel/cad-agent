@@ -49,6 +49,30 @@ same PR or in an issue, with the check that would catch it. The tables here are 
 
 *Why every hole is cut last: a rib unioned after the holes runs into the counterbore and the clearance hole, and `cad-agent holes` finds it inside both. An illustration of the counterbore plate in `tests/mechanical/test_holes.py`, in section; the volumes match the hole check's.*
 
+### Try it: a rib beside a screw hole
+
+Ribs are made to overlap the plate by 1 to 2 mm, so that the two fuse into one solid. Next to a screw hole that same
+overlap fills the space for the screw's head. With the hole cut last, every position passes.
+
+Switch the build order, move the rib and change the head: the material inside the hole is orange, and the row under
+the controls is the one `cad-agent holes` puts in the report. The check measures from 0.05 mm inside the hole's wall,
+so it finds a little less than the orange volume.
+
+The numbers come from a browser port of the check for this one part. It is tested against the real check's rows for
+127 parts built in CadQuery. The check reads the model, not a print: it does not say that the head seats, and it does
+not measure room for the head or the tool above the plate.
+
+It also has a blind spot you can reach here: an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap. The rib
+leaves the countersink under 200° of wall, so the check does not count it as a hole, and passes the part with 12.75 mm³
+of rib in it. The demo says so. Look at blocked holes in a section view.
+
+<cad-hole-clearance order="before" seat="countersink" screw="M4" offset="3" overlap="1.5">
+<img src="../img/fasteners/hole-clearance-explorer.svg" alt="Rib beside a screw hole, before its controls load: an M4 countersink in section with a 3 mm rib 3 mm from its axis. Added after the hole, the rib fills part of the countersink: the Holes clear check finds 11.95 mm³ inside and fails; with the hole cut last, the check passes" width="640" height="300">
+</cad-hole-clearance>
+
+From the starting part, move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.
+Change to M5, and it fails. Go back to M4 and 3 mm, then set 2.5 mm of overlap: the row lists both openings.
+
 ## Features that print or bend badly
 
 <!-- pitfalls:making from docs/research/pitfalls.yaml; edit there -->

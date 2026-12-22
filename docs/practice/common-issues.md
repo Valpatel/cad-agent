@@ -49,6 +49,27 @@ same PR or in an issue, with the check that would catch it. The tables here are 
 
 *Why every hole is cut last: a rib unioned after the holes runs into the counterbore and the clearance hole, and `cad-agent holes` finds it inside both. An illustration of the counterbore plate in `tests/mechanical/test_holes.py`, in section; the volumes match the hole check's.*
 
+### Try it: a rib beside a screw hole
+
+Ribs are made to overlap the plate by 1 to 2 mm, so that the two fuse into one solid. Next to a screw hole that same
+overlap fills the space for the screw's head. Switch the build order, move the rib and change the head: the material
+inside the hole is orange, and the row under the controls is the one `cad-agent holes` puts in the report.
+
+<cad-hole-clearance order="before" seat="countersink" screw="M4" offset="3" overlap="1.5">
+<img src="../img/fasteners/hole-clearance-explorer.svg" alt="Rib beside a screw hole, before its controls load: an M4 countersink in section with a 3 mm rib 3 mm from its axis. Added after the hole, the rib leaves 11.95 mm³ of material inside the countersink and the Holes clear check fails; with the hole cut last, the check passes" width="640" height="300">
+</cad-hole-clearance>
+
+Try these:
+
+- **Hole cut last.** The same rib passes in every position, because the cut goes through it.
+- **Move the rib to 6 mm.** Its side now stands 0.30 mm clear of the countersink, so the wrong order passes too. The
+  mistake stays hidden until someone moves the rib or picks a larger screw: M5 fails again.
+- **Overlap 2.5 mm.** The rib reaches through the countersink into the clearance hole, and the row lists both.
+
+The numbers come from a browser port of the check for this one part. It is tested against the real check's rows for
+120 parts built in CadQuery. The check reads the model, not a print: it does not say that the head seats, and it does
+not measure room for the head or the tool above the plate.
+
 ## Features that print or bend badly
 
 <!-- pitfalls:making from docs/research/pitfalls.yaml; edit there -->

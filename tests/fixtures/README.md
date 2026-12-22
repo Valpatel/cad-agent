@@ -53,6 +53,7 @@ flowchart TD
 | `cards/` | Golden `cad-agent rules` and `choose` output for `manufacturing/test_cards.py`; rewrite with `CADAGENT_UPDATE_GOLDEN=1` and read the diff |
 | `cfd_runs/` | Recorded-format CFD runs, synthetic numbers in OpenFOAM's layout; rebuild with `python tests/fixtures/cfd_runs/build.py` |
 | `file-viewer/` | A generated STEP block for the original-file viewer suites ([README](file-viewer/README.md)) |
+| `hole-clearance.json` | `cad-agent holes` rows and solid volumes for a plate with a rib beside a screw hole, which the browser demo must match; written by `tools/figures/hole_clearance.py` |
 | `formula-vectors.json` | Golden vectors from `cadagent.formulas`, which the browser port must match; written by `tools/formula_vectors.py` |
 | `gate_bench/` | The gate bench: a small generic mechanism through the dossier registry, its seeded defects, and the review site's snapshot |
 | `mcmaster/` | Hand-written McMaster-Carr pages, so the tests never fetch the site ([README](mcmaster/README.md)) |

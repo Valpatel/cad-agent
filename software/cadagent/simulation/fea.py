@@ -1184,8 +1184,8 @@ class Study:
         At an inside fillet or a hole the stress changes over the radius, not the wall: ``radius_mm`` is the smallest
         radius of the concave cylindrical faces within one element of the peak, and elements larger than it
         (MAX_ELEMENT_OVER_RADIUS) are flagged too. Convex ones (a rounded outside edge, a pin) do not count: bending
-        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on Gmsh 4.15 on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read
-        the peak 6 to 17 % low (and on the R0.5 one at 4 mm, a 0.75 x finer mesh moved it only 2.3 %, so converge()
+        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on Gmsh 4.15
+        on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read the peak 6 to 17 % low (and on the R0.5 one at 4 mm, a 0.75 x finer mesh moved it only 2.3 %, so converge()
         alone passed it); elements under the radius read within 2 % of the converged value."""
         T = self._m.t.T
         free = ~self._touches_bc

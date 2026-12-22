@@ -4,6 +4,7 @@ Nothing but the dimensions and the loads comes from cadagent. The parts and thei
 clamp need two displacements (u_r, u_z) and the turn one (u_theta), and a half section can afford elements of a micrometre
 at the sharp corners, where the solid mesh cannot go. The run's stated errors are held to the difference.
 """
+import dataclasses
 import json
 import math
 from pathlib import Path
@@ -13,8 +14,10 @@ import pytest
 
 from tests.simulation.test_insert_fea import ROWS, page_text, table_row
 
-pytest.importorskip("gmsh")
-pytest.importorskip("skfem")
+for name in ("cadquery", "gmsh", "skfem"):
+    pytest.importorskip(name)
+from cadagent.mechanical import inserts as I  # noqa: E402
+from cadagent.simulation import insert_fea as F  # noqa: E402
 
 RECORD = json.loads((Path(__file__).resolve().parents[2] / "docs" / "img" / "inserts" / "insert-fea.json").read_text("utf-8"))
 E, NU, BOND, LINE = 2060.0, 0.35, 25.0, 0.42       # PLA: MPa, and its allowable across the layers; one printed line, mm
@@ -118,7 +121,8 @@ class Round:
 def boss_section(d, h, fine):
     ri, rh, ro, rb, f = d["loaded"] / 2, d["hole"] / 2, d["outside"] / 2, d["base_outside"] / 2, d["fillet"]
     b, tip, top = d["base"], d["tip"], d["top"]
-    return half_section([(0, 0), (rb, 0), (rb, b), (ro + f, b), (ro, b + f), (ro, top), (ri, top), (ri, tip), (rh, tip),
+    step = [(ri, tip)] if ri == rh else [(ri, tip), (rh, tip)]               # none where the hole's own wall is loaded
+    return half_section([(0, 0), (rb, 0), (rb, b), (ro + f, b), (ro, b + f), (ro, top), (ri, top), *step,
                          (rh, d["pocket"]), (0, d["pocket"])], {3: (ro + f, b + f)},
                         [(ri, tip), (ri, top), (rh, d["pocket"])], h, fine)
 
@@ -192,6 +196,27 @@ def test_the_run_is_within_its_stated_error_of_this_solver(second):
             off, stated = abs(rows[key]["at"][-1] / v - 1), rows[key]["error"]
             assert off <= 0.025, (name, key, off)
             assert stated is None or off <= stated + 0.01, (name, key, off, stated)
+
+
+def bond_per_load(key, crests, boss, turn, rigid):
+    """The bond's peak one line in per unit of load, with the knurl's crests at ``crests`` mm, or None: not read."""
+    d = F.boss_solid(dataclasses.replace(I.insert(key), outer_mm=crests), boss)[1]
+    R, n = d["loaded"] / 2, 96
+    s = Round(boss_section(d, 0.15, 0.002), lambda r, z: (np.abs(r - R) < 1e-6) & (z > d["tip"] - 1e-6), turn)
+    s = s.moved() if rigid else s.spread()
+    z = d["tip"] - 1 + (np.arange(n) + 0.5) * (d["length"] + 1) / n
+    return s.stress(np.full(n, R + LINE), z)[2].max() / s.load
+
+
+@pytest.mark.parametrize("key, crests, boss, turn, rigid, low, high", [
+    ("mcmaster-94459A160", 6.6, 8.3, True, False, 0.75, 0.80),          # thin wall, evenly turned: a quarter low
+    ("mcmaster-94459A778", 10.6, 12.6, False, False, 0.75, 0.85),       # evenly pulled
+    ("mcmaster-94459A160", 6.6, 11.2, True, False, 0.92, 0.96),         # the recommended boss: at most 8 % low
+    ("mcmaster-94459A160", 6.6, 8.3, True, True, 0.965, 1.0),           # rigid: 3 % low
+    ("mcmaster-94459A160", 6.4, 8.1, False, True, 1.1, 1.2)])           # to a fifth high
+def test_the_hole_s_wall_shifts_the_bond_as_loaded_face_says(key, crests, boss, turn, rigid, low, high):
+    """The bounds loaded_face and the page give for an insert whose knurl was not read, at their ends."""
+    assert low < bond_per_load(key, None, boss, turn, rigid) / bond_per_load(key, crests, boss, turn, rigid) < high
 
 
 def test_the_page_quotes_this_solver(second):

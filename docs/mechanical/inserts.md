@@ -267,6 +267,16 @@ fea.ladder(lambda c: fea.boss_study(load="torque", corner_mm=c), (0.3, 0.15, 0.0
 loads the printed hole's wall over the insert's length instead, and `case["loaded_face"]` says so. The plastic solved is
 always the filament's own data-sheet row, and a filament without one is refused.
 
+**Loading the hole's wall is not always the safe side.** The real crests sit further out. Solved both ways
+with the second solver below, for an M3, M4, M5 and M8 insert with crests 0.4 to 0.8 mm wider than the hole, the wall gave:
+
+| The load enters | Layer bond one line in | So the bond's limit |
+|---|---|---|
+| spread evenly | about right to a quarter **low**; worst turned, in a thin wall | up to a third too high |
+| by a rigid insert | 3 % low (turned, in a thin wall) to a fifth high | about right or too low |
+
+At the recommended boss diameter the evenly loaded bond was at most 8 % low. Leave that much more margin on `bond_limit` where the knurl was not read.
+
 **What it is not.** The knurl is an interface, a cylinder at its crests, not modelled teeth. The run therefore solves
 two extremes of how the load enters: a rigid insert, and a load spread evenly. Creep is not modelled, and a held clamp in plastic
 creeps. The plastic is solid, elastic and the same in every direction. **Simulation does not prove strength:** print the

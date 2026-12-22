@@ -13,9 +13,9 @@ stresses in MPa.
 
 **What is modelled.** The boss is solid plastic on a round base held flat. The knurl is an interface, not teeth: the
 cylinder at its crests, over the insert's length, carries the whole load. Where the crests were not read, or are inside
-the printed hole, it is the printed hole's wall over that length (``case["loaded_face"]`` says which). Two interfaces
-bracket the insert's stiffness: ``rigid`` (the wall moves as one body, as if bonded to an insert that does not stretch)
-and ``uniform`` (the load spread evenly over the wall, as the shear model assumes). Brass sits between them, much
+the printed hole, it is the printed hole's wall over that length (``case["loaded_face"]`` says which, and which way that
+shifts the numbers: the bond can read low, see :func:`loaded_face`). Two interfaces bracket the insert's stiffness:
+``rigid`` (the wall moves as one body, as if bonded to an insert that does not stretch) and ``uniform`` (the load spread evenly over the wall, as the shear model assumes). Brass sits between them, much
 nearer to rigid. In the clamped joint the head and the part below are rigid flat faces that do not slip; the plastic
 and the limiter are solved one at a time and share the preload as two springs under one head, the limiter only once the
 head reaches it.
@@ -124,12 +124,24 @@ def _corner(corner_mm: Optional[float], mesh_mm: float) -> float:
 def loaded_face(ins: I.Insert) -> Tuple[float, str]:
     """The diameter (mm) of the cylinder the insert loads the plastic on, and which face that is. The knurl's crests,
     where they were read. Without them, the wall of the printed hole: the solid has no plastic further in, and the crests
-    bite some unread distance past it, so the plastic starts carrying there and the stress comes out high, not low."""
+    bite some unread distance past it.
+
+    That stand-in is not on the safe side for every number. The same boss and load solved both ways, for an M3, M4, M5
+    and M8 insert with the crests 0.4 to 0.8 mm (in diameter) past the hole: with ``uniform`` the wall's ``bond_peak``
+    read from about right to a quarter low, worst turned and in a thin wall, so ``bond_limit`` came out up to a third
+    too high; at the recommended boss diameter it was at most 8 % low. With ``rigid`` it read from 3 % low (turned, in a
+    thin wall) to a fifth high. The shear one line in mostly read high, but up to a third low in the M8's thinnest walls
+    with ``uniform``. The stiffness moved up to a tenth down (``rigid``) or a fifth up (``uniform``). Those figures are
+    a settled half section's (tests/simulation/test_insert_fea_axisymmetric.py); coarse solid meshes agree on the
+    direction and read ``rigid`` up to a quarter high."""
     hole = I.hole_design(ins)["diameter_mm"]
     if ins.outer_mm and ins.outer_mm > hole:
         return ins.outer_mm, "the knurl's crests"
     why = (f"the knurl's crests ({ins.outer_mm:g} mm) are inside it" if ins.outer_mm else
-           "the knurl's diameter was not read, and there is no plastic further in")
+           "the knurl's diameter was not read, and there is no plastic further in. The real crests sit further out, so "
+           "the numbers are shifted, not always to the safe side: with the load spread evenly the bond can read up to a "
+           "quarter low, and bond_limit up to a third too high (worst turned, in a thin wall); with a rigid insert the "
+           "bond reads from 3 % low to a quarter high")
     return hole, f"the printed hole's wall, over the insert's length: {why}"
 
 
@@ -207,8 +219,9 @@ def boss_study(insert_key: str = "mcmaster-94459A140", load: str = "pull", amoun
     """An insert pulled out of its printed boss (``pull``: ``amount`` in N, along +z, towards the head) or turned in
     it (``torque``: N m, about +z). ``amount`` defaults to the calibrated capacity's low end in ``filament`` over
     ``inserts.MARGIN``, the most the joint check passes. Layers lie flat (normal z: an upright boss). ``interface`` is
-    ``rigid`` or ``uniform`` (the module's notes). ``mesh_mm`` is the element round the insert and ``corner_mm`` the one
-    at the insert's tip (default a tenth of it).
+    ``rigid`` or ``uniform`` (the module's notes). An insert whose knurl was not read is loaded on the printed hole's wall,
+    where the bond can read low and ``bond_limit`` high: read ``case["loaded_face"]``. ``mesh_mm`` is the element round the
+    insert and ``corner_mm`` the one at the insert's tip (default a tenth of it).
 
     Returns the converging numbers (``values``), the singular ``peak_mpa``, the closed forms beside them
     (``closed_form``), the ``equilibrium`` of the reactions and of the stress across a section, the shear along the

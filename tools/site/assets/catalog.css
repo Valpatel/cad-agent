@@ -252,6 +252,8 @@ cad-gallery[data-filtered] .play,cad-gallery:not([data-overview]) .play{display:
 .card-call{position:relative;z-index:1;display:flex;align-items:center;gap:8px;min-height:34px;margin:10px 16px 0}
 .card-call code{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11.5px;padding:6px 9px;border-radius:calc(8px*var(--round));background:var(--code)}
 .card-call>.cad-copy-btn{position:static;flex:none;min-height:32px}
+.card-run{position:relative;z-index:1;margin:4px 16px 0;font-size:12px}
+.card-run a{display:inline-flex;align-items:center;min-height:28px;color:var(--teal);font-weight:650}
 .card-notes{position:relative;z-index:1;margin:8px 16px 0;font-size:12.5px}
 .card-notes summary{display:inline-flex;align-items:center;min-height:28px;cursor:pointer;color:var(--teal);font-weight:650;font-size:12px}
 .card-notes p{margin:4px 0 0!important;line-height:1.6;color:var(--text-2)}
@@ -328,9 +330,10 @@ cad-gallery[data-filtered] .play,cad-gallery:not([data-overview]) .play{display:
   .cat-card .card-facts>span:last-child{display:none}
   .cat-card .card-meta{margin:auto 10px 0;padding-top:8px;font-size:11px}
   .card-call{margin:8px 10px 0}
+  .card-run{margin:4px 10px 0}
   .card-notes{margin:6px 10px 0}
   .card-cover[data-fit=contain] img{padding:6px}
   .see-all{width:100%;justify-content:center}
 }
-@media(pointer:coarse){.card-call{min-height:44px}.card-notes summary{min-height:36px}.card-area{min-height:32px}}
+@media(pointer:coarse){.card-call{min-height:44px}.card-run a{min-height:44px}.card-notes summary{min-height:36px}.card-area{min-height:32px}}
 @media(prefers-reduced-motion:reduce){.play-tile a,.area-tree summary::after,.area-link,.area-link::before,.area-link>svg.glyph{transition:none}}

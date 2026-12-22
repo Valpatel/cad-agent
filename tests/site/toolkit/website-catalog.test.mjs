@@ -11,7 +11,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { YAML } from '../npm-context.mjs';
 import { TINT } from '../../../tools/site/compiler/catalog-art.mjs';
-import { catalogueAudit, catalogueAuditHTML } from '../../../tools/site/compiler/site-catalog.mjs';
+import { catalogueAudit, catalogueAuditHTML, commandRuns } from '../../../tools/site/compiler/site-catalog.mjs';
 import { builtSite } from '../built-site.mjs';
 
 const root = path.resolve(import.meta.dirname, '../../..');
@@ -109,6 +109,35 @@ test('audit evidence is escaped text inside one dated notes fold', () => {
   assert.doesNotMatch(html, /<img|<script/);
   assert.equal(catalogueAuditHTML(null), '');
   assert.match(catalogueAuditHTML(null, 'A plain note'), /<summary>Our notes<\/summary>/);
+});
+
+test('every command has a demo: its recorded run is on a page the catalogue and its card link to (#104)', async () => {
+  const tools = catalog.items.filter(i => i.kind === 'tool');
+  assert.equal(tools.length, [...show('software/cadagent/cli.py').matchAll(/\bsub\.add_parser\(/g)].length);
+  for (const t of tools) {
+    assert.ok(t.demo, `${t.id} has no demo`);
+    const [url, anchor] = t.run.split('#'), html = await readFile(local(url) + '.html', 'utf8');
+    const section = html.slice(html.indexOf(`id="${anchor}"`)).split(/<h[1-3] id="/)[0];
+    assert.match(section, new RegExp(`cad-agent ${t.command}\\b`), t.run);
+    assert.match(section, /language-text/, `${t.run} shows no output`);
+    assert.ok(page.includes(`href="${t.run.replace(ORIGIN, '')}"`), `${t.id}'s card does not link its run`);
+  }
+});
+
+test('a command with no run, or a run that is empty, repeated, mismatched or stale, stops the build', () => {
+  const md = (name, call = `cad-agent ${name}`, out = 'ok\n') => `### ${name}\n\n<!-- run ${name}: home -->\n\`\`\`bash\n${call}\n\`\`\`\n\n\`\`\`text\n${out}\`\`\`\n\n`;
+  const html = (name, call = `cad-agent ${name}`) => `<h3 id="r-${name}">${name}</h3><pre><code>${call}\n</code></pre>`;
+  const at = (body, web, names = ['a', 'b'], file = 'x.md') => commandRuns([{ file, body, html: web }], names.map(name => ({ name })));
+  const good = md('a') + md('b'), web = html('a') + html('b');
+  assert.deepEqual([...at(good, web)], [['a', { file: 'x.md', anchor: 'r-a' }], ['b', { file: 'x.md', anchor: 'r-b' }]]);
+  assert.throws(() => at(good, web, ['a', 'b', 'fake']), /no recorded run of cad-agent fake\. Every command needs a demo: on docs\/command-runs\.md/);
+  assert.throws(() => at(md('a'), web), /no recorded run of cad-agent b/, 'a removed demo');
+  assert.throws(() => at(good, web, ['a']), /run of b names no cad-agent command/);
+  assert.throws(() => at(good + md('a'), web), /run of a is also on x\.md/);
+  assert.throws(() => at(md('a', 'cad-agent all') + md('b'), web), /run of a runs "cad-agent all"/);
+  assert.throws(() => at(md('a', undefined, '') + md('b'), web), /run of a has no output/);
+  assert.throws(() => at(md('a').replace('text', 'json') + md('b'), web), /run of a has no ```bash command/);
+  assert.throws(() => at(good, html('a')), /run of b is not on the built page/);
 });
 
 test('KiCad MCP Pro is a historical reference in the published catalogue and home indexes', async () => {

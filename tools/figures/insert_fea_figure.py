@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Solve the insert and limiter recipes (cadagent.simulation.insert_fea) and draw docs/img/inserts/insert-fea.svg.
 
-    PYTHONPATH=software python3 tools/figures/insert_fea_figure.py            # solve, record, draw (needs cad, fea; about 10 min)
+    PYTHONPATH=software python3 tools/figures/insert_fea_figure.py            # solve, record, draw (needs cad, fea; about 15 min)
     PYTHONPATH=software python3 tools/figures/insert_fea_figure.py --draw     # redraw from the committed record
     PYTHONPATH=software python3 tools/figures/insert_fea_figure.py --check    # exit 1 if the SVG is not the record's
 
@@ -35,7 +35,8 @@ import insert_figures as B                                            # noqa: E4
 RECORD = ROOT / "docs" / "img" / "inserts" / "insert-fea.json"
 OUT = RECORD.with_suffix(".svg")
 INSERT, LIMITER, PRELOAD, MAP_MM = "mcmaster-94459A140", "spirol-cl6000-m4", 1600.0, 0.2
-BOSS_MESHES, CLAMP_MESHES = (0.6, 0.42, 0.3), (0.85, 0.6, 0.42)
+# corner_mm: mesh_mm. The singular corner sets most of the error, so its element falls by 2.5 a step
+BOSS_MESHES, CLAMP_MESHES = {0.125: 0.9, 0.05: 0.75, 0.02: 0.6}, {0.2: 0.9, 0.08: 0.75, 0.032: 0.6}
 CASES = {
     "pull-rigid": dict(load="pull", interface="rigid"), "pull-uniform": dict(load="pull", interface="uniform"),
     "torque-rigid": dict(load="torque", interface="rigid"), "torque-uniform": dict(load="torque", interface="uniform"),
@@ -44,26 +45,30 @@ CASES = {
 }
 
 
-def run_case(name: str, mesh_mm: float, **more) -> Dict[str, Any]:
+def meshes(name: str) -> Dict[float, float]:
+    return CLAMP_MESHES if name.startswith("clamp") else BOSS_MESHES
+
+
+def run_case(name: str, corner_mm: float, **more) -> Dict[str, Any]:
     from cadagent.simulation import insert_fea as F
-    kw = {**CASES[name], "mesh_mm": mesh_mm, **more}
+    kw = {**CASES[name], "corner_mm": corner_mm, "mesh_mm": meshes(name)[corner_mm], **more}
     return (F.clamp_study("M4", 6.0, PRELOAD, **kw) if name.startswith("clamp") else F.boss_study(INSERT, **kw))
 
 
-def _solved(name: str, mesh_mm: float) -> Dict[str, Any]:
+def _solved(name: str, corner_mm: float) -> Dict[str, Any]:
     """One mesh, without its study: what a child process hands back."""
     from cadagent.simulation import insert_fea as F
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")                           # the singular corner's notes: recorded as `peak`
-        out = run_case(name, mesh_mm, map_mm=MAP_MM)
+        out = run_case(name, corner_mm, map_mm=MAP_MM)
     out["problems"] = F.problems(out)
     return {k: v for k, v in out.items() if k not in ("study", "limiter_study")}
 
 
-def in_own_process(name: str, mesh_mm: float) -> Dict[str, Any]:
+def in_own_process(name: str, corner_mm: float) -> Dict[str, Any]:
     """The direct solver keeps its factors for as long as its process lives, gigabytes on the finest mesh."""
     with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
-        return pool.submit(_solved, name, mesh_mm).result()
+        return pool.submit(_solved, name, corner_mm).result()
 
 
 def _plain(v, digits=5):
@@ -95,16 +100,16 @@ def solve() -> Dict[str, Any]:
               "inputs": {p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest() for p in src}}
     cases = {}
     for name in CASES:
-        clamp = name.startswith("clamp")
-        lad = F.ladder(lambda h: in_own_process(name, h), CLAMP_MESHES if clamp else BOSS_MESHES)
+        lad = F.ladder(lambda c: in_own_process(name, c), list(meshes(name)))
         end = lad.pop("finest")
         if "map" in end:                                          # three figures are plenty for a colour band
             end["map"] = _plain(end["map"], 3)
         mesher, material = end["mesh"].pop("mesher"), end.pop("material_data")
         end.pop("limits")
+        lad["mesh_mm"] = list(meshes(name).values())
         cases[name] = {"ladder": _plain(lad), "finest": _plain(end)}
-        print(name, lad["tets"], "converged" if lad["converged"] else "NOT CONVERGED", end["problems"], flush=True)
-    return {"schema": "cadagent.insert-fea/1", "recorded": datetime.date.today().isoformat(),
+        print(name, lad["tets"], {k: v["error"] for k, v in lad["values"].items()}, end["problems"], flush=True)
+    return {"schema": "cadagent.insert-fea/2", "recorded": datetime.date.today().isoformat(),
             "made_by": "tools/figures/insert_fea_figure.py",
             "source": source,
             "mesher": mesher, "material_data": material, "limits": list(F.LIMITS), "cases": cases}
@@ -167,7 +172,7 @@ def boss_panel(rec: Dict[str, Any], x: float, top: float, k: float, title: str) 
     u += heat(a["map"]["bond"], a["map"]["step_mm"], cx, bottom, k, 1.0)
     ins = I.insert(a["case"]["insert"])
     for side in (-1, 1):
-        u.append(B.poly(B.knurl(cx + side * ins.cad_bore_mm / 2 * k, cx + side * d["knurl"] / 2 * k, top,
+        u.append(B.poly(B.knurl(cx + side * ins.cad_bore_mm / 2 * k, cx + side * d["loaded"] / 2 * k, top,
                                 bottom - d["tip"] * k, 0.9 * k, side), "brass"))
     u.append(B.text(x, top - 58, f"{title}, {F:.0f} N" if kind == "pulled" else f"{title}, {F:.2f} N·m", "big"))
     if kind == "pulled":

@@ -20,7 +20,7 @@ flowchart TD
 | [website-toolkit.test.mjs](website-toolkit.test.mjs) | Equipment, variants, state fields, scenario assets and malformed metadata rejection. |
 | [website-catalog-browser.mjs](website-catalog-browser.mjs) | Explore, catalogue, reader and Toolkit flows in Chromium and WebKit. |
 | [toolkit-browser.mjs](toolkit-browser.mjs) | Toolkit filters, native fallback, responsive layouts and actual state rendering. |
-| [toolkit-examples-browser.mjs](toolkit-examples-browser.mjs) | Capability thumbnails and native links at phone, desktop and ultrawide widths; actual model, file, build-guide and calculator launch controls. |
+| [toolkit-examples-browser.mjs](toolkit-examples-browser.mjs) | Capability thumbnails and native links at phone, desktop and ultrawide widths; actual model, file, build-guide and calculator launch controls. A failed pump manifold open saves the [STEP reader record](../../../docs/practice/file-viewer.md#step-reader-record); planted wrong bytes, wrong geometry and a closed page must each fail. |
 
 Run from the repository root:
 

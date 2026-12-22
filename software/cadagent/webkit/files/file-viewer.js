@@ -20,7 +20,7 @@ function buildModel(data){
   group.position.set(-center.x,-box.min.y,-center.z);group.updateMatrixWorld(true);return group;
 }
 /** Mount an original-file preview. Later loads preserve the usable scene until replacement is ready. */
-export function createFileViewer(host,{file,back,theme='dark',onState=()=>{},embedded=false,onError,timeoutMs=30000,parseTimeoutMs=120000}={}){
+export function createFileViewer(host,{file,back,theme='dark',onState=()=>{},embedded=false,onError,timeoutMs=30000,parseTimeoutMs=120000,evidence=false}={}){
   normalizeFileTheme(theme);
   const root=element('div','file-viewer'),header=element('header','file-header'),titleBox=element('div','file-title'),title=element('h1',null,'Original CAD file'),subtitle=element('p',null,'Inspect the original geometry · download it unchanged');
   root.dataset.embedded=String(embedded);
@@ -36,7 +36,7 @@ export function createFileViewer(host,{file,back,theme='dark',onState=()=>{},emb
   let stage;try{stage=createStage(canvas,{height:.2,screenshots:true,onError});}catch(error){root.remove();throw error;}
   let appearance;try{appearance=mountFileTheme(root,stage,theme);}catch(error){stage.dispose();root.remove();throw error;}
   stage.controls.maxPolarAngle=Math.PI;stage.controls.minPolarAngle=0;
-  let model=null,info=null,currentFile=file,request=0,controller=null,disposed=false,busy=false,view='iso',zoomTarget=null;
+  let model=null,info=null,report=null,currentFile=file,request=0,controller=null,disposed=false,busy=false,view='iso',zoomTarget=null;
   const events=new AbortController();
   const setStatus=(state,message)=>{root.dataset.state=state;busy=state==='loading';root.setAttribute('aria-busy',String(busy));status.dataset.state=state;status.hidden=state==='ready';statusText.textContent=message||'';retry.hidden=!['error','cancelled'].includes(state)||!currentFile;cancelButton.hidden=!busy;for(const b of viewButtons)b.disabled=!model;onState({state,message,info});};
   const bounds=()=>new THREE.Box3().setFromObject(model);
@@ -55,14 +55,14 @@ export function createFileViewer(host,{file,back,theme='dark',onState=()=>{},emb
   stage.onFrame((t,dt)=>{if(zoomTarget!==null){const offset=stage.camera.position.clone().sub(stage.controls.target),radius=offset.length(),next=THREE.MathUtils.lerp(radius,zoomTarget,matchMedia('(prefers-reduced-motion: reduce)').matches?1:1-Math.exp(-dt*18));stage.camera.position.copy(stage.controls.target).addScaledVector(offset.normalize(),next);if(Math.abs(next-zoomTarget)<zoomTarget*.00001)zoomTarget=null;}});
   let resizeFrame;const observer=new ResizeObserver(()=>{cancelAnimationFrame(resizeFrame);resizeFrame=requestAnimationFrame(()=>{if(model&&!embedded)fit('fit');});});observer.observe(canvas);
   async function load(value=currentFile){
-    if(disposed)return false;currentFile=value;const id=++request;controller?.abort();controller=new AbortController();
+    if(disposed)return false;currentFile=value;report=null;const id=++request;controller?.abort();controller=new AbortController();
     if(!embedded)document.body.dataset.ready=model?'1':'0';
     try{
       const source=fileURL(value);download.href=source.url.href;download.hidden=false;title.textContent=source.name;subtitle.textContent=model?'Currently showing '+info.sourceName:'Inspect the original geometry · download it unchanged';download.textContent=model?'Download requested original':'Download original';unitLabel.hidden=source.format!=='stl';setStatus('loading','Preparing the original file…');
-      const nextInfo=await loadFileGeometry(value,{signal:controller.signal,unit:unitSelect.value,timeoutMs,parseTimeoutMs,onProgress:message=>{if(id===request&&!disposed)setStatus('loading',message);}});
+      const nextInfo=await loadFileGeometry(value,{signal:controller.signal,unit:unitSelect.value,timeoutMs,parseTimeoutMs,evidence,onProgress:message=>{if(id===request&&!disposed)setStatus('loading',message);}});
       if(id!==request||disposed)return false;
       const next=buildModel(nextInfo);if(id!==request||disposed){disposeModel(next);return false;}
-      const previous=model;stage.root.add(next);model=next;info=nextInfo;
+      report=nextInfo.evidence??null;const previous=model;stage.root.add(next);model=next;info=nextInfo;
       const box=bounds(),size=box.getSize(new THREE.Vector3()),extent=Math.max(size.x,size.y,size.z,.000001);stage.frame(extent);stage.controls.minDistance=extent*.04;stage.controls.maxDistance=extent*30;stage.camera.near=extent*.0005;stage.camera.far=extent*100;fit(view);
       if(previous){stage.root.remove(previous);disposeModel(previous);}
       const raw=new THREE.Box3();for(const m of info.meshes)raw.union(new THREE.Box3(new THREE.Vector3(...m.bounds.slice(0,3)),new THREE.Vector3(...m.bounds.slice(3))));
@@ -71,11 +71,11 @@ export function createFileViewer(host,{file,back,theme='dark',onState=()=>{},emb
       // The running stage draws the new model on its next visible frame.
       await new Promise(resolve => requestAnimationFrame(resolve));
       if(id!==request||disposed)return false;if(!embedded)document.body.dataset.ready='1';subtitle.textContent='Inspect the original geometry · download it unchanged';download.textContent='Download original';setStatus('ready');return true;
-    }catch(error){if(id!==request||disposed)return false;setStatus(error.name==='AbortError'?'cancelled':'error',error.name==='AbortError'?'Loading cancelled. You can retry this original file.':(error.message||'The original file could not be opened.')+(model?' Still showing '+info.sourceName+'.':''));return false;}
+    }catch(error){if(id!==request||disposed)return false;report=error.evidence??null;setStatus(error.name==='AbortError'?'cancelled':'error',error.name==='AbortError'?'Loading cancelled. You can retry this original file.':(error.message||'The original file could not be opened.')+(model?' Still showing '+info.sourceName+'.':''));return false;}
   }
   function cancel(){request++;controller?.abort();setStatus('cancelled',model?'Loading cancelled. Still showing '+info.sourceName+'.':'Loading cancelled. You can retry this original file.');}
   retry.addEventListener('click',()=>load());cancelButton.addEventListener('click',cancel);unitSelect.addEventListener('change',()=>load());
   stage.start();if(file)load();else{currentFile=null;setStatus('empty','Open an STL, STEP or 3MF link from a parts list to preview its original geometry.');}
   const params=new URLSearchParams(embedded?'':location.search);if(params.get('ui')==='0')root.dataset.ui='hidden';if(views[params.get('view')])view=params.get('view');
-  return{stage,root,get model(){return model;},get info(){return info;},load,cancel,retry:()=>load(),fit,setTheme:appearance.set,dispose(){if(disposed)return;disposed=true;request++;controller?.abort();events.abort();appearance.dispose();observer.disconnect();cancelAnimationFrame(resizeFrame);disposeModel(model);stage.dispose();root.remove();}};
+  return{stage,root,get model(){return model;},get info(){return info;},/** The STEP reader's record of the latest load: on failure, or when mounted with `evidence: true`. */get evidence(){return report;},load,cancel,retry:()=>load(),fit,setTheme:appearance.set,dispose(){if(disposed)return;disposed=true;request++;controller?.abort();events.abort();appearance.dispose();observer.disconnect();cancelAnimationFrame(resizeFrame);disposeModel(model);stage.dispose();root.remove();}};
 }

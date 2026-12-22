@@ -405,7 +405,7 @@
    "drawings": "no",
    "vendor_integration": "Poly Haven, Sketchfab, paid generators",
    "evals": "none",
-   "notes": "execute_blender_code; telemetry with disable tool. GPL-3.0-or-later from version 2.4.0; releases up to 2.3.4 stay MIT (licence read 2026-12-21)."
+   "notes": "execute_blender_code; telemetry with disable tool. GPL-3.0-or-later from version 2.4.0; releases up to 2.3.4 stay MIT (licence read 2026-12-21). The PyPI metadata of 2.4.0 still says MIT, so treat that version as GPL."
   },
   {
    "name": "mixelpixx/KiCAD-MCP-Server",

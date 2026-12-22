@@ -319,7 +319,7 @@
   stars: 86
   last_push: 2026-10-12
   status: rejected
-  policy: "skip for now: third-party, and OrcaSlicer's own MCP server (slicing included) is in development on its feature/mcp branch; revisit if that does not reach a release"
+  policy: "skip for now: third-party, and OrcaSlicer's own MCP server (slicing included) is on its main branch, not yet in a release (v2.5.0, checked 2026-12-21); revisit if that does not reach a release"
 - name: KD5RYN/b123d-print
   what: "MCP server, CLI and plugin that design build123d parts for printing, check them and export for the slicer"
   areas: [3d-printing]

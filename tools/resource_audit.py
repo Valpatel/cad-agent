@@ -2281,7 +2281,8 @@ def check_references(net, records, state, as_of, limit=HEALTH_LIMIT, pacer=None,
 
 
 def registry_records(root):
-    """Every registry record with a link: [{id, url, file, kind, evidence, activity, spdx, claims}], in id order."""
+    """Every registry record with a link: [{id, url, file, kind, evidence, activity, spdx, claims, gone}],
+    in id order."""
     if str(ROOT / 'software') not in sys.path:
         sys.path.insert(0, str(ROOT / 'software'))
     from cadagent.review import references as refs    # the registry's own loader: one schema, one source of truth

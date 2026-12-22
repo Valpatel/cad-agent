@@ -445,6 +445,14 @@ def test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls():
                 failures.add(feature)
         return failures
 
+    # The guide's M2 rows as printed, the hole's +0.05 from the column header: (sheet, hole, distance to edge).
+    printed = {"mso4": ((0.3, None), (3.18, 3.18 + 0.05), (3, None)),
+               "msofs": ((0.2, 0.3), (3.5, 3.5 + 0.05), (2, None))}
+    for family, row in printed.items():
+        for feature, (low, high) in zip(("sheet", "hole", "edge"), row):
+            limit = profile.verified_rule(f"sm-pem-{family}-m2-{feature}").limit()
+            assert limit.min == pytest.approx(low) and limit.max == (high and pytest.approx(high)), (family, feature)
+
     shield = dict(sheet=(0.23, 0.27), hole=(3.51, 3.53), edge=(2.45, 2.55))
     assert rejected("mso4", shield) == {"sheet", "hole", "edge"}
     assert rejected("msofs", shield) == set()  # candidate geometry, still unqualified
@@ -550,6 +558,7 @@ def test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole():
     adjacent_ts4_upper = float(Decimal(".99") + Decimal(".025"))
     assert rejected_holes(adjacent_ts4_upper, 1.30) == {"base-hole"}, "the adjacent TS4 upper tolerance cannot govern TackSert"
     assert (get("edge").limit().min, get("boss").limit().min) == (1.18, 2.36)
+    assert get("engagement").limit().min == 0.8          # CE p.15: the engagement (DOE) is over 0.8 mm
     def screen(top, blind_depth_min):
         failures = set()
         for length, top_stack in itertools.product((get("length").limit().min, get("length").limit().max), top):

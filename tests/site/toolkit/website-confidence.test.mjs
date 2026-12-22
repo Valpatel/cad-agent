@@ -30,10 +30,12 @@ test('an area section states every tool, the counts and the evidence, escaped', 
   const { html, md } = confidenceSection({ tools, rules, home: id => `/references/a#${id}` });
   assert.match(html, /2 tools: 1 medium, 1 unknown\. 2 rules: 1 medium, 1 unknown\./);
   assert.match(html, /cad-agent new<\/code><\/a> <span class="refs-badge conf-unknown">unknown/);
-  // assessed tools stay in view; the unknown ones fold, so an area with many of them is not a wall of text
+  // each assessed tool and its level stay in view; its reasons fold, and so do the unknown tools, so an area is no wall of text
+  assert.match(html, /cad-agent good<\/code><\/a> <span class="refs-badge conf-medium">medium 0\.7<\/span><details><summary>Why <code>cad-agent good<\/code> is medium<\/summary>One /);
   assert.match(html, /<details><summary>1 tool nobody has assessed yet<\/summary><ul class="refs-tools"><li><a href="\/docs\/y">/);
   assert.ok(html.indexOf('cad-agent good') < html.indexOf('<details>'));
-  assert.ok(!confidenceSection({ tools: tools.slice(0, 1) }).html.includes('<details>'));
+  assert.ok(html.indexOf('conf-medium') < html.indexOf('<details>') && !/<details open/.test(html));
+  assert.ok(!confidenceSection({ tools: tools.slice(0, 1) }).html.includes('nobody has assessed'));
   assert.ok(html.includes('One &lt;b&gt;guide&lt;/b&gt;.') && !html.includes('<b>guide') && html.includes('href="/references/a#some-guide"'));
   assert.match(md, /- `cad-agent good`: medium \(0\.7\)/);
   assert.match(md, /- `cad-agent new`: unknown\n/);

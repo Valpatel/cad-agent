@@ -14,7 +14,7 @@ flowchart TD
     class C,D,O,T near
 ```
 
-Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The eight checkable generators return failure on stale figures; omit `--check` to regenerate them. `insert_fea_figure.py` solves for about 10 minutes with the `cad` and `fea` extras, or redraws from its record with `--draw`. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
+Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The eight checkable generators return failure on stale figures; omit `--check` to regenerate them. `insert_fea_figure.py` solves for about 20 minutes with the `cad` and `fea` extras and needs about 13 GB of free memory, or redraws from its record with `--draw`. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
 
 | Script | Output under docs/img/ | Existing checks |
 |---|---|---|

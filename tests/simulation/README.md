@@ -10,8 +10,8 @@ Finite elements and topology
 
 ```mermaid
 flowchart TD
-    F["test_fea*.py · test_topopt.py"]
-    FE["simulation/fea.py<br/>topopt.py"]
+    F["test_fea*.py · test_topopt.py<br/>test_insert_fea.py"]
+    FE["simulation/fea.py<br/>topopt.py · insert_fea.py"]
     F -->|"imports"| FE
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
     classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
@@ -62,6 +62,8 @@ flowchart TD
 | `test_fea_layers.py` | The layer check and material record of `cadagent.simulation.fea` |
 | `test_fea_materials.py` | The FEA material table pinned to the data sheets it cites |
 | `test_fea_mesh.py` | Mesh control: local refinement, the mesher's identity, slivers and refusals |
+| `test_insert_fea.py` | The insert and limiter recipes: rigid-body moves and reactions against exact elasticity, equilibrium, the closed forms, every catalogue insert, planted defects, and the committed run behind the inserts page's figure and numbers |
+| `test_insert_fea_axisymmetric.py` | A second solver for that run, in two dimensions with elements of a micrometre at the corners: the run's stated errors, the page's table and what loading an unread knurl's hole wall does to the bond are held to it |
 | `test_fit_mesh.py` | `fit_mesh`: an STL over its face budget comes back under it |
 | `test_gyropup_replay.py` | The Gyropup replay example: committed bytes against its receipt, five-bar loop closure in every frame, and the converter on a synthetic snapshot (deterministic output, tampering and dirty checkouts refused) |
 | [test_robot_recording.py](test_robot_recording.py) | Source-bound real solver recording, articulated transforms, physical input sensitivity and producer limits |

@@ -626,6 +626,8 @@ flowchart TD
 *What `cad-agent all` runs, in order (`cmd_all` in `software/cadagent/cli.py`): a failed build step or 3MF export stops it;
 after that every step runs, and the exit code says whether anything failed.*
 
+See each command run on an example, with what it printed: [Commands, run for real](command-runs.md).
+
 | Command | Does | Exit code |
 |---------|------|-----------|
 | `cad-agent --version` | prints the version and the package folder this cad-agent runs from | |

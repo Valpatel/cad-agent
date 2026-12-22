@@ -176,8 +176,8 @@ the repository's Actions event policy lists events per workflow file, `.github/w
   domain expiry is not checked. GitHub links are checked per repository, not per file.
 - Python ranges are checked at the newest and the lowest release they allow, not at every version between. A newer
   release that a range leaves out is named in the report but not checked: read its licence and advisories before widening
-  the range. The check ignores each release's Python and platform requirements; transitive packages at the versions deps.dev
-  resolves, not the ones an existing environment holds.
+  the range. The check ignores each release's Python and platform requirements. Transitive packages are checked at the versions
+  deps.dev resolves, not the ones an existing environment holds.
 - Python CI and the normal editable installer resolve those ranges without a hash-locked requirements file. Checking
   the installer checksum or the toolkit's source revision does not pin its resolved Python dependencies (#154).
 - Libraries bundled inside a vendored file are checked at the versions its receipt records; whether the bundling

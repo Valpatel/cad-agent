@@ -786,10 +786,11 @@ def clause_allows(op, ver, text):
         return public >= want
     if op == '<=':
         return public <= want
-    base = (v.epoch, v.release) == (want.epoch, want.release)
-    if op == '<':                              # '<5' leaves out 5.0rc1 as well
-        return v < want and not (base and is_pre(v) and not is_pre(want))
-    return v > want and not (base and (v.local or (v.post >= 0 and want.post < 0)))
+    if op == '<':                              # '<5' leaves out 5.0rc1 as well, and '<5.post1' leaves out 5.post1.dev1
+        own = (v.epoch, v.release) == (want.epoch, want.release) and (want.post < 0 or v[2:4] == want[2:4])
+        return v < want and not (own and is_pre(v) and not is_pre(want))
+    own = public == want or v.post >= 0 > want.post and v._replace(post=-1, dev=float('inf'), local=()) == want
+    return v > want and not own                # '>5' leaves out 5.post1 and 5+local, and '>5rc1' does not
 
 
 def allowed_releases(releases, spec):
@@ -2901,6 +2902,8 @@ def newest_allowed(p):
     """The newest release a package's range allows, and the newest on PyPI when the range leaves it out. (A report from
     before `allowed` was recorded has `latest` alone; none of its ranges had an upper bound.)"""
     allowed, latest = p.get('allowed', p.get('latest')), p.get('latest')
+    if not allowed and any(parse_spec('' if s == 'any' else s) is None for s in (p.get('range') or {}).values()):
+        return 'unknown: the range cannot be read'
     return (allowed or 'none') + f' ({latest} is outside the range)' if latest and allowed != latest else allowed or ''
 
 

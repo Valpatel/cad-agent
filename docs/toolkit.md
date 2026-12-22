@@ -1344,7 +1344,7 @@ Showing how it fails, for the report:
   regions past the strength turn black, and every frame gives the overstressed volume share (an upper bound).
 - `export_viewer(json)`: data for the interactive viewer in the web kit (`fea-viewer.js`, `fea.html`). The boundary
   surface only (a few MB at most at ~100k tets), with per-vertex displacement, peak and smoothed von Mises stress,
-  each triangle's element peak, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
+  each triangle's peak stress, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
   over the load factor, and up to eight **hot spots**: the highest stresses away from the supports, at least 4 mesh
   sizes apart. Each has the load factor at which it reaches the strength, a plain hint from the CAD faces it lies on
   ("edge of a Ø5.5 hole", "R4 inside fillet", "flat face, 1.9 mm from an R4 inside fillet", "sharp inside corner"),

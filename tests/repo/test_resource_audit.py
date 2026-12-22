@@ -104,10 +104,10 @@ def test_versions_floors_and_lowest_release():
     assert ra.allowed_releases(releases, "==9.9") == ["9.9"]
 
 
-VERSIONS = ["1.0.dev1", "1.0a1.dev2", "1.0a1", "1.0b2", "1.0rc1", "1.0", "1.0.post1.dev1", "1.0.post1", "1.0.1", "1.2", "1.2.0",
+VERSIONS = ["1.0.dev1", "1.0a1.dev2", "1.0a1", "1.0b2", "1.0rc1", "1.0rc1.post1", "1.0", "1.0.post1.dev1", "1.0.post1", "1.0.1", "1.2", "1.2.0",
             "1.2.3", "1.10", "1.20.1", "2.0.0rc1", "2.0", "2.0.0.post2", "2.0.1", "2.1b1", "4.11", "4.15.2", "5.0.0rc1", "5.0.0",
             "2014.4", "1!0.5"]
-SPECS = ["", ">=1.0", ">=4.11,<5", ">=4.11,<6", "<5", "<=5", ">1.0", ">1.0.post1", "<1.0", "<1.0rc1", "==1.2", "==1.2.*", "!=1.2.*",
+SPECS = ["", ">=1.0", ">=4.11,<5", ">=4.11,<6", "<5", "<=5", ">1.0", ">1.0.post1", ">1.0rc1", ">1.0.dev1", "<1.0.post1", "<1.0", "<1.0rc1", "==1.2", "==1.2.*", "!=1.2.*",
          "==1.0.*", "~=1.2", "~=1.2.0", "~=2.0", "~=1.0rc1", ">=5.0.0rc1", ">=2.0,!=2.0.1", "==5.0.0rc1", ">=1.0a1,<1.0",
          ">=2.0.1,<2.2", ">2.0.1,<2.2", ">=3,<4", "===1.2", "==2.*", "<2.0", ">=1!0", "== 1.2", ">=1.2, <2"]
 
@@ -1056,6 +1056,14 @@ def test_a_range_nothing_satisfies_is_a_finding_and_judges_nothing(tmp_path, spe
     assert found["severity"] == "high" and spec in found["evidence"] and "5.0.0" in found["evidence"]
     assert row["allowed"] is None and row["licence"] is None and row["floor_release"] is None
     assert "5.0.0" not in asked and "| none (5.0.0 is outside the range) |" in ra.to_markdown(rep.to_json())
+
+
+def test_a_range_that_cannot_be_read_is_unknown_not_empty(tmp_path):
+    rep, row, asked = audit_mesher(tmp_path, "~=4")
+    assert row["allowed"] is None and "5.0.0" not in asked
+    assert any(f["check"] == "py-unverified" and "cannot be read" in f["title"] for f in rep.findings)
+    page = ra.to_markdown(rep.to_json())
+    assert "| unknown: the range cannot be read |" in page and "is outside the range" not in page
 
 
 def test_an_unreadable_range_or_release_list_is_unverified(tmp_path):

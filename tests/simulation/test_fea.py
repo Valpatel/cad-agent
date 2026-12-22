@@ -405,6 +405,74 @@ def test_the_viewer_says_so_when_no_triangle_shows_the_peak(tmp_path, place):
     assert 'The surface colours read low' in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
 
 
+def _inside(nodes, surface, judged, owner):
+    """A corner inside the material, of an element without a surface triangle."""
+    return None if owner else next((k for k, n in enumerate(nodes) if n not in surface), None)
+
+
+def _without_a_triangle(nodes, surface, judged, owner):
+    """A corner on the surface, of an element without a surface triangle."""
+    return None if owner else next((k for k, n in enumerate(nodes) if n in judged), None)
+
+
+def test_only_elements_without_a_triangle_lend_their_stress():
+    """An element with a surface triangle shows its stress there alone, so the region past the strength does not spread
+    over its neighbours; a triangle on a clamp or load patch keeps its own element's peak."""
+    import numpy as np
+
+    st = _solved_beam()
+    tris, own, before = st._surface_stress()
+    patch = st._touches_bc[own]
+    _plant_peak(st, lambda nodes, surface, judged, owner: next(
+        (k for k, n in enumerate(nodes) if n in judged), None) if owner else None)
+    changed = st._surface_stress()[2] != before
+    assert changed.any() and len(set(own[changed].tolist())) == 1
+
+    st = _solved_beam()
+    m = st._m
+    # an element without a triangle that reaches a corner of a patch triangle; its stress must not colour the patch
+    at_patch = set(tris[patch].ravel().tolist())
+    peak = _plant_peak(st, lambda nodes, surface, judged, owner: None if owner else next(
+        (k for k, n in enumerate(nodes) if n in at_patch), None))
+    after = st._surface_stress()[2]
+    assert np.array_equal(after[patch], st.vm_elem[own][patch]) and after[patch].max() < peak
+
+
+@pytest.mark.parametrize('choose, low', [(_without_a_triangle, False), (_inside, True)])
+def test_the_picture_and_the_animation_show_the_peak_or_say_they_cannot(tmp_path, monkeypatch, choose, low):
+    import matplotlib.pyplot as plt
+    import numpy as np
+    from matplotlib import animation
+    from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+
+    st = _solved_beam(3.0)
+    peak = _plant_peak(st, choose)
+    st.result['safety_factor'] = STEEL.strength_mpa / peak     # the last frame is 1.25 x past it
+    said = []
+    monkeypatch.setattr(plt, 'close', lambda fig=None: said.append(' '.join(
+        [t.get_text() for t in fig.texts] + [ax.get_title() for ax in fig.axes])) if hasattr(fig, 'texts') else None)
+    st.render(tmp_path / 'beam.png')
+    drew = []
+    real = animation.FuncAnimation
+
+    def first(fig, draw, frames, **k):
+        surface = [c for c in fig.axes[0].collections if isinstance(c, Poly3DCollection)][0]
+        paint = surface.set_facecolor                      # as set: get_facecolor() is in drawing order, back to front
+        surface.set_facecolor = lambda c: (drew.append(np.array(c)), paint(c))
+        draw(frames - 1)                                   # the last frame: past first failure
+        return real(fig, draw, frames=1, **k)
+    monkeypatch.setattr(animation, 'FuncAnimation', first)
+    st.animate(tmp_path / 'beam.gif', frames=4, fps=4)
+    assert len(said) == 2 and [('surface colours read low' in ' '.join(s.split())) for s in said] == [low, low]
+    black = np.all(np.isclose(drew[0][:, :3], 0.05), axis=1)
+    tris, own, _ = st._surface_stress()
+    e = int(np.argmax(np.where(st._touches_bc, 0, st.vm_elem)))
+    corner = int(st._m.t.T[e][int(np.argmax(st.vm_corner[e]))])
+    round_it = (tris == corner).any(axis=1) & ~st._touches_bc[own]
+    assert black[round_it].all() if not low else not round_it.any()
+    assert st.vm_elem[e] == peak
+
+
 def test_viewer_hints(tmp_path):
     """Hot-spot hints read off the CAD: a hole's diameter, a fillet's radius, a sharp inside corner."""
     plate = cq.Workplane('XY').box(80, 30, 5).translate((40, 0, 0)).faces('>Z').workplane(centerOption='CenterOfBoundBox').hole(6)

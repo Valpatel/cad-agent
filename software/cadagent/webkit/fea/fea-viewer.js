@@ -470,7 +470,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   // that touch the surface with only a corner or an edge
   let shownMax = 0, checked = 0;
   for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
-  const readsLow = shownMax < vmDesign * (1 - 1e-4);
+  // the export rounds the design stress to 0.001 MPa and the triangles to 32 bits: a gap that small is no hidden peak
+  const readsLow = vmDesign - shownMax > Math.max(1e-4 * vmDesign, 5.1e-4);
   if (readsLow) rows.push(['highest stress on the surface', checked ? `${fmt(shownMax, 1)} MPa` : 'none checked', 'warn']);
   info.set(rows);
   if (readsLow) {

@@ -379,7 +379,8 @@ domains:
         scope: Pitfalls, checks and the evidence a reviewer needs.
         maturity: tooling
         pages: [docs/practice/common-issues.md, docs/practice/experts.md]
-        api: [cadagent.review.evidence, cadagent.review, cadagent.review.references]
+        cli: [pitfalls]
+        api: [cadagent.review.evidence, cadagent.review, cadagent.review.references, cadagent.review.pitfalls]
         lessons: review
         issues: [97, 118, 323]
       - slug: supply-chain

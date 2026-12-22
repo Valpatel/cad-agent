@@ -128,6 +128,12 @@ root. The file has no timestamp: an unchanged packet writes identical JSON.
      "message": "...", "parts": ["ball#3", "hopper"], "scope": "section", "stale": null,
      "witness": [{"label": "furthest_outside_point", "point": [31.0, 4.2, 40.0]}], "views": ["findings"]}
   ],
+  "pitfalls": {
+    "measured": [{"id": "contents-through-wall", "title": "Contents drawn through the wall of their container",
+                  "severity": "high", "gates": {"containment": "pass"}, "review": "contents that nobody declared"}],
+    "not_measured": [{"id": "wrong-bought-part", "title": "The wrong bought part", "severity": "high",
+                      "why": "review only: no automatic check", "review": "identify the exact part ..."}]
+  },
   "views": [
     {"id": "cut-cavity-hopper_cavity", "kind": "cut", "file": "cut-cavity-hopper_cavity.png", "sha256": "<png>",
      "caption": "S3 Hopper and feed: cut through hopper_cavity, side", "note": "...",
@@ -186,6 +192,13 @@ Field notes:
   from (null when current). `views` names the views that show it (`findings` when it has a callout). `witness` collects the 3D points in the check's
   evidence (keys containing `point` or `centroid`, nested witnesses included), at most four per finding. The
   `findings` view numbers them F1, F2, ... as callouts; a finding without a point is listed, not drawn.
+- **`pitfalls`** sorts every entry of the [pitfall catalogue](common-issues.md) by what this packet's gates looked at.
+  `measured`: a gate that checks for it has a current verdict with a check of this section's parts; `gates` gives that
+  verdict's status, so a pitfall can be measured and failing. `not_measured`: no gate here looked, and `why` says so:
+  no verdict, a stale one, no check of this section, a check that is not in a packet (the hole check, the clearance
+  sweep), or none at all. `review` is what a person still has to look at, in both lists. A measured pitfall is covered
+  only for what the project declared, and one checked part is enough: `section_checks` says which parts of this section
+  were checked and how each came out, while `gates` is the status of the whole gate. The lists do not affect whether a packet is current.
 - **`views`**: `file` is null for a view not rendered (`only=`); `rendered` counts the views with an image (0 in a
   plan). `options` are the planning options and `render` the rendering ones (`size`; null in a plan): an earlier
   image is reused by `only=` only when both, the section hash, the geometry digest and the context all match.
@@ -248,7 +261,8 @@ decision to refresh the displayed status. The decision excludes its own output f
 
 The reviewer pass ([`dossier.md`](dossier.md#the-reviewer-pass), plan §5.3) copies this manifest and its images
 into the reviewer's bundle (`cad-agent review-section <section>`) with the section YAML, the gate verdicts and the
-diff since the last sign-off. The reviewer reads `measurements` and `findings` first, then answers every question in
+diff since the last sign-off. The reviewer reads `measurements` and `findings` first, then looks for each pitfall in
+`pitfalls.not_measured`, then answers every question in
 `checklist.questions` from the views listed with it, and submits a record bound to the part hashes in
 `parts.*.sha256`. Each answer names the views it was read from and says whether it rests on the images alone:
 

@@ -496,7 +496,7 @@ export async function buildCatalog(ctx) {
     const d = demos.find(d => d.tools.includes(c.name) || (it.figure && d.figure === it.figure));
     const run = runs.get(c.name);
     it.run = `${ORIGIN}${pageURL(run.file)}#${run.anchor}`;
-    it.demo = d?.demo || it.run;                                     // a tool always has one: its recorded run at least
+    if (d) it.demo = d.demo;                                         // else its recorded run (asJson): featured order still puts demos first
     items.push(it);
   }
 
@@ -624,7 +624,7 @@ export async function buildCatalog(ctx) {
     if (it.doc) o.doc = it.doc;
     if (it.run) o.run = it.run;
     Object.assign(o, { id: it.id, kind: it.kind, areas: it.areas, maturity: it.maturity, what: it.what || null, notes: it.notes || null,
-      cover: abs(it.cover.src), demo: it.demo || null, related: it.related, licence_family: it.family, updated: it.updated || null });
+      cover: abs(it.cover.src), demo: it.demo || it.run || null, related: it.related, licence_family: it.family, updated: it.updated || null });
     if (it.mode) o.mode = it.mode;
     if (it.audit) o.audit = { ...it.audit, report: abs(it.audit.report) };
     if (it.cover.anim) o.cover_animated = abs(it.cover.anim);

@@ -125,7 +125,7 @@ folder comes when one gets cluttered (the growth rule in [AGENTS.md](../AGENTS.m
 |---|---|
 | Code: a check, calculator, generator or reader | The module for its topic in `software/cadagent/<domain>/` ([map](../software/cadagent/README.md)), with its line in that domain's `api:` in `docs/areas.yaml`. A function or two joins an existing module; never a new file at the top of `software/cadagent/` |
 | A closed-form equation | `software/cadagent/formulas/`, with golden vectors in its test |
-| A `cad-agent` command | Its parser and handler in `software/cadagent/cli.py`, its logic in the domain package |
+| A `cad-agent` command | Its parser and handler in `software/cadagent/cli.py`, its logic in the domain package, and its recorded run on [Commands, run for real](../docs/command-runs.md) (`tools/figures/command_runs.py`; the site does not build without one) |
 | A browser component | `software/cadagent/webkit/` |
 | A test of package code | `tests/<domain>/test_<subject>.py`, the folder of the package its main subject lives in ([map](../tests/README.md)) |
 | A test of `cli.py` or a module beside it | `tests/cli/` |

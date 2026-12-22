@@ -118,7 +118,7 @@ test('every command has a demo: its recorded run is on a page the catalogue link
     assert.ok(t.demo, `${t.id} has no demo`);
     const [url, anchor] = t.run.split('#'), html = await readFile(local(url) + '.html', 'utf8');
     const section = html.slice(html.indexOf(`id="${anchor}"`)).split(/<h[1-3] id="/)[0];
-    assert.match(section, new RegExp(`cad-agent ${t.command}\\b`), t.run);
+    assert.match(section, new RegExp(`cad-agent ${t.id.slice(5)}\\b`), t.run);
     assert.match(section, /language-text/, `${t.run} shows no output`);
     assert.ok(page.includes(`href="${t.run.replace(ORIGIN, '')}"`), `${t.id} does not link its run in the catalogue`);
   }
@@ -417,7 +417,7 @@ test('compare draws what the tool printed: the front over every objective, the l
   // A chart of a tool's result is a picture: it ranks like one in the overview (#185). catalog.json lists each kind in
   // featured order; the chart comes before every drawn call of the same maturity.
   const tools = catalog.items.filter(i => i.kind === 'tool'), c = tools.find(i => i.id === 'tool-compare');
-  const drawn = tools.filter(t => /\/catalog\/covers\/tool-/.test(t.cover) && t !== c && t.maturity === c.maturity && !t.demo);
+  const drawn = tools.filter(t => /\/catalog\/covers\/tool-/.test(t.cover) && t !== c && t.maturity === c.maturity && t.demo === t.run);
   assert.ok(drawn.length, 'there is a drawn call to rank against');
   for (const t of drawn) assert.ok(tools.indexOf(c) < tools.indexOf(t), `compare (a chart) is featured before ${t.id} (a drawn call)`);
 });

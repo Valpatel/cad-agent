@@ -20,6 +20,7 @@ import { folderMapPath } from '../../tools/site/publication.mjs';
 import { reducedHeroProblems, repositoryHeroProblems, homepageModelProblems, homepageViewerGateProblems, heroRecordingProblems, replayCardProblems, learningPictureProblems, homepageLateDrawProblems, resultImageMotionProblems } from './layout/motion.mjs';
 import { outlineEntryState, scrollOutline, sameSectionOutlineProblems, readerBoundaryProblems, readerOutlineClickProblems, readerOverflowProblems, treeEdgeProblems } from './layout/outline.mjs';
 import { VIEWPORT, VISUAL, WALL_CLEARED, WALL_LIMIT, longestStretch, plantedScript, longCitationProblems } from './layout/walls.mjs';
+import { holeClearanceProblems } from './layout/hole-clearance.mjs';
 import { wideLayoutProblems } from './layout/wide.mjs';
 
 const root = path.resolve(import.meta.dirname, '../..');
@@ -63,7 +64,8 @@ const STALL_CONTROL = 'navigation stall control', STALL_MS = 1500;
 const stallControl = { problems: [], requests: [] };
 // The kit scripts web/site.js starts on every page.
 const SITE_KIT = ['/kit/documents/diagrams.js', '/kit/documents/copy.js', '/kit/documents/nav.js'];
-/** The torsion-snap and screw-boss explorers (#161): what each one's page must show, and how to drive it. */
+/** The torsion-snap and screw-boss explorers (#161) and the hole-clearance one (#104): what each one's page must show,
+ * how to drive it, and the port and shared cases it must agree with in this engine. */
 const EXPLORERS = [
   { tag: 'cad-torsion-snap', prefix: 'ts', route: '/docs/compliant', script: 'torsion-snap', still: 'docs/img/compliant/torsion-snap-explorer.svg',
     part: 'end', attr: 'points', vectors: /^torsion/, start: { verdict: 'PASS', strain: '1.11 %' },
@@ -83,6 +85,18 @@ const EXPLORERS = [
     contrast: ['.pb-tile b', '.pb-note', '.pb-tile span:not(.pb-k)', ['[data-part=label-strip]', 'fill']],
     shapes: [{ size: '50', outside: '20', engagement: '25', torque: '3', material: 'petg-bambu-hf' }, { size: '20', outside: '2.4', engagement: '1', torque: '0.02' },
       { size: '35', outside: '4', engagement: '3', torque: '2.5', axis: 'lying', material: 'pa6-cf20-polymaker-wet' }, {}] },
+  { tag: 'cad-hole-clearance', prefix: 'hc', route: '/docs/common-issues', script: 'hole-clearance', still: 'docs/img/fasteners/hole-clearance-explorer.svg',
+    part: 'inside', attr: 'd', port: 'hole-clearance-model.js', call: 'checkHoles',
+    cases: v => v.cases.map(c => ({ args: [c.state], expected: { message: c.message, sizes: c.findings.map(f => f.intrusion_mm3) } })), fixture: 'hole-clearance.json',
+    pick: r => ({ message: r.message, sizes: r.findings.map(f => f.intrusion_mm3) }),
+    start: { verdict: 'FAIL', inside: '11.95 mm³', message: 'Holes clear: 1 of 2 openings (1 hole, 1 cone: countersinks, chamfers, drill points) have material inside' },
+    // the rib from 3 to 4 mm off the axis: less of it inside, still a fail
+    slider: { name: /^Rib, from the hole/, presses: 4, spoken: /millimetres/, verdict: 'FAIL', tile: ['gap', '1.70 mm'] },
+    radio: { label: 'After: hole cut last', changes: 'verdict', check: (before, after) => before === 'FAIL' && after === 'PASS' },
+    contrast: ['.hc-tile b', '.hc-note', '.hc-tile span:not(.hc-k)', '.hc-row p+p', ['[data-part=label-offset]', 'fill']],
+    shapes: [{ screw: 'M3', offset: '1.75', overlap: '1.5' }, { screw: 'M3', offset: '1.75', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '6', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '0', overlap: '2.5' },
+      { screw: 'M3', offset: '4.5', overlap: '0.5' }, {}],
+    notes: [/known miss.* 12\.75 mm³/, /known miss.* 12\.75 mm³/, /not empty: it holds 0\.15 mm³/, /The hole holds/, /not empty/, /The hole holds 13\./] },
 ];
 
 const problems = [];
@@ -117,6 +131,7 @@ try {
     ['fourbar', fourbarProblems],        // the four-bar animator on /docs/linkages (#159), below
     ['fanCurve', fanCurveProblems],      // the fan-curve explorer on /docs/fans (#160), below
     ...EXPLORERS.map(x => [x.tag, () => explorerProblems(x)]),   // torsion snap and screw boss (#161), below
+    ['hole clearance 3D', () => holeClearanceProblems(browser, base)],   // its 3D view, and the page without WebGL (#104)
     ['drawnDiagram', drawnDiagramProblems],  // diagrams drawn by the build: no shift, no script (#132), below
     ['theme', themeProblems],            // light and dark themes, the system's and the button's (#305), below
     // One part, not two: both press copy buttons, and the routes read the clipboard back (one clipboard per browser).
@@ -1859,8 +1874,8 @@ async function explorerProblems(x) {
     return { over: p.scrollHeight - p.clientHeight, out: [...p.querySelectorAll('*')].filter(n => n.getClientRects().length &&
       n.getBoundingClientRect().bottom > box.bottom + 0.5 && getComputedStyle(n).position !== 'absolute').length };
   });
-  const vectors = JSON.parse(await readFile(path.join(root, 'tests/fixtures/formula-vectors.json'), 'utf8'));
-  const cases = vectors.cases.filter(c => x.vectors.test(c.js) && !c.raises);
+  const vectors = JSON.parse(await readFile(path.join(root, 'tests/fixtures', x.fixture || 'formula-vectors.json'), 'utf8'));
+  const cases = x.cases ? x.cases(vectors) : vectors.cases.filter(c => x.vectors.test(c.js) && !c.raises);
   const still = await readFile(path.join(root, x.still), 'utf8');
   const stillPart = still.match(new RegExp(`data-part="${x.part}" ${x.attr}="([^"]*)"`))?.[1];
   for (const width of [360, 1366]) {
@@ -1884,10 +1899,11 @@ async function explorerProblems(x) {
       else {
         if (width === 1366) {
           // the port in this engine, on its golden vectors (the Node test runs them in V8 only): bit for bit
-          const wrong = await page.evaluate(async cs => {
-            const fx = await import('/kit/calculators/formulas.js');
-            return cs.filter(c => JSON.stringify(fx[c.js](...c.args)) !== JSON.stringify(c.expected)).map(c => c.js);
-          }, cases);
+          const got = await page.evaluate(async ([cs, port, call]) => {
+            const fx = await import(`/kit/calculators/${port}`);
+            return cs.map(c => JSON.stringify(fx[call || c.js](...c.args)));
+          }, [cases, x.port || 'formulas.js', x.call]);
+          const wrong = cases.filter((c, i) => (x.pick ? JSON.stringify(x.pick(JSON.parse(got[i]))) : got[i]) !== JSON.stringify(c.expected)).map(c => c.js || x.call);
           if (cases.length < 20) say(`only ${cases.length} vectors`);
           if (wrong.length) say(`the port differs from the Python in this engine on ${wrong.length} vectors: ${wrong.slice(0, 3).join('; ')}`);
           const live = await demo.locator(`[data-part=${x.part}]`).getAttribute(x.attr);

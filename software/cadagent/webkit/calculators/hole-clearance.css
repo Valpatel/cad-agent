@@ -1,0 +1,74 @@
+/* <cad-hole-clearance> (kit/calculators/hole-clearance.js). Link this in <head>: it reserves the element's full size before the
+   script runs (the still, then the panel's height), so the live figure and controls replace them without moving the
+   page. The panel has a fixed height per layout; tests/site/website-browser.mjs checks the size and that nothing
+   overflows. The script sets data-theme (light or dark) and data-view (3d, or section where 3D cannot run). */
+@import url('../model/model.css');
+cad-hole-clearance{--hc-ink:#173d3c;--hc-muted:#526863;--hc-sage:#6f8a80;--hc-mist:#eef1e4;--hc-back:#fffdf5;--hc-peach:#ffe1cc;
+  --hc-rust:#b0340e;--hc-line:#c9d8ca;--hc-panel:436px;--hc-shape:640/300;display:block;box-sizing:border-box;margin:28px 0;
+  border:1px solid var(--hc-line);border-radius:16px;background:var(--hc-back);color:var(--hc-ink);overflow:hidden;
+  font-size:14px;line-height:1.35;overflow-wrap:normal}
+cad-hole-clearance[data-theme=dark]{--hc-ink:#e6efe9;--hc-muted:#a8bcb5;--hc-sage:#86a499;--hc-mist:#21393a;--hc-back:#11201f;
+  --hc-peach:#4b2b1d;--hc-rust:#ff9466;--hc-line:#355450}
+/* A phone shows one 320 x 300 view at a time; its still shows the "before" half, large enough to read. */
+@media(max-width:699.98px){cad-hole-clearance{--hc-panel:708px;--hc-shape:320/300}}
+@media(max-width:359.98px){cad-hole-clearance{--hc-panel:756px}}
+cad-hole-clearance>img{display:block;width:100%;height:auto;aspect-ratio:var(--hc-shape);object-fit:cover;object-position:left;max-width:none;margin:0;border:0}
+cad-hole-clearance:not(:defined)::after{content:"The 3D view, the controls and the check's row load here with JavaScript. The figure above is the starting part.";
+  display:flex;align-items:center;justify-content:center;box-sizing:border-box;height:var(--hc-panel);padding:16px 24px;
+  border-top:1px solid var(--hc-mist);color:var(--hc-muted);font-size:13px;text-align:center}
+@media(scripting:none){cad-hole-clearance:not(:defined)::after{display:none}cad-hole-clearance>img{aspect-ratio:640/300}}
+cad-hole-clearance .hc-figure{position:relative;aspect-ratio:var(--hc-shape);overflow:hidden}
+cad-hole-clearance .hc-section{position:absolute;inset:0 0 0 auto;width:50%}
+cad-hole-clearance .hc-section>svg{display:block;width:100%;height:100%}
+cad-hole-clearance cad-model{position:absolute;inset:0 auto 0 0;width:50%;height:100%;aspect-ratio:auto;--cad-model-fg:var(--hc-ink);
+  --cad-model-chip:var(--hc-back);--cad-model-chip-on:var(--hc-back);--cad-model-line:var(--hc-sage);--cad-model-focus:var(--hc-rust)}
+cad-hole-clearance cad-model[data-state=ready] .cad-model-status{clip-path:inset(50%)}
+cad-hole-clearance[data-view=section] cad-model{display:none}
+cad-hole-clearance[data-view=section] .hc-section{width:100%}
+cad-hole-clearance .hc-panel{box-sizing:border-box;height:var(--hc-panel);overflow:hidden;padding:14px 18px 12px;color-scheme:light;
+  border-top:1px solid var(--hc-mist);display:flex;flex-direction:column;gap:10px}
+cad-hole-clearance[data-theme=dark] .hc-panel{color-scheme:dark}
+cad-hole-clearance fieldset{margin:0;padding:0;border:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;font-size:13px;min-width:0}
+cad-hole-clearance legend{float:left;padding:0;margin:0 4px 0 0;font-weight:600}
+cad-hole-clearance fieldset label{display:inline-flex;align-items:center;gap:6px;min-height:28px;white-space:nowrap}
+cad-hole-clearance .hc-order{gap:8px}
+cad-hole-clearance .hc-order label{flex:1 1 auto;justify-content:center;min-height:38px;padding:0 14px;border:1px solid var(--hc-sage);border-radius:12px;font-weight:600;cursor:pointer}
+cad-hole-clearance .hc-order label:has(:checked){border-color:var(--hc-ink);box-shadow:inset 0 0 0 1px var(--hc-ink);background:var(--hc-mist)}
+cad-hole-clearance input[type=radio]{margin:0;accent-color:var(--hc-ink);width:16px;height:16px;flex:none}
+cad-hole-clearance .hc-readout{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+cad-hole-clearance .hc-tile{margin:0;padding:8px 10px;border-radius:12px;background:var(--hc-mist);display:flex;flex-direction:column;min-width:0}
+cad-hole-clearance .hc-tile b{font-size:20px;line-height:1.2;font-variant-numeric:tabular-nums;white-space:nowrap}
+cad-hole-clearance .hc-tile span{font-size:12px;color:var(--hc-muted)}
+cad-hole-clearance .hc-tile .hc-k{font-weight:650;letter-spacing:.02em;color:var(--hc-ink)}
+cad-hole-clearance .hc-tile[data-verdict=fail]{background:var(--hc-peach)}
+cad-hole-clearance .hc-tile[data-verdict=fail] b{color:var(--hc-rust)}
+/* a pass that leaves something out does not look like a clean one */
+cad-hole-clearance:is([data-result=missed],[data-result=sliver]) .hc-tile[data-verdict=pass]{background:var(--hc-peach)}
+cad-hole-clearance:is([data-result=missed],[data-result=sliver]) .hc-note{color:var(--hc-ink);font-weight:600}
+cad-hole-clearance .hc-row{font:12px/1.5 'JetBrains Mono',ui-monospace,monospace}
+cad-hole-clearance .hc-row p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
+cad-hole-clearance .hc-row p+p{color:var(--hc-muted)}
+cad-hole-clearance .hc-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px 24px}
+cad-hole-clearance .hc-field{display:flex;flex-direction:column;gap:1px}
+cad-hole-clearance .hc-field label{display:flex;justify-content:space-between;gap:8px;font-weight:600;font-size:13px}
+cad-hole-clearance .hc-value{font-weight:500;font-variant-numeric:tabular-nums;color:var(--hc-muted);white-space:nowrap}
+cad-hole-clearance input[type=range]{width:100%;margin:0;height:24px;accent-color:var(--hc-ink)}
+cad-hole-clearance .hc-note{margin:0;min-height:2.7em;font-size:12px;color:var(--hc-muted)}
+cad-hole-clearance :is(input):focus-visible{outline:3px solid var(--hc-rust);outline-offset:2px}
+cad-hole-clearance .hc-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;margin:0}
+@media(max-width:699.98px){
+  cad-hole-clearance :is(.hc-section,cad-model){width:100%}
+  cad-hole-clearance[data-view="3d"] .hc-section{visibility:hidden}
+  cad-hole-clearance .hc-panel{padding:12px 12px 10px}
+  cad-hole-clearance .hc-order legend{display:none}
+  cad-hole-clearance .hc-order label{flex-basis:100%;box-sizing:border-box;min-height:44px;justify-content:flex-start}
+  cad-hole-clearance .hc-readout{gap:6px}cad-hole-clearance .hc-tile{padding:6px 8px}
+  cad-hole-clearance .hc-tile b{font-size:15px}cad-hole-clearance .hc-tile span{font-size:11px}
+  cad-hole-clearance .hc-tile{min-height:88px;box-sizing:border-box}cad-hole-clearance .hc-row{font-size:11px}
+  cad-hole-clearance .hc-note{min-height:5.4em}
+  cad-hole-clearance .hc-controls{grid-template-columns:minmax(0,1fr)}
+  cad-hole-clearance input[type=range]{height:32px}
+}
+@media(pointer:coarse){cad-hole-clearance input[type=radio]{width:20px;height:20px}cad-hole-clearance fieldset label{min-height:44px}}
+@media(max-width:399.98px){cad-hole-clearance .hc-tile{padding:6px}cad-hole-clearance .hc-tile b{font-size:12px}}
+@media(max-width:359.98px){cad-hole-clearance .hc-tile b{white-space:normal}}

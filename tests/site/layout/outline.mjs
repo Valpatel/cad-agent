@@ -110,7 +110,7 @@ export const lowContrast = (page, only = null) => page.evaluate(only => {
       for (const layer of layers.reverse()) under = layer.flatMap(c => under.map(u => over(c, u)));
       return under;
     };
-    const SKIP = 'svg, img, video, canvas, cad-model, cad-cantilever, cad-fourbar, cad-fan-curve, cad-torsion-snap, cad-printed-boss, .cad-diagram-view, .visually-hidden, .sr, .glyph-sprite, [hidden]';
+    const SKIP = 'svg, img, video, canvas, cad-model, cad-cantilever, cad-fourbar, cad-fan-curve, cad-torsion-snap, cad-printed-boss, cad-hole-clearance, .cad-diagram-view, .visually-hidden, .sr, .glyph-sprite, [hidden]';
     const low = [], walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const name = el => `${el.localName}${el.className && typeof el.className === 'string' ? '.' + el.className.split(' ')[0] : ''}`;
     for (const input of only ? [] : document.querySelectorAll('input[placeholder]')) {

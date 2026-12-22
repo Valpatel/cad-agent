@@ -4,7 +4,7 @@ These repository scripts draw committed diagrams from the toolkit's equations, f
 
 ```mermaid
 flowchart TD
-    C["../../software/cadagent/<br/>model calculations"] --> G["tools/figures/<br/>nine generators"]
+    C["../../software/cadagent/<br/>model calculations"] --> G["tools/figures/<br/>ten generators"]
     D["../../docs/research/<br/>process data + sources"] --> G
     G --> O["../../docs/img/<br/>committed SVGs"]
     O --> T["../../tests/<br/>parity + model checks"]
@@ -14,11 +14,12 @@ flowchart TD
     class C,D,O,T near
 ```
 
-Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The seven checkable generators return failure on stale figures; omit `--check` to regenerate them. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
+Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The eight checkable generators return failure on stale figures; omit `--check` to regenerate them. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
 
 | Script | Output under docs/img/ | Existing checks |
 |---|---|---|
 | [bearing_figures.py](bearing_figures.py) | bearings: life, ratings and example margins | [bearing tests](../../tests/formulas/test_bearings.py) |
+| [hole_clearance.py](hole_clearance.py) | none: the hole-clearance demo's [dimensions](../../software/cadagent/webkit/calculators/hole-clearance-data.js) and the real check's [rows](../../tests/fixtures/hole-clearance.json) | [holes](../../tests/mechanical/test_holes.py) |
 | [insert_figures.py](insert_figures.py) | inserts: clamp paths, capacity and fixes | [insert figures](../../tests/mechanical/test_insert_figures.py) |
 | [linkage_figures.py](linkage_figures.py) | linkages: five-bar stride and workspace | [linkages](../../tests/mechanical/test_linkages.py) |
 | [motion_figures.py](motion_figures.py) | motion: gate and geometry fixtures | [motion figures](../../tests/mechanical/test_motion_figures.py) |

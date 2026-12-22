@@ -69,6 +69,11 @@ export function words(r) {
   return { kind: 'clear', verdict: `${counted} clear`, inside: inside(r), where: 'nothing is inside', fact: 'Nothing is inside the hole.',
     limit: `The check measures material inside the hole's own wall. ${LIMIT}`, still: 'PASS: hole clear' };
 }
+/** The third tile: how far the rib's near side is from the edge of the head's space, along the plate's face. */
+export function gapWords(s) {
+  const g = geometry(s), gap = g.lo - g.R;
+  return { gap: `${Math.abs(gap).toFixed(2)} mm`, note: gap >= 0 ? 'clear of its edge' : s.order === 'after' ? 'over its edge, cut away' : 'over its edge' };
+}
 const outcome = (s, r) => `${ORDERS[s.order]}. Holes clear: ${r.pass ? 'pass' : 'fail'}, ${r.message}${r.pass ? '' : `, ${inside(r)} found`}. ${words(r).fact}`;
 export const summary = (s, r) => `Rib beside a screw hole: an ${s.screw} hole with a ${s.seat} in a plate, and a ${RIB.width} mm rib centred ${s.offset} mm from its axis, overlapping the plate by ${s.overlap} mm. ${outcome(s, r)}`;
 
@@ -231,7 +236,7 @@ ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Objec
 
   // Only what the user does is announced, once the slider stops moving; the section's label carries the same summary.
   update({ announce = false } = {}) {
-    const s = this.state, r = this.result = checkHoles(s), g = geometry(s), gap = g.lo - g.R, say = words(r), set = (k, text) => { this.out[k].textContent = text; };
+    const s = this.state, r = this.result = checkHoles(s), edge = gapWords(s), say = words(r), set = (k, text) => { this.out[k].textContent = text; };
     for (const k of Object.keys(CONTROLS)) {
       set(k, `${s[k]} mm`);
       this.querySelector(`input[name="${k}"]`).setAttribute('aria-valuetext', `${s[k]} ${s[k] === 1 ? 'millimetre' : 'millimetres'}`);
@@ -242,8 +247,8 @@ ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Objec
     this.dataset.result = say.kind;
     set('inside', say.inside);
     set('inside-note', say.where);
-    set('gap', `${Math.abs(gap).toFixed(2)} mm`);
-    set('gap-note', gap >= 0 ? 'clear of its edge' : s.order === 'after' ? 'over its edge, cut away' : 'over its edge');
+    set('gap', edge.gap);
+    set('gap-note', edge.note);
     set('message', `Holes clear: ${r.message}`);
     set('findings', r.findings.map(finding).join('\n'));
     set('note', `${say.fact} ${say.limit}`.trim());

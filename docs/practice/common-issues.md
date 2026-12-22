@@ -70,8 +70,9 @@ of rib in it. The demo says so. Look at blocked holes in a section view.
 <img src="../img/fasteners/hole-clearance-explorer.svg" alt="Rib beside a screw hole, before its controls load: an M4 countersink in section with a 3 mm rib 3 mm from its axis. Added after the hole, the rib fills part of the countersink: the Holes clear check finds 11.95 mm³ inside and fails; with the hole cut last, the check passes" width="640" height="300">
 </cad-hole-clearance>
 
-Try the rib at 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too, until the screw becomes an
-M5. With 2.5 mm of overlap the rib also reaches the clearance hole, and the row lists both.
+From the starting part (M4 countersink, rib added after the hole), move the rib to 6 mm: it clears the countersink by
+0.30 mm, so the wrong order passes too. Change the screw to M5, and it fails. Go back to M4 and the rib to 3 mm, then
+set 2.5 mm of overlap: the rib also reaches the clearance hole, and the row lists both.
 
 ## Features that print or bend badly
 

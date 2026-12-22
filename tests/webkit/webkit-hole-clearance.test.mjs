@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkHoles, meshes, wallSpan } from '../../software/cadagent/webkit/calculators/hole-clearance-model.js';
-import { readState, summary, words, drawSection, drawStill, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
-import { SCREWS, CHECK } from '../../software/cadagent/webkit/calculators/hole-clearance-data.js';
+import { readState, summary, words, gapWords, drawSection, drawStill, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
+import { SCREWS, CHECK, RIB } from '../../software/cadagent/webkit/calculators/hole-clearance-data.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const { cases } = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/hole-clearance.json'), 'utf8'));
@@ -78,14 +78,37 @@ test('the wall left round a hole is measured as the check measures it', () => {
   near(wallSpan(-2, 2, 4, false), 300, 1e-9, 'a rib across the middle leaves two arcs of 120');
 });
 
-test('what the page says to try holds', () => {
+const page = readFileSync(path.join(root, 'docs/practice/common-issues.md'), 'utf8').replace(/\s+/g, ' ');
+
+test('what the page says to try holds, step by step in the order it is written', () => {
+  let state = { ...DEFAULTS }, from = page.indexOf('</cad-hole-clearance>');
+  assert.match(page, /<cad-hole-clearance order="before" seat="countersink" screw="M4" offset="3" overlap="1.5">/);
+  assert.deepEqual(state, { order: 'before', seat: 'countersink', screw: 'M4', offset: 3, overlap: 1.5 });
+  // each step changes the state the last one left
+  for (const [text, change, labels] of [
+    ['From the starting part (M4 countersink, rib added after the hole),', {}, ['countersink D8.4 (90.0°)']],
+    ['move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.', { offset: 6 }, []],
+    ['Change the screw to M5, and it fails.', { screw: 'M5' }, ['countersink D10.4 (90.0°)']],
+    ['Go back to M4 and the rib to 3 mm,', { screw: 'M4', offset: 3 }, ['countersink D8.4 (90.0°)']],
+    ['then set 2.5 mm of overlap: the rib also reaches the clearance hole, and the row lists both.', { overlap: 2.5 }, ['countersink D8.4 (90.0°)', 'D4.5 hole']],
+  ]) {
+    const at = page.indexOf(text, from);
+    assert.ok(at >= from && from > 0, `the page does not say, in this order: ${text}`);
+    from = at + text.length;
+    state = { ...state, ...change };
+    assert.deepEqual(checkHoles(state).findings.map(x => x.label), labels, text);
+    if (change.offset === 6) assert.deepEqual(gapWords(state), { gap: '0.30 mm', note: 'clear of its edge' });
+  }
+});
+
+test('what the page and the alt text say about the starting part and the blind spot holds', () => {
   const at = s => checkHoles({ ...DEFAULTS, ...s });
   assert.equal(at({}).inside, 11.946);
-  for (let offset = CONTROLS.offset.min; offset <= CONTROLS.offset.max; offset += CONTROLS.offset.step) assert.ok(at({ order: 'after', offset }).pass);
-  assert.ok(at({ offset: 6 }).pass && !at({ offset: 6, screw: 'M5' }).pass);
-  assert.deepEqual(at({ overlap: 2.5 }).findings.map(x => x.label), ['countersink D8.4 (90.0°)', 'D4.5 hole']);
-  assert.match(summary(DEFAULTS, at({})), /Rib added after the hole\. Holes clear: fail, 1 of 2 openings .* have material inside, 11\.95 mm³ found\. The hole holds 13\.\d\d mm³/);
+  for (const s of everyState()) if (s.order === 'after') assert.ok(checkHoles(s).pass, JSON.stringify(s));
+  assert.match(summary(DEFAULTS, at({})), /an M4 hole with a countersink in a plate, and a 3 mm rib centred 3 mm from its axis, overlapping the plate by 1\.5 mm\. Rib added after the hole\. Holes clear: fail, 1 of 2 openings .* have material inside, 11\.95 mm³ found\. The hole holds 13\.\d\d mm³/);
   // the blind spot the page describes: the check passes a part with a rib in its countersink, and the demo says so
+  assert.ok(page.includes(`an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap. The rib leaves the countersink under ${CHECK.minArc}° of wall`));
+  assert.ok(page.includes(`The check measures from ${CHECK.tolerance} mm inside the hole's wall`));
   const lost = at({ screw: 'M3', offset: 1.75, overlap: 1.5 });
   assert.ok(lost.pass && lost.cones === 0);
   assert.equal(words(lost).kind, 'missed');
@@ -110,6 +133,25 @@ test('at every position of the controls, what the demo says is true of the shape
     assert.ok(said.includes(r.message) && said.includes(w.fact), at);
     assert.ok(still.includes(w.still) || s.order === 'after', at);
     assert.equal(/data-part="inside" d="M/.test(drawSection(s)), real > 0, `${at}: the section's highlight`);
+    // the rib's near side as drawn before the hole is cut, against the edge of the head's space
+    const edge = Math.min(...meshes({ ...s, order: 'before' }).rib.positions.filter((_, i) => i % 3 === 0)) - SCREWS[s.screw][s.seat].diameter / 2;
+    assert.deepEqual(gapWords(s), { gap: `${Math.abs(edge).toFixed(2)} mm`, note: edge > -1e-6 ? 'clear of its edge' : s.order === 'after' ? 'over its edge, cut away' : 'over its edge' }, at);
+    // the numbers and the order in the summary are the state's
+    assert.ok(said.includes(`an ${s.screw} hole with a ${s.seat} in a plate, and a ${RIB.width} mm rib centred ${s.offset} mm from its axis, overlapping the plate by ${s.overlap} mm. ` +
+      `${s.order === 'before' ? 'Rib added after the hole' : 'Hole cut last'}. Holes clear: ${r.findings.length ? 'fail' : 'pass'}, `), at);
+    // how many openings failed, of how many, and which: from the check's findings. The clearance hole starts at z = 0
+    const names = r.findings.map(x => (x.from_mm[2] === 0 ? 'clearance hole' : s.seat)), counted = `${r.holes + r.cones} openings`;
+    if (w.kind === 'fail') {
+      assert.equal(w.verdict, `${names.length} of ${counted}`, at);
+      assert.equal(w.where, names.length === 1 ? `in the ${names[0]}` : `in the ${s.seat} and hole`, at);
+      assert.equal(new Set(names).size, names.length, at);
+    }
+    // the limit stands wherever there is no known miss or sliver to report, and says what is not checked
+    const limit = 'It does not check room for the head or the tool above the plate.';
+    assert.equal(w.limit, { fail: limit, clear: `The check measures material inside the hole's own wall. ${limit}`, missed: '', sliver: '' }[w.kind], at);
+    if (w.kind === 'clear') assert.equal(w.verdict, `${counted} clear`, at);
+    if (w.kind === 'sliver') assert.equal(w.verdict, 'a sliver is let through', at);
+    if (['fail', 'sliver'].includes(w.kind)) assert.ok(w.fact.includes(`measures from ${CHECK.tolerance} mm inside its wall`), at);
     assert.doesNotMatch(own, /\b1 openings|\b(0|[2-9]) opening\b|undefined|NaN/, at);
     assert.equal(w.kind === 'clear', real === 0, `${at}: ${real} mm³ inside`);
     if (w.kind === 'clear') { assert.ok(r.pass && volumes(own).every(v => v === 0), at); continue; }
@@ -120,6 +162,10 @@ test('at every position of the controls, what the demo says is true of the shape
     if (w.kind === 'missed') {
       assert.ok([w.verdict, w.still].every(t => t.includes('countersink not counted')) && /known miss/.test(w.fact) && r.cones === 0, at);
       assert.ok(close(volumes(w.where)[0]), at);
+      // the angle it gives is the check's own limit, and the wall left (at its widest, top or bottom) is under it
+      assert.deepEqual([...w.fact.matchAll(/([\d.]+)°/g)].map(m => Number(m[1])), [CHECK.minArc], at);
+      const lo = s.offset - RIB.width / 2, d = SCREWS[s.screw];
+      assert.ok(Math.max(...[d.hole, d.countersink.diameter].map(x => wallSpan(lo, lo + RIB.width, x / 2, false))) < CHECK.minArc, at);
       near(volumes(w.fact)[0], r.openings[1].volume, 0.005, at);
     } else assert.ok(close(volumes(w.fact)[0]) && r.openings.every(o => o.counted), at);
     // a figure the check gives is marked as the check's, and only a sliver is "0.05 or less"

@@ -115,8 +115,9 @@ sees nothing different, and an ordinary successful open hashes nothing.
 
 The Toolkit browser check asks for the record and saves it as `/tmp/cad-agent-step-evidence-*/step-evidence.json` when
 the pump manifold fails. Its own controls save records too: their `where` starts with "Planted". Set those aside unless
-the check says that the reader itself failed, or gave another mesh, in one: that is a real import failure. If the record does not arrive, the
-check prints that the bytes and buffers were not compared, and the geometry checks decide.
+the check says that the reader itself failed, or gave another mesh, in one: that is a real import failure. The controls
+that import a planted file run in Chromium only, because WebKit's importer fails now and then (#889). If the record does
+not arrive, the check prints that the bytes and buffers were not compared, and the geometry checks decide.
 
 </details>
 

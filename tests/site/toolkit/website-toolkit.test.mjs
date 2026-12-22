@@ -152,7 +152,7 @@ test('what a planted control does not explain is reported as a real reader failu
   const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
     .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
   const input = { bytes: wrong.length, sha256: createHash('sha256').update(wrong).digest('hex') };   // the changed bytes did arrive
-  const run = async evidence => {
+  const run = async (evidence, options) => {
     const found = [];
     await hostedStepControls(async () => {
       const page = Object.assign(new EventEmitter(), {
@@ -166,7 +166,7 @@ test('what a planted control does not explain is reported as a real reader failu
         evaluate: async () => ({ state: 'error', message: 'controlled failure', evidence }),
       });
       return { page, done: async () => {} };
-    }, (where, message) => found.push([where, message]));
+    }, (where, message) => found.push([where, message]), options);
     return Object.fromEntries(found);
   };
   const good = { ...goodRecord(), input, importer: { state: 'returned', success: true } };
@@ -179,7 +179,9 @@ test('what a planted control does not explain is reported as a real reader failu
   swapped.meshes[0].indices.sha256 = 'f'.repeat(64);
   assert.match((await run(swapped))[bytes], /^the STEP reader gave another mesh for the same geometry.*#889.*indicesSha256/);
 
-  assert.deepEqual(Object.keys(await run(good)), [geometry, closed]);   // the bytes control is satisfied; the others were not planted here
+  assert.deepEqual(Object.keys(await run(good)), [closed, geometry]);   // the bytes control is satisfied; the others were not planted here
+  // As in WebKit: only the page is closed, so the importer runs no more often than the check itself needs.
+  assert.deepEqual(Object.keys(await run(good, { imports: false })), [closed]);
   const absent = await run({ unavailable: 'the reader worker stopped before it reported' });   // no record: not called a reader failure
   for (const where of [bytes, geometry, closed]) assert.match(absent[where], /^was not reported with its record.*controlled failure/);
 });

@@ -374,7 +374,7 @@ async function catalogueNavigationControl() {
   assert.equal(record.server.coversWindow, true);
   assert.equal(record.server.matchingCount, 0);
 }
-try{await sharedDiscoveryChecks();await legacyChecks();await lifecycleChecks();await interactionChecks();await detailsChecks();await readerChecks();await outlineThemeChecks();await toolkitBrowserChecks({open,fail});await catalogueNavigationControl();}
+try{await sharedDiscoveryChecks();await legacyChecks();await lifecycleChecks();await interactionChecks();await detailsChecks();await readerChecks();await outlineThemeChecks();await toolkitBrowserChecks({open,fail,engine:engine.name()});await catalogueNavigationControl();}
 catch(error){
  // A browser that died takes every later step with it: one named finding, and the run still fails below (#889).
  if(!browser.isConnected())fail('Catalogue browser',`the browser closed before the run finished: ${String(error?.message??error).split('\n')[0]}`);

@@ -27,6 +27,7 @@ flowchart TD
 | [LICENSE.txt](LICENSE.txt) | Attribution and reuse terms for the imported pictures. |
 | [SOURCE.json](SOURCE.json) | Source identities and generation notes for these recorded images. |
 | [gyropup-plates.svg](gyropup-plates.svg) | Diagram: Gyropup's 45 printed parts on 19 Bambu Studio plates of 256 mm, grouped by filament: 14 plates of PA6-CF, 3 of PETG and 2 of TPU, with every plate's wiper corner kept clear |
+| [starter-box-plates.svg](starter-box-plates.svg) | The file `cad-agent export-3mf` wrote for the starter box, recorded by [command_runs.py](../../../tools/figures/command_runs.py) and shown on [Commands, run for real](../../command-runs.md) |
 
 </details>
 

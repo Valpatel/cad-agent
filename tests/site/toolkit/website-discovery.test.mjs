@@ -56,7 +56,7 @@ test('compact projection avoids reference detail tables, article dumps and cover
  assert.ok(html.includes('Outside-tool adoption'));
  assert.ok(html.includes('value="candidate"'));
  assert.ok(!html.includes('Full catalogue'));
- assert.ok(html.includes('Entry type')&&html.includes('Licence')&&html.includes('Has a working example'));
+ assert.ok(html.includes('Entry type')&&html.includes('Licence')&&html.includes('Has a demo or a recorded run'));
  assert.doesNotMatch(html, /class="mat-dots"|<legend>Maturity/);
  assert.ok(html.includes('About these results'));
  assert.match(html, /<details class="discover-group" id="references" data-group="references"/);

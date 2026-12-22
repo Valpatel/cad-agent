@@ -200,7 +200,8 @@ const CATALOG_FIELDS = {
   doc: 'tools: the page that documents the command, with its anchor (markdown is that page\'s twin)',
   cover: 'our own picture: a figure from docs/img, or one the build draws from this entry\'s data; never an outside image',
   cover_animated: 'demos and figures that move: the moving version (cover is its still frame)',
-  demo: 'where to try or watch it, if anywhere',
+  demo: 'where to try or watch it, if anywhere; a tool always has one: a demo that shows it, else its recorded run',
+  run: 'tools: the recorded run, the exact command and what it printed (tools/figures/command_runs.py; machine-specific parts are replaced)',
   mode: 'demos: interactive, animated or render',
   related: 'ids of up to six entries that share an area (another kind first), else the domain',
   licence_family: 'permissive, copyleft or other (other: none recorded, non-commercial, source-available or custom)',
@@ -222,6 +223,33 @@ const AREA_FIELDS = {
   confidence: 'how many tools here have each level, and how many manufacturing rules (docs/research/process-profiles.yaml) where the area has some',
   items: 'every entry placed here (a domain holds its areas\' entries): the fields of catalog.json without summary and related',
 };
+
+/** Every command's recorded run (#104): command → { file, anchor } (the page, and the heading above the run).
+ * tools/figures/command_runs.py writes them after a `<!-- run <command>: ... -->` marker, and its --check runs them
+ * again; here a missing, empty, repeated or mismatched one stops the build, so no command is on the site undemonstrated. */
+export function commandRuns(pages, commands) {
+  const runs = new Map(), names = new Set(commands.map(c => c.name));
+  for (const { file, body, html } of pages) {
+    for (const m of body.matchAll(/^<!-- run ([^\s:]+).*-->\n/gm)) {
+      const name = m[1], rest = body.slice(m.index + m[0].length);
+      const fail = why => { throw new Error(`${file}: the recorded run of ${name} ${why} (tools/figures/command_runs.py)`); };
+      if (!names.has(name)) fail('names no cad-agent command: remove it');
+      if (runs.has(name)) fail(`is also on ${runs.get(name).file}: keep one`);
+      const [, call, output] = rest.match(/^```bash\n([^\n]+)\n```\n\n```text\n([\s\S]*?)```/) || fail('has no ```bash command and ```text output under its marker');
+      if (!`${call} `.startsWith(`cad-agent ${name} `)) fail(`runs "${call}"`);
+      if (!output.trim()) fail('has no output: run the script');
+      const at = html.indexOf(`>${esc(call).replace(/&#39;|&quot;/g, m => (m === '&quot;' ? '"' : "'"))}\n`);
+      const anchor = at < 0 ? null : [...html.slice(0, at).matchAll(/<h[1-6] id="([^"]+)"/g)].at(-1)?.[1];
+      if (!anchor) fail('is not on the built page under a heading');
+      runs.set(name, { file, anchor });
+    }
+  }
+  const missing = commands.filter(c => !runs.has(c.name)).map(c => c.name);
+  if (missing.length) throw new Error(`no recorded run of cad-agent ${missing.join(', cad-agent ')}. Every command needs a demo: on docs/command-runs.md (or ` +
+    `the page that documents it) add a heading, a marker such as \`<!-- run ${missing[0]}: box -->\`, the command and an empty output block, then run ` +
+    '`python3 tools/figures/command_runs.py`, which fills in the output');
+  return runs;
+}
 
 /** Package terms are source-owned; transfer does not silently apply the repository's default. */
 export function sourceLicenseResolver(records = []) {
@@ -455,6 +483,7 @@ export async function buildCatalog(ctx) {
     }
     return [null, null];
   };
+  const runs = commandRuns(ctx.pages, ctx.commands);
   const cliChanged = ctx.cliUpdated?.slice(0, 10) || null;
   for (const c of ctx.commands) {
     const t = toolData[c.name] || {};
@@ -471,7 +500,9 @@ export async function buildCatalog(ctx) {
     else [it.cover, it.figure] = await takeFigure(t.figures || [], t.still ?? 0.5, t.still != null ? c.name : null);
     if (!it.cover) it.cover = generated(it.id, toolCover({ name: c.name, flags: flagsOf(c.name), glyphSlug: glyphOf(it), title: it.name }));
     const d = demos.find(d => d.tools.includes(c.name) || (it.figure && d.figure === it.figure));
-    if (d) it.demo = d.demo;
+    const run = runs.get(c.name);
+    it.run = `${ORIGIN}${pageURL(run.file)}#${run.anchor}`;
+    if (d) it.demo = d.demo;                                         // else its recorded run (asJson): featured order still puts demos first
     items.push(it);
   }
 
@@ -597,9 +628,10 @@ export async function buildCatalog(ctx) {
     // Schema-1 fields as schema 1 wrote them: a null stays null, an absent one stays absent.
     for (const k of ['summary', 'how', 'policy', 'license', 'stars', 'last_push', 'markdown', 'source']) if (it[k] !== undefined) o[k] = it[k];
     if (it.doc) o.doc = it.doc;
+    if (it.run) o.run = it.run;
     if (it.confidence) o.confidence = it.confidence;
     Object.assign(o, { id: it.id, kind: it.kind, areas: it.areas, maturity: it.maturity, what: it.what || null, notes: it.notes || null,
-      cover: abs(it.cover.src), demo: it.demo || null, related: it.related, licence_family: it.family, updated: it.updated || null });
+      cover: abs(it.cover.src), demo: it.demo || it.run || null, related: it.related, licence_family: it.family, updated: it.updated || null });
     if (it.mode) o.mode = it.mode;
     if (it.audit) o.audit = { ...it.audit, report: abs(it.audit.report) };
     if (it.cover.anim) o.cover_animated = abs(it.cover.anim);

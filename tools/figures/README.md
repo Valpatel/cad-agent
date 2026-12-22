@@ -14,7 +14,7 @@ flowchart TD
     class C,D,O,T near
 ```
 
-Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The eight checkable generators return failure on stale figures; omit `--check` to regenerate them. `insert_fea_figure.py` solves for about 20 minutes with the `cad` and `fea` extras and needs about 13 GB of free memory, or redraws from its record with `--draw`. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
+Run from the repository root with its dependencies available. For example, `PYTHONPATH=software python tools/figures/bearing_figures.py --check` compares the current calculation to its committed SVGs. The ten checkable generators return failure on stale figures; omit `--check` to regenerate them. `insert_fea_figure.py` solves for about 20 minutes with the `cad` and `fea` extras and needs about 13 GB of free memory, or redraws from its record with `--draw`. `snapfit_figures.py` only regenerates its two guide figures and needs `PYTHONPATH=software` or an installed toolkit; `plates_figure.py` only regenerates its figure from a clean Gyropup checkout (`--gyropup <checkout>`).
 
 | Script | Output under docs/img/ | Existing checks |
 |---|---|---|
@@ -28,6 +28,7 @@ Run from the repository root with its dependencies available. For example, `PYTH
 | [snapfit_figures.py](snapfit_figures.py) | compliant: the guide's two cantilever examples | [snap-fit and generator checks](../../tests/mechanical/test_snapfit.py) |
 | [process_figures.py](process_figures.py) | process: walls, layers, bends and hardware prices | [process figures](../../tests/manufacturing/test_process_figures.py) |
 | [process_profile_figures.py](process_profile_figures.py) | research and sheet-metal: cited rule charts | [process profiles](../../tests/manufacturing/test_process_profiles.py) |
+| [command_runs.py](command_runs.py) | plates: the starter box's plates; and the recorded output of every command, on the docs pages that show it | [recorded runs](../../tests/cli/test_command_runs.py) |
 | [plates_figure.py](plates_figure.py) | plates: Gyropup build plates from its print plan | [figure provenance](../../docs/img/plates/SOURCE.json) |
 
 [Repository tools](../README.md) · [Animated scene inputs](../anim/) · [Site figure tools](../site/figures/README.md)

@@ -589,9 +589,9 @@ These need something the recorder does not have. Each one exits 2 and says what 
 
 ```mermaid
 flowchart TD
-    C["cad-agent"] --> P["prusa-view<br/>needs PrusaSlicer<br/>and a screen"]
-    C --> B["bambu-status<br/>needs your saved<br/>Bambu session"]
-    C --> M["mcmaster<br/>needs Playwright, Chrome<br/>and a network"]
+    C["what each<br/>one needs"] --> P["prusa-view<br/>PrusaSlicer,<br/>a screen"]
+    C --> B["bambu-status<br/>your saved<br/>session"]
+    C --> M["mcmaster<br/>Playwright,<br/>Chrome, network"]
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
     classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
     class C here

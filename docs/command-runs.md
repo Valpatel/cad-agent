@@ -1,7 +1,7 @@
 # Commands, run for real
 
-Every `cad-agent` command, run on an example in this repository, with what it printed. A script made these runs; nobody
-typed the output. How to use each command is in [Tools](toolkit.md#commands).
+What each `cad-agent` command printed when it ran, on an example in this repository where it needs one. Three commands
+are [on other pages](#size-and-choose), the rest are here. A script made these runs; nobody typed the output. How to use each command is in [Tools](toolkit.md#commands).
 
 ```mermaid
 flowchart TD
@@ -20,7 +20,8 @@ flowchart TD
   more decimals are rounded to six. Long lines are cut with `…`,
   and long outputs say where lines are left out.
 - **What a run shows:** what the command prints and how it ends. It does not show that a part fits or holds.
-- **Refusals are real too.** The recorder has no slicer, printer, display or network. So `slice` and
+- **Refusals are real too.** The recorder gives a command no slicer, display, printer account or
+  download browser. So `slice` and
   [three more](#programs-and-accounts-outside-cad-agent) show how they refuse.
 
 ## Start and build
@@ -164,7 +165,7 @@ holes: ~/my-box/exports/hole-checks.json
 
 ### `cad-agent overhangs`
 
-Lists faces that may need support. Nothing here does.
+Lists downward faces flatter than 45°, which may need support. This box has none.
 
 <!-- run overhangs: box -->
 ```bash
@@ -198,7 +199,7 @@ Caught by a check
 
 ### `cad-agent gates`
 
-Measures how the parts sit together. The warning is real: the screws are not drawn, so no gate saw them.
+Measures how the parts sit together. The warning is real: the screws and inserts are not drawn, so no gate saw them.
 
 ![A graph of the gate bench's parts linked by contacts and fasteners, grouped into the static frame and the arm's body](img/gates/bench-connectivity.svg)
 
@@ -225,7 +226,7 @@ not in the model: 2 components of the design are declared not drawn, so no gate 
 
 ### `cad-agent report`
 
-Writes the rows of `check` as one HTML page.
+Writes the rows of `check` as one HTML page, and as JSON.
 
 <!-- run report: box show=1+3 -->
 ```bash
@@ -329,7 +330,7 @@ results.
 
 ### `cad-agent dossier`
 
-Checks the written design against the build, section by section.
+Checks the written design for mistakes, and gives each section and part a status from the recorded gates and reviews.
 
 <!-- run dossier: bench show=4+3 -->
 ```bash
@@ -349,7 +350,7 @@ verdict: ~/gate-bench/exports/gates/dossier-lint.json
 
 ### `cad-agent review-packet`
 
-Plans the pictures a reviewer gets. `--list` renders nothing; without it the command draws them.
+Draws the pictures a reviewer gets. With `--list`, as here, it only lists them.
 
 ![The gate bench's store section exploded: lid, screws, inserts and hopper backed out along their assembly directions](img/packets/clean-store-exploded.webp)
 
@@ -446,7 +447,7 @@ runner-up cards: cad-agent rules thread --process fdm --material petg
 
 ### `cad-agent motion-trace`
 
-Compares where a renderer drew a moving part with where the CAD puts it. This renderer has a planted fault: its rotor turns about a point 48 mm off the shaft.
+Compares where a renderer drew a moving part with where the design's joints put it. This renderer has a planted fault: its rotor turns about a point 48 mm off the shaft.
 
 ![A shaft that yaws a housing and spins a rotor on it: renderer A draws every landmark on the CAD's reference and passes, renderer B spins the rotor about a pivot 48 mm off the shaft and fails](img/motion/motion-trace.svg)
 
@@ -509,7 +510,7 @@ designs: 4 checked against it, 0 errors
 
 ### `cad-agent compare`
 
-Ranks the four designs.
+Ranks the designs that meet every limit. Here three do; the fourth fails.
 
 <!-- run compare: two_wheel -->
 ```bash
@@ -531,11 +532,12 @@ site cards: ~/two-wheel/exports/explore/designs.json (cad: site: designs:)
 
 ### `cad-agent optimise`
 
-Tries twelve random combinations. Most break a limit.
+Searches for better designs. This short search found none: trial 1 is the unchanged Standard design and the only one that
+meets the limits. The other eleven are random combinations, and all of them fail.
 
-![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
+![The search leaderboard for the two-wheel robot: trials by cost and mass, four of them feasible, two of those marked as the best trade-offs](img/explore/search-trade-off.webp)
 
-*The page a longer search writes: 60 trials of the same example.*
+*From the page a longer search writes: 60 trials of the same example, 49 of them different. Four meet the limits.*
 
 <!-- run optimise: two_wheel show=2+3 -->
 ```bash
@@ -650,7 +652,7 @@ exit code 2
 
 ### `cad-agent agents`
 
-Links the skills into your agents. `--dry-run` only says what it would do.
+Links the skills and subagents into your agents. `--dry-run` only says what it would do.
 
 <!-- run agents: checkout show=4+0 -->
 ```bash
@@ -667,7 +669,7 @@ would link ~/.agents/skills/cad-pr-review
 
 ### `cad-agent update`
 
-Pulls the newest release. This checkout follows a folder instead of GitHub and is already current.
+Pulls the newest `main` and links the skills again. This checkout follows a folder instead of GitHub and is already current.
 
 <!-- run update: checkout show=2+0 -->
 ```bash

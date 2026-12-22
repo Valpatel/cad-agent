@@ -15,9 +15,11 @@ from __future__ import annotations
 import datetime
 import hashlib
 import json
+import multiprocessing
 import subprocess
 import sys
 import warnings
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -48,13 +50,29 @@ def run_case(name: str, mesh_mm: float, **more) -> Dict[str, Any]:
     return (F.clamp_study("M4", 6.0, PRELOAD, **kw) if name.startswith("clamp") else F.boss_study(INSERT, **kw))
 
 
+def _solved(name: str, mesh_mm: float) -> Dict[str, Any]:
+    """One mesh, without its study: what a child process hands back."""
+    from cadagent.simulation import insert_fea as F
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")                           # the singular corner's notes: recorded as `peak`
+        out = run_case(name, mesh_mm, map_mm=MAP_MM)
+    out["problems"] = F.problems(out)
+    return {k: v for k, v in out.items() if k not in ("study", "limiter_study")}
+
+
+def in_own_process(name: str, mesh_mm: float) -> Dict[str, Any]:
+    """The direct solver keeps its factors for as long as its process lives, gigabytes on the finest mesh."""
+    with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+        return pool.submit(_solved, name, mesh_mm).result()
+
+
 def _plain(v, digits=5):
     """JSON-ready: numpy to lists, floats to ``digits`` significant figures, nan to null."""
     import numpy as np
     if isinstance(v, np.ndarray):
         v = v.tolist()
     if isinstance(v, dict):
-        return {k: _plain(x, digits) for k, x in v.items() if k not in ("study", "limiter_study")}
+        return {k: _plain(x, digits) for k, x in v.items()}
     if isinstance(v, (list, tuple)):
         return [_plain(x, digits) for x in v]
     if isinstance(v, bool) or v is None or isinstance(v, (str, int)):
@@ -78,11 +96,8 @@ def solve() -> Dict[str, Any]:
     cases = {}
     for name in CASES:
         clamp = name.startswith("clamp")
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore")                       # the singular corner's notes: recorded as `peak`
-            lad = F.ladder(lambda h: run_case(name, h, map_mm=MAP_MM), CLAMP_MESHES if clamp else BOSS_MESHES)
+        lad = F.ladder(lambda h: in_own_process(name, h), CLAMP_MESHES if clamp else BOSS_MESHES)
         end = lad.pop("finest")
-        end["problems"] = F.problems(end)
         if "map" in end:                                          # three figures are plenty for a colour band
             end["map"] = _plain(end["map"], 3)
         mesher, material = end["mesh"].pop("mesher"), end.pop("material_data")

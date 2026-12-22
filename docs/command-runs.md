@@ -535,10 +535,6 @@ site cards: ~/two-wheel/exports/explore/designs.json (cad: site: designs:)
 Searches for better designs. This short search found none: trial 1 is the unchanged Standard design and the only one that
 meets the limits. The other eleven are random combinations, and all of them fail.
 
-![The search leaderboard for the two-wheel robot: trials by cost and mass, four of them feasible, two of those marked as the best trade-offs](img/explore/search-trade-off.webp)
-
-*From the page a longer search writes: 60 trials of the same example, 49 of them different. Four meet the limits.*
-
 <!-- run optimise: two_wheel show=2+3 -->
 ```bash
 cad-agent optimise --trials 12 --no-confirm
@@ -552,6 +548,10 @@ search (random): 12 new trial(s) in #.# s (12 evaluated, 0 repeats of earlier co
   front: trial 1: wheel_motor hub-165-36v · leg_actuator qdd-17nm · battery pack-10s-10ah · compute computer-small · length_mm 160
 leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 ```
+
+![The search leaderboard for the two-wheel robot: trials by cost and mass, four of them feasible, two of those marked as the best trade-offs](img/explore/search-trade-off.webp)
+
+*From the page a longer search writes: 60 trials of the same example, 49 of them different. Four meet the limits.*
 
 ## Circuit boards
 

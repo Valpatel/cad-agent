@@ -46,7 +46,7 @@ def test_parser_exposes_every_subcommand():
     assert set(sub.choices) == {"build", "export-3mf", "holes", "check", "report", "package", "serve", "site", "view", "slice", "prusa-view", "webkit",
                                 "pcb-check", "all", "mcmaster", "catalogue", "compare", "optimise", "dossier",
                                 "gates", "review-packet", "review-section", "agents", "update", "motion-trace", "release", "snapfit",
-                                "inserts", "bearings", "overhangs", "library", "init", "rules", "choose", "bambu-status"}
+                                "inserts", "bearings", "overhangs", "library", "init", "rules", "choose", "pitfalls", "bambu-status"}
     assert set(sub.choices) == set(SUBCOMMANDS)
     args = parser.parse_args(["build", "--project", "/p", "--from", "two", "--only", "two", "three"])
     assert (args.cad_command, args.project, args.from_step, args.only) == ("build", "/p", "two", ["two", "three"])
@@ -233,7 +233,7 @@ def test_slice_reports_a_part_without_a_print_time(tmp_path, monkeypatch, capsys
 # ----------------------------------------------------------------------------------------- cad-agent dossier (T2)
 
 def _dossier_project(root: Path) -> Path:
-    from tests.review.test_dossier_lint import make_project as make_dossier_project
+    from tests.review.dossier.test_dossier_lint import make_project as make_dossier_project
     return make_dossier_project(root)
 
 

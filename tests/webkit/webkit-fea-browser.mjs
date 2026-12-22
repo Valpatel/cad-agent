@@ -196,10 +196,37 @@ async function checkReadyBeforeFrame(browser, siteUrl, releaseBody) {
   }
 }
 
+// The design stress is 5 MPa; the only triangle shows 4, as when the peak is inside the material.
+const readsLow = structuredClone(fixture);
+readsLow.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([4]).buffer).toString('base64');
+
+// A lightly loaded part: the export rounds its design stress up to 0.001 MPa, past the triangle that shows it.
+const rounded = structuredClone(fixture);
+rounded.failure.design_stress_mpa = 1.153;
+rounded.surface.tri_von_mises.b64 = Buffer.from(new Float32Array([1.152592]).buffer).toString('base64');
+
+/** The viewer says that its surface reads low when no checked triangle shows the design stress, and only then. */
+async function checkSurfaceNote(browser, siteUrl) {
+  const page = await browser.newPage();
+  try {
+    for (const [file, low] of [['/fixture.json', false], ['/rounded-fixture.json', false], ['/low-fixture.json', true]]) {
+      await openFixture(page, siteUrl, file, () => {});
+      const panel = await page.locator('#panel').textContent();
+      assert.equal(await page.locator('.fea-reads-low').count(), low ? 1 : 0, file);
+      assert.equal(/highest stress on the surface\s*4\.0 MPa/.test(panel), low, file);
+      if (low) assert.ok(await page.locator('.fea-reads-low').isVisible());
+    }
+  } finally {
+    await page.close();
+  }
+}
+
 progress(null, 'starting fixture server');
 const heldBody = Promise.withResolvers();
 const site=await serveWebkit(new Map([
   ['/fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(fixture))],
+  ['/rounded-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(rounded))],
+  ['/low-fixture.json',(_req,res)=>res.writeHead(200,{'Content-Type':'application/json'}).end(JSON.stringify(readsLow))],
   ['/stalled-fixture.json', (_req, res) => {
     res.writeHead(200, { 'Content-Type': 'application/json' });
     res.write('{');
@@ -300,6 +327,9 @@ try{
   ]);
   cases.push({ stalledInitialization: 'an unfinished fixture body fails at the 30-second Node deadline' });
   cases.push({ deferredFrame: 'startup completes without frames, and a missing post-fit draw fails at the 30-second Node deadline' });
+  progress(null, 'checking the surface note');
+  await checkSurfaceNote(browser, site.url);
+  cases.push({ surfaceNote: 'shown when no checked triangle reaches the design stress, absent when one does' });
   progress(null, 'checking failed initialization');
   await checkFailedInitialization(browser, site.url);
   cases.push({ failedInitialization: 'actual missing fixture retained before screenshot error' });

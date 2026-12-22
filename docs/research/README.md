@@ -26,7 +26,7 @@ flowchart TD
 | Compliant mechanisms | [Survey](compliant-mechanisms.md) → [snap-fit method](../mechanical/compliant.md) |
 | Simulation | [Tools](simulation-tools.md), [FEA/process survey](fea-and-process-tools.md) → [toolkit](../toolkit.md) |
 | Sheet metal | [Survey](manufacturing/sheet-metal.md), [guides](manufacturing/sheet-metal-guides.md), [joining](manufacturing/sheet-metal-joining.md), [parts data](sheet-hardware.yaml) |
-| Review practice | [Design workflows](agent-workflow/design-workflows.md) and [data](design-workflows.json) → [pitfall checks](../practice/common-issues.md) |
+| Review practice | [Design workflows](agent-workflow/design-workflows.md) and [data](design-workflows.json) → [pitfall checks](../practice/common-issues.md), generated from the [pitfall catalogue](pitfalls.yaml) |
 | Supply chain | [Dated report](security-report.md), [machine report](security-report.json), [accepted findings](security-accepted.yaml); regenerate rather than hand-edit reports |
 | Benchmarks | [Gate timing script](bench/gate_timing.py); timings describe its selected cases and environment |
 

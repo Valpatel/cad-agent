@@ -52,6 +52,7 @@ import json
 import math
 import re
 import tempfile
+import textwrap
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple, Union
@@ -1194,8 +1195,8 @@ class Study:
         At an inside fillet or a hole the stress changes over the radius, not the wall: ``radius_mm`` is the smallest
         radius of the concave cylindrical faces within one element of the peak, and elements larger than it
         (MAX_ELEMENT_OVER_RADIUS) are flagged too. Convex ones (a rounded outside edge, a pin) do not count: bending
-        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read
-        the peak 6 to 17 % low (and on the R0.5 one at 4 mm, a 0.75 x finer mesh moved it only 2.3 %, so converge()
+        stress round them is linear in the distance from the neutral axis, which P2 elements carry. Measured on Gmsh 4.15
+        on a stepped bar's R0.5 and R1 inside fillets: elements 1.1 to 3 times the radius read the peak 6 to 17 % low (and on the R0.5 one at 4 mm, a 0.75 x finer mesh moved it only 2.3 %, so converge()
         alone passed it); elements under the radius read within 2 % of the converged value."""
         T = self._m.t.T
         free = ~self._touches_bc
@@ -1766,6 +1767,41 @@ class Study:
         free = ~self._touches_bc
         return float(self.vm_elem[free].max()) if free.any() else float(self.vm_elem.max())
 
+    def _surface_stress(self) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """(boundary triangles, the element behind each, the peak stress each shows), for render(), animate() and
+        export_viewer().
+
+        A triangle shows its own element's peak. An element can also touch the surface with only a corner or an edge,
+        so it has no triangle, and the design peak can sit in one: which elements do is up to the mesher. Its stress at
+        a surface node therefore shows on every triangle meeting there, where it is higher than theirs. That can read
+        high by one triangle round the node, never low. A triangle whose element touches a clamp or load patch keeps
+        that element's own peak, and those elements' artificial spikes count nowhere else."""
+        m = self._m
+        bf = m.boundary_facets()
+        tris, own = m.facets[:, bf].T, m.f2t[0, bf]
+        free = ~self._touches_bc
+        hidden = free.copy()
+        hidden[own] = False                            # the judged elements without a boundary triangle
+        node = np.zeros(m.p.shape[1])
+        np.maximum.at(node, m.t.T[hidden].ravel(), self.vm_corner[hidden].ravel())
+        vm, judged = self.vm_elem[own].copy(), free[own]
+        vm[judged] = np.maximum(vm[judged], node[tris[judged]].max(axis=1))
+        return tris, own, vm
+
+    def _surface_note(self) -> str:
+        """'' when a judged surface triangle shows the design stress, else a sentence saying that the surface reads low:
+        the peak is inside the material, or every triangle at it belongs to an element on a clamp or load patch."""
+        _, own, vm = self._surface_stress()
+        judged = ~self._touches_bc[own]
+        design = self._design_stress()
+        if not judged.any():
+            return 'The surface colours are not checked: every surface element touches a clamp or load patch.'
+        shown = float(vm[judged].max())
+        if shown >= design * (1 - 1e-6):
+            return ''
+        return (f'The surface colours read low: the highest checked triangle shows {shown:.4g} MPa and the design stress is '
+                f'{design:.4g} MPa, at a point inside the material or beside a clamp or load patch.')
+
     def overstressed_share(self, load_factor: float) -> float:
         """Share of the part's volume in elements whose peak stress is past the strength at `load_factor` times the
         design load. An upper bound on the overstressed volume (a whole element counts once its peak corner passes),
@@ -1779,12 +1815,18 @@ class Study:
                vmax: Optional[float] = None, field: Union[None, 'LayerCheck', Sequence[float]] = None):
         """Boundary of the deformed mesh coloured by von Mises stress, with the deformation exaggerated.
 
+        A triangle shows its element's peak, or a higher stress at one of its corners from an element that has no
+        triangle of its own. When no triangle shows the design stress (the peak is inside the material, or beside a
+        clamp or load patch), the default title says that the surface reads low.
+
         ``field`` colours it by a utilisation (stress over allowable) instead: a LayerCheck (its per-element
         ``utilisation``, over its judged elements), or one number per element (``lc.modes['shear']``, say, judged as
         the safety factor is). The colour bar then runs from 0 to the judged peak, or to 1 when the peak is past it;
         elements past 1, the allowable, are black, and elements not judged are grey, so a corner past the allowable
-        reads apart from a region past it. ``vmax`` sets the top of the scale; above 1, the band from 1 to ``vmax``
-        stays unused, since everything past 1 is black. A LayerCheck from another study's mesh raises ValueError.
+        reads apart from a region past it. A triangle shows its own element's number, so an element that touches the
+        surface with only a corner or an edge does not show; the title counts it. ``vmax`` sets the top of the scale;
+        above 1, the band from 1 to ``vmax`` stays unused, since everything past 1 is black. A LayerCheck from another
+        study's mesh raises ValueError.
 
         ``scale`` is the deformation's exaggeration. When it is None, it is chosen so the largest displacement shows
         as 6 % of the part's size; that differs between studies.
@@ -1803,16 +1845,12 @@ class Study:
         import matplotlib.pyplot as plt
         from mpl_toolkits.mplot3d.art3d import Poly3DCollection
 
-        m = self._m
-        bf = m.boundary_facets()
-        tris = m.facets[:, bf].T
-        elem = m.f2t[0, bf]
+        tris, elem, vm = self._surface_stress()
         size = float(np.ptp(self.points, axis=0).max())
         dmax = float(np.linalg.norm(self.disp, axis=0).max())
         if scale is None:
             scale = 0.06 * size / dmax if dmax > 0 else 1.0
         P = self.points + scale * self.disp.T
-        vm = self.vm_elem[elem]
         fixed = vmax is not None
         if fixed and not (math.isfinite(vmax) and vmax > 0):
             raise ValueError(f'vmax must be a positive number of MPa, not {vmax!r}')
@@ -1851,7 +1889,8 @@ class Study:
                          label=(f'von Mises stress (MPa), fixed scale 0-{vmax:g}; this design {own:.3g}' if fixed
                                 else 'von Mises stress (MPa)'))
             title = title or (f"{self.name}: {res.get('material', '')}, SF {res.get('safety_factor')}, "
-                              f"max {res.get('max_displacement_mm')} mm (deformation ×{scale:.0f})")
+                              f"max {res.get('max_displacement_mm')} mm (deformation ×{scale:.0f})"
+                              + ''.join('\n' + ln for ln in textwrap.wrap(self._surface_note(), 100)))
         else:
             vol, uj = self._element_volumes()[judged], u_el[judged]
             past = uj > 1.0
@@ -1897,20 +1936,16 @@ class Study:
                 ramp += [k1] * (fps // 2)
         ramp += [lam_end] * fps
 
-        m = self._m
-        bf = m.boundary_facets()
-        tris = m.facets[:, bf].T
-        elem = m.f2t[0, bf]
+        tris, elem, vm = self._surface_stress()
         size = float(np.ptp(self.points, axis=0).max())
         dmax = float(np.linalg.norm(self.disp, axis=0).max())
         if scale is None:                               # at the last frame the deformation shows as ~8 % of the part
             scale = 0.08 * size / (dmax * lam_end) if dmax > 0 else 1.0
-        # stress over strength at the design load, per boundary face; elements touching a clamp or a load patch carry
+        # stress over strength at the design load, per boundary triangle; elements touching a clamp or a load patch carry
         # artificial spikes that the safety factor leaves out: capped at the design stress (never hotter than the
         # reported peak) and kept out of the black "past the strength" test
-        vm = np.where(self._touches_bc, np.minimum(self.vm_elem, self._design_stress()), self.vm_elem)
-        ratio = vm[elem] / strength
         support_tri = self._touches_bc[elem]
+        ratio = np.where(support_tri, np.minimum(vm, self._design_stress()), vm) / strength
         vol = self._element_volumes()
         free = ~self._touches_bc
         bc_nodes = set(np.unique(np.concatenate([self.face_tris[t].ravel() for t in self._held()])).tolist()) if self.fixed else set()
@@ -1943,6 +1978,9 @@ class Study:
         line2 = fig.text(0.02, 0.905, '', fontsize=10)
         fig.text(0.02, 0.02, f'Linear elastic; deformation exaggerated x{scale:.0f}; grey = held; pink arrows = loads. '
                              'It shows where and at what load the part fails first, not how it breaks after.', fontsize=8, color='#555')
+
+        if self._surface_note():
+            fig.text(0.02, 0.045, self._surface_note(), fontsize=8, color='#b00020')
 
         def draw(k):
             lam = ramp[k]
@@ -1982,10 +2020,13 @@ class Study:
         arrays for the per-vertex displacement (mm, at the design load); the per-vertex von Mises stress (MPa), which
         is the highest corner stress of the elements meeting at the vertex, the same no-averaging convention as the
         safety factor; the volume-weighted average of those corners as `von_mises_smoothed` (shown as "smoothed": far
-        below the peak means the mesh is coarse for that gradient); each triangle's element peak stress; per-vertex
-        flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element touches a
-        clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
-        capped at the design stress and left out of the failure test, and their share is reported.
+        below the peak means the mesh is coarse for that gradient); each triangle's peak stress (its own element's, or a
+        higher one at one of its corners from an element that touches the surface with only a corner or an edge);
+        per-vertex flags (1 held, 2 loaded, 4 only support elements meet here) and per-triangle flags (1 its element
+        touches a clamp or load patch). Support elements carry artificial spikes that the safety factor leaves out: they are
+        capped at the design stress and left out of the failure test, and their share is reported. When no other triangle
+        shows the design stress (the peak is inside the material, or beside a patch), `assumptions` says that the
+        surface reads low, and so does the viewer.
 
         Also the material, the result, the loads (arrows for forces, an axis for torques), the overstressed volume as
         an exact step curve over the load factor (the volume of the elements whose peak is past the strength: an
@@ -2012,7 +2053,6 @@ class Study:
         # capped at the design stress, so they never read hotter than the reported peak, and kept out of the failure test
         corner = self.vm_corner.copy()
         corner[touches] = np.minimum(corner[touches], vm_design)
-        elem = corner.max(axis=1)
         vol = self._element_volumes()
         n = len(P)
         # per node: the highest corner stress of the elements meeting there (no averaging, like the safety factor);
@@ -2032,7 +2072,8 @@ class Study:
         # the boundary surface, wound so the normals point out of the material
         bf = m.boundary_facets()
         tri = m.facets[:, bf].T.copy()
-        own = m.f2t[0, bf]
+        _, own, tri_vm = self._surface_stress()         # the same triangles, in the same order
+        tri_vm = np.where(touches[own], np.minimum(tri_vm, vm_design), tri_vm)
         opp = T[own].sum(axis=1) - tri.sum(axis=1)     # the owning tet's fourth vertex
         nrm = np.cross(P[tri[:, 1]] - P[tri[:, 0]], P[tri[:, 2]] - P[tri[:, 0]])
         flip = np.einsum('ij,ij->i', nrm, P[opp] - P[tri[:, 0]]) > 0
@@ -2147,7 +2188,7 @@ class Study:
                 'displacement': arr(self.disp[:, verts].T, np.float32),
                 'von_mises': arr(node_vm[verts], np.float32),
                 'von_mises_smoothed': arr(node_smooth[verts], np.float32),
-                'tri_von_mises': arr(elem[own], np.float32),
+                'tri_von_mises': arr(tri_vm, np.float32),
                 'flags': arr(flags[verts], np.uint8),
                 'tri_flags': arr(tri_flags, np.uint8),
             },
@@ -2174,7 +2215,8 @@ class Study:
                             'buckling. Elements touching the clamp and load patches are left out of the failure test and '
                             'capped at the design stress (their spikes are artefacts of the idealised supports). Stresses '
                             'are element corner peaks, as the safety factor uses; the overstressed volume counts whole '
-                            'elements (an upper bound). The section cut shows the surface skin, not the stress inside.'),
+                            'elements (an upper bound). The section cut shows the surface skin, not the stress inside. '
+                            + self._surface_note()).strip(),
         }
         path = Path(path)
         path.parent.mkdir(parents=True, exist_ok=True)

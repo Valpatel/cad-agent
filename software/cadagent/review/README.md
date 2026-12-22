@@ -84,6 +84,7 @@ flowchart TD
 | [`dossier/`](dossier/__init__.py) | The design dossier: requirements, sections, spec cards, interfaces, decisions, and its lint (`cad-agent dossier`) |
 | [`gates/`](gates/__init__.py) | Assembly integrity gates (access order, connectivity, containment, fasteners, motion, walls), each written as a verdict (`cad-agent gates`) |
 | `packet.py` | The section review packet: captioned renders with the measurements first (`cad-agent review-packet`) |
+| `pitfalls.py` | The pitfall catalogue (`docs/research/pitfalls.yaml`): coverage by check or review (`cad-agent pitfalls`), the list in each packet, and the tables of [common issues](../../../docs/practice/common-issues.md) (`python -m cadagent.review.pitfalls`) |
 | `references.py` | The reference registry (`docs/research/references.yaml`, #118): look up a cited source by id or alias (`lookup`, `citation`), and `check()` that every id the code cites resolves, every entry is well formed and no source is copied (`python -m cadagent.review.references --check`) |
 | `evidence.py` | Shared integrity screen for source-bound CAD and PCB records: content hashes and whether a record is current, the platform a hash was made on (`hash_platform`, `record_hash_platform`), and a platform-stable `geometry_identity` |
 

@@ -1,0 +1,666 @@
+# The CAD pitfall catalogue: the mistakes that recur in CAD designs, and what catches each one (Valpatel/cad-agent#97).
+#
+# The tables of docs/practice/common-issues.md are generated from this file: edit here, then run
+# `python -m cadagent.review.pitfalls` (`--check` only compares). `cad-agent pitfalls` reports the coverage, and each
+# review packet lists what its gates did not measure. The reader is software/cadagent/review/pitfalls.py;
+# tests/review/test_pitfalls.py checks that every check, test and lesson named here exists.
+#
+# checks: the automatic checks a pitfall may name
+#   id       unique, kebab-case
+#   name     what people call it
+#   runs     all      `cad-agent all` always runs it
+#            gates    `cad-agent gates` (and `all`) runs it, once the project declares what it needs (`needs`)
+#            command  only its own `command` runs it
+#            call     only a project script that calls it with its numbers
+#   outcome  fail     it gives a fail verdict
+#            flag     it lists what it found and never fails: a person or a project check must act on it
+#   api      the function that decides
+#   gate     the integrity gate's name, when it is one
+#   needs    what it needs before it says anything
+#   tests    tests that plant the defect and require the check to report it; [] when there is none (a known gap)
+#
+# pitfalls: one row of the page each, in page order
+#   id        unique, kebab-case; it never changes. The page's anchor comes from `title`: a new title breaks links
+#   title     the issue; `detail` follows it when present
+#   symptom   how it shows up
+#   category  a key of `categories`
+#   process   the process it belongs to, or `any`
+#   severity  high    a part or assembly that cannot be used, or a pass or claim that is false
+#             medium  rework, a weak joint, or time lost
+#             low     no effect on the part
+#             (our judgement, for sorting; no source ranks these)
+#   check     a list of check ids, or `review` when nothing automatic catches it
+#   caught    with checks: what they catch
+#   review    what a person still has to look at. A pitfall with checks and no `review` is caught by them alone,
+#             within each check's stated limits
+#   lessons   [{title, file}] from the repo root, or [] when no lesson records it
+version: 1
+
+categories:
+  geometry: Geometry and modelling
+  making: Features that print or bend badly
+  sources: Bought parts, sources and assumptions
+  assembly: Fasteners and assembly
+  cables: Cable routes
+  printed-joints: Printed load-bearing parts
+  evidence: Evidence, simulation and release
+
+checks:
+  - id: holes
+    name: Holes clear
+    runs: all
+    command: holes
+    outcome: fail
+    api: cadagent.mechanical.holes.check_shape
+    needs: "each part's STEP in exports/"
+    tests:
+      - tests/mechanical/test_holes.py::test_rib_added_after_the_holes_is_found
+      - tests/mechanical/test_holes.py::test_rib_in_a_countersink_is_found
+      - tests/mechanical/test_holes.py::test_a_rib_wider_than_most_of_the_counterbore_is_still_caught
+  - id: printed-parts
+    name: Printed parts rows
+    runs: all
+    command: check
+    outcome: fail
+    api: cadagent.publish.report.parts_feature
+    needs: the valid, solid-count and watertight results the build records for each part
+    tests:
+      - tests/publish/test_report.py::test_bad_parts_fail_with_the_reason
+  - id: evidence-hashes
+    name: Hash-bound results
+    runs: all
+    command: check
+    outcome: fail
+    api: cadagent.review.evidence.hashes_are_current
+    needs: the hashes of its inputs in each result
+    tests:
+      - tests/publish/test_report.py::test_report_rejects_changed_source_and_artifact
+      - tests/publish/test_report.py::test_exported_stl_replacement_and_restoration_through_check_cli
+  - id: wall
+    name: Wall gate
+    runs: gates
+    command: gates
+    gate: wall
+    outcome: fail
+    api: cadagent.review.gates.wall.wall_gate
+    needs: a minimum wall (wall_mm) for the part
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[thin_wall]
+      - tests/review/test_gate_wall.py::test_a_0_8_mm_rib_is_found_with_a_witness_on_the_rib
+  - id: connectivity
+    name: Connectivity gate
+    runs: gates
+    command: gates
+    gate: connectivity
+    outcome: fail
+    api: cadagent.review.gates.connectivity.connectivity_gate
+    needs: the geometry record, with the grounded parts and interfaces declared
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[bracket_floats]
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[bracket_hovers]
+  - id: containment
+    name: Containment gate
+    runs: gates
+    command: gates
+    gate: containment
+    outcome: fail
+    api: cadagent.review.gates.containment.containment_gate
+    needs: the cavity and what it contains
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[ball_through_wall]
+  - id: fasteners
+    name: Fastener gate
+    runs: gates
+    command: gates
+    gate: fasteners
+    outcome: fail
+    api: cadagent.review.gates.fasteners.fastener_gate
+    needs: each fastener placed with what it clamps and threads into; its tool, for the tool's reach
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[screw_too_long]
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[screw_too_short]
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[gusset_over_screw]
+  - id: motion
+    name: Motion gate
+    runs: gates
+    command: gates
+    gate: motion
+    outcome: fail
+    api: cadagent.review.gates.motion.motion_gate
+    needs: each joint with its axis and range
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[flap_hits_frame]
+  - id: assembly
+    name: Assembly-access gate
+    runs: gates
+    command: gates
+    gate: assembly
+    outcome: fail
+    api: cadagent.review.gates.assembly.assembly_gate
+    needs: the assembly steps with their directions
+    tests:
+      - tests/review/test_gate_bench.py::test_seeded_defect_is_caught_by_its_gate[lid_before_board]
+      - tests/review/test_gate_assembly.py::test_a_part_that_overlaps_a_present_part_at_its_seat_fails_unless_intended
+      - tests/review/test_gate_assembly.py::test_bench_gusset_seed_blocks_the_hex_key_at_the_screws_step
+  - id: overhangs
+    name: Overhang screen
+    runs: command
+    command: overhangs
+    outcome: flag
+    api: cadagent.geometry.overhang_regions
+    needs: each part's STL in print orientation
+    tests:
+      - tests/geometry/test_overhang_regions.py::test_overhangs_command_writes_the_screen
+      - tests/geometry/test_overhang_regions.py::test_regions_are_grouped_sorted_and_located
+  - id: clearance
+    name: Clearance check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.clearance.sweep
+    needs: the placed solids at each pose
+    tests:
+      - tests/mechanical/test_clearance.py::test_sweep_reports_each_pose_and_fails_on_one_collision
+      - tests/mechanical/test_clearance.py::test_real_boxes_overlapping_touching_and_apart
+  - id: connector-ports
+    name: Connector check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.connectors.check_ports
+    needs: the mating plug of each port, and its panel
+    tests:
+      - tests/mechanical/test_connectors.py::test_derived_window_passes_and_bbox_window_fails_in_3d
+  - id: cable-bend
+    name: Cable bend check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.connectors.cable_bend
+    needs: "the cable's diameter and minimum bend radius, and the parts near it"
+    tests:
+      - tests/mechanical/test_connectors.py::test_check_ports_runs_the_cable_bend_and_fails_a_port_whose_cable_cannot_turn
+      - tests/mechanical/test_connectors.py::test_a_part_the_cable_axis_runs_into_is_named
+  - id: sheet-bends
+    name: Sheet-metal bend check
+    runs: call
+    outcome: fail
+    api: cadagent.manufacturing.sheet_metal.check_bends
+    needs: the material, thickness, flanges and reliefs as numbers
+    tests:
+      - tests/manufacturing/test_sheet_metal.py::test_check_bends_relief_width_generic_and_shop
+      - tests/manufacturing/test_sheet_metal.py::test_check_bends_relief_depth_from_the_row_or_the_rules
+      - tests/manufacturing/test_sheet_metal.py::test_check_bends_flange_angle_box_and_channel
+  - id: feature-to-bend
+    name: Hole-to-bend check
+    runs: call
+    outcome: fail
+    api: cadagent.manufacturing.sheet_metal.feature_to_bend
+    needs: "the material, thickness and the distance from the hole's edge to the bend"
+    tests:
+      - tests/manufacturing/test_sheet_metal.py::test_feature_to_bend_by_datum
+  - id: pin-eye
+    name: Pin eye check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.printed_joints.pin_eye
+    needs: "the load, the eye's sizes and its build direction"
+    tests:
+      - tests/mechanical/test_printed_joints.py::test_planted_overload_fails_and_the_bushing_fixes_bearing_but_costs_edge
+  - id: root-peel
+    name: Root peel check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.printed_joints.root_peel
+    needs: "the side load, its height and the root's section"
+    tests:
+      - tests/mechanical/test_printed_joints.py::test_planted_side_load_peels_an_upright_boss_off_its_root
+      - tests/mechanical/test_printed_joints.py::test_planted_slack_rod_leaves_the_seam_opening
+  - id: thread-locking
+    name: Thread locking check
+    runs: call
+    outcome: fail
+    api: cadagent.mechanical.printed_joints.thread_locking
+    needs: what the thread is in, the locking element and the side load
+    tests:
+      - tests/mechanical/test_printed_joints.py::test_threadlocker_on_a_printed_thread_fails
+      - tests/mechanical/test_printed_joints.py::test_spring_washers_and_no_locking_warn_under_vibration
+  - id: cfd-settled
+    name: CFD settled and balanced
+    runs: call
+    outcome: flag
+    api: cadagent.simulation.cfd.read_results
+    needs: a finished OpenFOAM case written by cadagent.simulation.cfd
+    tests:
+      - tests/simulation/test_cfd_fan_faces.py::test_an_outlet_whose_temperature_still_drifts_by_1_5_c_is_not_steady
+      - tests/simulation/test_cfd_fan_faces.py::test_a_result_that_does_not_conserve_energy_is_flagged
+
+pitfalls:
+  # ---- Geometry and modelling
+  - id: feature-refills-holes
+    title: A feature added after the holes refills them
+    detail: >-
+      a rib, boss, skirt or gusset unioned after the screw holes, counterbores, countersinks or insert bores were cut
+    symptom: >-
+      The part is a valid watertight solid and every fit, strength and slice check passes, but a screw head will not
+      seat and an insert will not go in. Found on a printed lid: stiffening ribs ran into the four socket-head
+      counterbores
+    category: geometry
+    process: any
+    severity: high
+    check: [holes]
+    caught: >-
+      `cad-agent holes` (the "Holes clear" rows, run by `all`): every cylindrical hole and countersink cone in each
+      part's STEP is probed for material inside. Fix the build order so every hole is cut last, after all the added
+      features
+    review: >-
+      the known misses, in a section view: a hole capped at one end reads as blind, a counterbore blocked right across
+      with a hole cut through the block reads as a ledge (listed in the result), and a hole at least half covered from
+      one side over its full depth reads as a slot end
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+  - id: rib-ends-on-air
+    title: "A rib or boss ends on air: it was placed over a vent slot or an opening cut later"
+    symptom: >-
+      It looks attached in a render, but FEA puts the peak stress at the joint. A rib that is fully detached prints as
+      a loose piece
+    category: geometry
+    process: any
+    severity: medium
+    check: [printed-parts]
+    caught: The "Printed parts" rows (one solid) catch a rib that is fully detached, and no other
+    review: a section view at each rib end, and FEA for loaded parts
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+  - id: coplanar-unions
+    title: Coplanar or flush unions
+    symptom: >-
+      Faces that only touch leave seams: two solids, a non-manifold edge, or an open STL
+    category: geometry
+    process: any
+    severity: medium
+    check: [printed-parts]
+    caught: The "Printed parts" rows (single solid, watertight). Overlap joined features by 1–2 mm
+    lessons: []
+  - id: parts-collide
+    title: Parts collide, or a clearance was checked against a bounding box
+    symptom: It fits in the CAD assembly only because something was approximated or left out
+    category: geometry
+    process: any
+    severity: high
+    check: [assembly, motion, clearance]
+    caught: >-
+      The assembly-access gate fails a part that shares volume with one already fitted, for each declared step; the
+      motion gate fails a moving part that hits another; the project's clearance step (`cadagent.mechanical.clearance`)
+      covers the poses it is given. The connectivity gate only warns of a contact nobody declared, unless
+      `strict_interfaces` is set
+    review: >-
+      what is approximated or not drawn, and every hit: classify false positives explicitly
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: text-not-fused
+    title: Engraved or embossed text not fused before cutting
+    symptom: Floating islands; an open mesh
+    category: geometry
+    process: any
+    severity: medium
+    check: [printed-parts]
+    caught: The "Printed parts" rows (single solid, watertight)
+    lessons:
+      - {title: enclosure features, file: docs/lessons/mechanical/enclosure-features.md}
+  - id: siblings-left-unfixed
+    title: One weak feature fixed, its siblings left as they were
+    symptom: The same failure on the other three corners
+    category: geometry
+    process: any
+    severity: medium
+    check: review
+    review: survey all similar features when one is found
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+
+  # ---- Features that print or bend badly
+  - id: thin-walls
+    title: Walls or ribs too thin to print or carry load
+    symptom: Weak parts; gaps in the slicer preview
+    category: making
+    process: any
+    severity: medium
+    check: [wall]
+    caught: The wall gate (`gates`), for each part that declares its minimum wall
+    review: >-
+      FEA for loaded parts, since the gate measures thickness and not strength. A part with no declared wall is not
+      measured; in a dossier the lint's `wall-undeclared` lists it
+    lessons:
+      - {title: simulation, file: docs/lessons/simulation/simulation-and-material.md}
+  - id: unsupported-overhangs
+    title: Overhangs and unsupported bridges in the print orientation
+    symptom: Sagging or failed prints
+    category: making
+    process: fdm
+    severity: medium
+    check: [overhangs]
+    caught: >-
+      `cad-agent overhangs` lists each downward region flatter than 45° (`cadagent.geometry.downward_area` gives the
+      total). It is a screen: it never fails a part, lists bridges that print fine, and `all` does not run it
+    review: >-
+      the slicer preview; find each "long bridging" warning in the G-code: many are internal bridges over sparse infill
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+      - {title: printing without supports, file: docs/lessons/mechanical/printing-without-supports.md}
+  - id: sheet-bend-features
+    title: A sheet-metal flange, bend relief or hole too small or too near the bend
+    symptom: The flange cannot be held in the brake, the corner tears, or the hole pulls out of round
+    category: making
+    process: sheet-metal
+    severity: high
+    check: [sheet-bends, feature-to-bend]
+    caught: >-
+      `check_bends` and `feature_to_bend` in `cadagent.manufacturing.sheet_metal`
+      ([sheet-metal rules](../research/manufacturing/sheet-metal.md)): each flange, relief and hole-to-bend distance
+      against the cited rules and the shop's table, pass, warn or fail
+    review: >-
+      that every bend and hole was given to them: they judge the numbers a script passes, and nothing measures these in
+      the model
+    lessons: []
+  - id: slender-columns
+    title: Slender columns or insert bosses not tied into a wall
+    symptom: They crack or wobble when the screw is driven
+    category: making
+    process: any
+    severity: medium
+    check: review
+    review: every boss and column has a load path; FEA
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+
+  # ---- Bought parts, sources and assumptions
+  - id: wrong-bought-part
+    title: The wrong bought part
+    detail: a similar model, a guessed size, another revision
+    symptom: A printed lid 15 mm too short for the cooler that was actually fitted
+    category: sources
+    process: any
+    severity: high
+    check: review
+    review: >-
+      identify the exact part (vendor, part number, datasheet, photos) before sizing anything around it; record it
+    lessons:
+      - {title: simulation, file: docs/lessons/simulation/simulation-and-material.md}
+  - id: photo-orientation
+    title: A photo read in the wrong orientation, or a flow direction assumed
+    symptom: Features on the wrong side; a CFD with the fan blowing the wrong way
+    category: sources
+    process: any
+    severity: high
+    check: review
+    review: >-
+      record the user's observations (measurements, "the fan blows up") with the date, and check assumptions against
+      them
+    lessons:
+      - {title: verify from source, file: docs/lessons/process/verify-from-source.md}
+  - id: connector-window
+    title: Connector windows sized from a bounding box or the board connector, not the mating plug
+    symptom: The cable's overmould does not fit
+    category: sources
+    process: any
+    severity: high
+    check: [connector-ports]
+    caught: >-
+      `check_ports()` in `cadagent.mechanical.connectors`: windows from the modelled mating plug, plus a sweep check
+    review: the plug's sizes against the cable you will use, and that every port was given to the check
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+      - {title: cables, file: docs/lessons/wiring/cables-connectors-and-routing.md}
+  - id: vendor-model-as-data
+    title: A vendor model used as if it were measured data
+    symptom: Hidden errors in mounting holes or heights
+    category: sources
+    process: any
+    severity: medium
+    check: review
+    review: say which bodies are proxies
+    lessons:
+      - {title: verify from source, file: docs/lessons/process/verify-from-source.md}
+  - id: vendor-files-redistributed
+    title: Vendor files committed or redistributed
+    symptom: A licence problem; a leak that cannot be undone
+    category: sources
+    process: any
+    severity: high
+    check: review
+    review: the package and release include lists; fetch references with a script
+    lessons:
+      - {title: agent workflow, file: docs/practice/agent-workflow.md}
+
+  # ---- Fasteners and assembly
+  - id: screw-length
+    title: Screw length from the wrong datum, or too little thread engagement
+    symptom: Strips, or bottoms out
+    category: assembly
+    process: any
+    severity: high
+    check: [fasteners]
+    caught: >-
+      The fastener gate measures the stack, the engagement and the room under the tip in the model, for each declared
+      screw
+    review: >-
+      screws that nobody declared; print a coupon, since the gate treats threads as envelopes and says nothing of
+      pull-out
+    lessons:
+      - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
+  - id: no-tool-access
+    title: No tool access at the step where a fastener goes in
+    symptom: It cannot be assembled in the documented order
+    category: assembly
+    process: any
+    severity: high
+    check: [assembly, fasteners]
+    caught: >-
+      The assembly-access and fastener gates sweep each declared tool to its screw at the step that drives it
+    review: screws that nobody declared, the assembly-step renders, and room for a hand
+    lessons:
+      - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
+  - id: part-floats
+    title: A part that touches nothing, or hovers off the part it should sit on
+    symptom: The assembly render looks right, but nothing holds the part
+    category: assembly
+    process: any
+    severity: high
+    check: [connectivity]
+    caught: >-
+      The connectivity gate: every part must reach a grounded part, and every declared interface must touch or be
+      within its clearance
+    review: >-
+      interfaces that are not declared: a part that touches one neighbour passes although it hovers off the seat nobody
+      declared
+    lessons: []
+  - id: moving-part-collides
+    title: A moving part that hits something inside its range
+    symptom: It is clear in the pose that was drawn, and jams partway
+    category: assembly
+    process: any
+    severity: high
+    check: [motion, clearance]
+    caught: >-
+      The motion gate samples each declared joint over its range; `cadagent.mechanical.clearance.sweep` does the same
+      for the poses a project gives it
+    review: joints and parts that are not declared, and contact shorter than the step between two samples
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: contents-through-wall
+    title: Contents drawn through the wall of their container
+    symptom: Balls, batteries or boards that sit partly outside the cavity in the model, so they will not fit
+    category: assembly
+    process: any
+    severity: high
+    check: [containment]
+    caught: >-
+      The containment gate: each declared item must lie inside its container's cavity, in the right count
+    review: contents that nobody declared
+    lessons: []
+  - id: inserts-without-coupon
+    title: Inserts, countersinks or D-holes sized without a test print
+    symptom: Loose inserts; bulkheads that turn
+    category: assembly
+    process: fdm
+    severity: medium
+    check: review
+    review: coupons printed before the big parts (`fit_coupons` makes them for round holes)
+    lessons:
+      - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
+  - id: cable-bend-radius
+    title: Cable routes at an impossible bend radius
+    symptom: >-
+      The plug fits, but its cable has no room to turn: it kinks at the boot, or presses on a wall, a shelf or the next
+      plug
+    category: cables
+    process: any
+    severity: medium
+    check: [cable-bend]
+    caught: >-
+      [`cable_bend`](../toolkit.md#the-cable-behind-the-plug) in `cadagent.mechanical.connectors`, run by
+      `check_ports()` for every mate with a `cable` (its diameter and the data sheet's minimum bend radius): the cable
+      leaves the boot along the mating axis and turns at that radius each way across it; pass, warn or fail, with the
+      clearance and the direction that works
+    review: the rest of the route, past the first bend behind the plug
+    lessons:
+      - {title: cables, file: docs/lessons/wiring/cables-connectors-and-routing.md}
+  - id: tie-anchor-in-path
+    title: Tie anchors in a cable's path
+    symptom: A cable that cannot pass, or is pinched under an anchor
+    category: cables
+    process: any
+    severity: medium
+    check: [cable-bend]
+    caught: Only an anchor behind a plug, when it is given to `cable_bend` as an obstacle
+    review: the rest of the route. Put anchors beside it, against a wall
+    lessons:
+      - {title: cables, file: docs/lessons/wiring/cables-connectors-and-routing.md}
+
+  # ---- Printed load-bearing parts
+  - id: pin-in-bare-eye
+    title: A pin bears on a bare printed eye, too near its end, or with the eye printed on its side
+    symptom: >-
+      The hole wears or creeps oval and the joint goes slack; the end tears out or splits along a layer through the hole
+    category: printed-joints
+    process: fdm
+    severity: high
+    check: [pin-eye]
+    caught: >-
+      `pin_eye`: bearing, shear-out and net tension resolved on the layers, the failure mode from e/D and w/D (bearing
+      first from 3 and 6 in PLA, 4.5 and 9 in ABS), the pin's tilt from the build direction, a pin turning in plastic;
+      with and without a metal bushing
+    review: that every loaded eye was given to it, with its real load; wear and creep are not computed
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+  - id: upright-boss-side-load
+    title: A boss or rib built upright and loaded from the side
+    symptom: It snaps off at its root along a layer line, often after many load cycles
+    category: printed-joints
+    process: fdm
+    severity: high
+    check: [root-peel]
+    caught: >-
+      `root_peel`: the root's bending stress across the layers, and the preload a through-bolt (threaded rod and nuts)
+      must keep to hold the seam closed without crushing the boss
+    review: that every side-loaded boss was given to it, with its real load
+    lessons:
+      - {title: mechanical rules, file: docs/lessons/mechanical/design-rules.md}
+  - id: screw-backs-out
+    title: A screw in a vibrating printed joint, held by friction, a spring washer or threadlocker
+    symptom: It backs out; threadlocker stress-cracks the plastic round it
+    category: printed-joints
+    process: fdm
+    severity: medium
+    check: [thread-locking]
+    caught: >-
+      `thread_locking`: transverse slip against friction on the kept preload (Junker), the locking element against the
+      thread it is in, preload held by plastic
+    review: that every screw that sees vibration was given to it
+    lessons:
+      - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
+  - id: holes-at-nominal-size
+    title: Pin, bushing, bearing and insert holes drawn at nominal size
+    symptom: The pin will not go in or the bearing falls out, found on the finished part
+    category: printed-joints
+    process: fdm
+    severity: medium
+    check: review
+    review: >-
+      print the coupons `fit_coupons` makes: one per fit, holes swept round nominal + allowance + the process profile's
+      undersize, and a measurement sheet; the hole that fits sets the part's size. Nothing compares the part's holes
+      with it
+    lessons:
+      - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
+
+  # ---- Evidence, simulation and release
+  - id: stale-evidence
+    title: "Stale evidence: reports, renders or results from before the last change"
+    symptom: A pass for geometry that no longer exists
+    category: evidence
+    process: any
+    severity: high
+    check: [evidence-hashes]
+    caught: >-
+      Results that record the hashes of their inputs (slice report, hole check, gates, CI parameter check) fail when an
+      input changes
+    review: >-
+      renders and results that record no hash; rerun `cad-agent all` after every geometry change
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: exports-change-bytes
+    title: Exports that change bytes on every rebuild
+    symptom: The slice report, hole check or fit review goes stale with no geometry change; noisy diffs
+    category: evidence
+    process: any
+    severity: low
+    check: review
+    review: >-
+      `git diff` after a rebuild with no change. The toolkit's writers prevent it, but nothing checks that a project uses
+      them: the reproducible 3MF writer; `cadagent.geometry.export_step` for part and assembly STEP (fixed header date
+      or `SOURCE_DATE_EPOCH`, product named after the file, no uuids); review zips and report pages dated by
+      `SOURCE_DATE_EPOCH` or the last commit ([reproducible outputs](../toolkit.md#reproducible-outputs))
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: simulation-not-converged
+    title: A simulation trusted before it converged, balanced and was calibrated
+    symptom: Confident but wrong temperatures or stresses
+    category: evidence
+    process: any
+    severity: high
+    check: [cfd-settled]
+    caught: >-
+      For an OpenFOAM case, `cadagent.simulation.cfd.read_results` says whether it is steady and its energy balance
+      closes; a project check must read that and fail on it
+    review: >-
+      calibration, mesh dependence, every FEA result, and inputs that match the design (fan axis and position)
+    lessons:
+      - {title: simulation, file: docs/lessons/simulation/simulation-and-material.md}
+  - id: savings-on-cad-volume
+    title: Material savings judged on CAD volume
+    symptom: The slicer disagrees by tens of percent
+    category: evidence
+    process: fdm
+    severity: medium
+    check: review
+    review: compare the grams from `cad-agent slice` before and after; no check compares them
+    lessons:
+      - {title: simulation, file: docs/lessons/simulation/simulation-and-material.md}
+  - id: render-not-looked-at
+    title: A render or report published without being looked at
+    symptom: Wrong colours, clipped views, a stale picture
+    category: evidence
+    process: any
+    severity: medium
+    check: review
+    review: open every image before it is shown
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}
+  - id: overclaiming
+    title: Claims stronger than the evidence
+    symptom: '"No re-breathing", "fits", "strong enough" from a model only'
+    category: evidence
+    process: any
+    severity: high
+    check: review
+    review: every claim names its evidence and its limits; nothing physical is claimed without a print
+    lessons:
+      - {title: verification, file: docs/lessons/review/verification-and-evidence.md}

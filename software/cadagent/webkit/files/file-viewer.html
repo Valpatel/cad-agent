@@ -44,7 +44,7 @@
     }catch{/* Invalid source URLs are explained by the viewer when it starts. */}
     try{
       const {createFileViewer}=await import('./file-viewer.js');
-      window.__fileViewer=createFileViewer(host,{file:new URLSearchParams(location.search).get('file'),back:new URLSearchParams(location.search).get('back'),theme});
+      window.__fileViewer=createFileViewer(host,{file:new URLSearchParams(location.search).get('file'),back:new URLSearchParams(location.search).get('back'),evidence:new URLSearchParams(location.search).get('evidence')==='1',theme});
       if(!explicitTheme){
         themeButton.removeAttribute('style');window.__fileViewer.root.querySelector('.file-nav').append(themeButton);
         const update=()=>{const next=sharedTheme();document.documentElement.dataset.fileTheme=next.mode;window.__fileViewer.setTheme(next);};

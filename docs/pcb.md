@@ -104,6 +104,29 @@ to the order; linked calculators and other capability pages were not read.
 </details>
 
 <details>
+<summary>Worked example: a pad centre inside the board, its copper outside</summary>
+
+Take an outer-layer pad 0.800 mm wide, measured square to a straight routed edge,
+with its centre 0.177 mm inside that edge. A check of pad centres accepts it.
+
+1. **Copper boundary first.** Half the width is 0.400 mm, so the copper crosses the
+   edge by 0.400 - 0.177 = 0.223 mm. Moving the pad 0.223 mm inward only brings its
+   copper level with the edge.
+2. **Then the process clearance.** The 0.250 mm outer routed row above needs a further
+   0.250 mm: 0.223 + 0.250 = 0.473 mm inward in total. The centre is then 0.650 mm
+   inside.
+
+This is one pad on one axis; it ignores rotation, curved edges, neighbouring copper and
+tolerances. The pad numbers come from a reader's report (#960), not a board we measured.
+For the actual check, put the confirmed supplier limits in KiCad and run DRC on the real
+board outline. The board setting is one copper-to-edge clearance for all layers, so use the
+strictest limit there, or write a [custom rule](https://docs.kicad.org/9.0/en/pcbnew/pcbnew.html#custom-design-rules)
+with an `edge_clearance` constraint for each layer. After any shift, run DRC again: the move
+can break other clearances.
+
+</details>
+
+<details>
 <summary>Reproduce selected rows and reject a missing scope</summary>
 
 This deliberately small example reproduces only the selected source observations.

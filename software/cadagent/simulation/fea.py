@@ -1478,7 +1478,8 @@ class Study:
                 applied.append({'kind': 'torque', 'nm': t / 1000.0, 'axis': a.tolist(), 'point_mm': ld.torque[0].tolist(),
                                 'about_centroid_mm': [round(float(v), 3) for v in c], 'area_mm2': round(area, 1)})
 
-        u = self._solve(K, f, D, ib, set_u)
+        # a set displacement g: solve K v = f - K g with v zero on the held faces, and add g back
+        u = self._solve(K, f, D, ib) if set_u is None else set_u + self._solve(K, f - K @ set_u, D, ib)
         self._held_force = np.zeros(K.shape[0])          # what holds or moves the faces pushes on the part with, N
         self._held_force[D] = (K @ u - f)[D]
         self._m, self._ib, self._u = m, ib, u
@@ -1610,8 +1611,8 @@ class Study:
             k = min(4 * k, len(T))
         return out
 
-    def _solve(self, K, f, D, ib, x=None):
-        """``x``: the displacement set on the held degrees of freedom D (None: zero). PARDISO (pypardiso, multithreaded) when installed: about 20 times faster than SciPy's SuperLU on these
+    def _solve(self, K, f, D, ib):
+        """PARDISO (pypardiso, multithreaded) when installed: about 20 times faster than SciPy's SuperLU on these
         problems; else SuperLU for small problems and multigrid-preconditioned CG for big ones."""
         from skfem import condense, solve
         try:
@@ -1619,13 +1620,13 @@ class Study:
         except ImportError:
             pypardiso = None
         if pypardiso is not None:
-            A, b, x, I = condense(K, f, x=x, D=D)
+            A, b, x, I = condense(K, f, D=D)
             x = x.copy()
             x[I] = pypardiso.spsolve(A.tocsr(), b)
             return x
         if K.shape[0] > 60000:
-            return self._solve_iterative(K, f, D, self._rigid_modes(ib), x)
-        return solve(*condense(K, f, x=x, D=D))
+            return self._solve_iterative(K, f, D, self._rigid_modes(ib))
+        return solve(*condense(K, f, D=D))
 
     @staticmethod
     def _rigid_modes(ib):
@@ -1643,10 +1644,10 @@ class Study:
         return B
 
     @staticmethod
-    def _solve_iterative(K, f, D, B=None, x=None):
+    def _solve_iterative(K, f, D, B=None):
         import scipy.sparse.linalg as spla
         from skfem import condense
-        A, b, x, I = condense(K, f, x=x, D=D)
+        A, b, x, I = condense(K, f, D=D)
         try:
             import pyamg
             M = pyamg.smoothed_aggregation_solver(A.tocsr(), B=None if B is None else B[I], max_coarse=500).aspreconditioner(cycle='V')

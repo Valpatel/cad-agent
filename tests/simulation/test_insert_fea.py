@@ -43,7 +43,7 @@ def sleeve(F):
     ri, ro, L = 3.0, 6.0, 8.0
     bore = in_box((-ri - .01, -ri - .01, -.01), (ri + .01, ri + .01, L + .01))
     outer = lambda f: f.kind == "Cylinder" and not bore(f)
-    st = Study(cq.Workplane("XY").circle(ro).circle(ri).extrude(L), MATERIALS["pla"], mesh_mm=1.2)
+    st = Study(cq.Workplane("XY").circle(ro).circle(ri).extrude(L), MATERIALS["pla"], mesh_mm=0.8)
     st.fix(outer).move(bore, turn_rad=1e-3)
     st.solve()
     return st, bore, outer, ri, ro, L
@@ -56,14 +56,14 @@ def test_a_turned_sleeve_matches_exact_elasticity(sleeve):
     G = st.material.E_mpa / (2 * (1 + st.material.nu))
     torque = 4 * math.pi * G * L * 1e-3 * ri ** 2 * ro ** 2 / (ro ** 2 - ri ** 2) / 1000       # N m
     got = st.reaction(bore)
-    assert got["moment_nm"][2] == pytest.approx(torque, rel=0.03)              # the sleeve's facets, not the solver
+    assert got["moment_nm"][2] == pytest.approx(torque, rel=0.015)             # the sleeve's facets, not the solver
     assert st.reaction(outer)["moment_nm"][2] == pytest.approx(-got["moment_nm"][2], rel=1e-6)
     assert np.allclose(got["force_n"], 0, atol=1e-2 * torque * 1000 / ro)
     assert st.result["moves"][0]["moment_nm"] == pytest.approx(got["moment_nm"])
     # the shear at a point: tau = T / (2 pi r^2 L), the same along the sleeve
     r = 4.4
     sig = st.stress_at([(r, 0.1, L / 2)])[0]
-    assert abs(sig[0, 1]) == pytest.approx(torque * 1000 / (2 * math.pi * r ** 2 * L), rel=0.05)
+    assert abs(sig[0, 1]) == pytest.approx(torque * 1000 / (2 * math.pi * r ** 2 * L), rel=0.02)
 
 
 def test_stress_at_reads_the_corners_and_nothing_outside(sleeve):

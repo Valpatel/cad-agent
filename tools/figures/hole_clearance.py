@@ -6,7 +6,8 @@
 
 * ``software/cadagent/webkit/calculators/hole-clearance-data.js``: the plate, the rib, the three screws and the check's
   own settings (``cadagent.mechanical.holes``), which ``<cad-hole-clearance>`` draws and computes from.
-* ``tests/fixtures/hole-clearance.json``: for each sampled part, its solid's volume and the row `cad-agent holes` puts
+* ``tests/fixtures/hole-clearance.json``: for each sampled part, its solid's volume, the volume of it inside the
+  clearance hole and inside the head space (all of it: the check's probe is smaller), and the row `cad-agent holes` puts
   in the report. Each part is built in CadQuery, exported to STEP and checked the way a project's parts are.
   ``tests/webkit/webkit-hole-clearance.test.mjs`` holds the port to the same rows and volumes.
 
@@ -42,6 +43,12 @@ SCREWS = {"M3": "M3-0.5", "M4": "M4-0.7", "M5": "M5-0.8"}
 # hole and centred; and overlaps shallower and deeper than each countersink.
 OFFSETS = (0.0, 2.0, 3.0, 4.5, 6.5)
 OVERLAPS = (0.5, 1.5, 2.5)
+# Where the check's row does not tell the whole story, which the demo has to say: a rib that leaves a countersink too
+# little wall to count as a hole (the only slider position that does), and slivers the check lets pass.
+NOT_TOLD = tuple({"order": "before", "seat": seat, "screw": screw, "offset": offset, "overlap": overlap}
+                 for seat, screw, offset, overlaps in (("countersink", "M3", 1.75, (1.5, 1.75, 2.0, 2.25, 2.5)),
+                                                       ("counterbore", "M4", 5.25, (2.5,)), ("counterbore", "M5", 6.0, (2.5,)))
+                 for overlap in overlaps)
 
 
 def _table(name: str) -> dict:
@@ -65,6 +72,19 @@ def screws() -> dict:
             "countersink": {"head": csk, "diameter": wide, "depth": round((wide - hole) / 2, 3)},     # 90 degrees
         }
     return out
+
+
+def openings(state: dict, table: dict) -> list:
+    """The clearance hole and the head space as solids, up to the plate's top face."""
+    import cadquery as cq
+
+    screw, up = table[state["screw"]], cq.Vector(0, 0, 1)
+    head, r = screw[state["seat"]], screw["hole"] / 2
+    floor = PLATE["thickness"] - head["depth"]
+    at = cq.Vector(0, 0, floor)
+    return [cq.Solid.makeCylinder(r, floor, cq.Vector(0, 0, 0), up),
+            cq.Solid.makeCone(r, head["diameter"] / 2, head["depth"], at, up) if state["seat"] == "countersink"
+            else cq.Solid.makeCylinder(head["diameter"] / 2, head["depth"], at, up)]
 
 
 def part(state: dict, table: dict):
@@ -93,7 +113,7 @@ def part(state: dict, table: dict):
 def sampled() -> list:
     return [{"order": order, "seat": seat, "screw": screw, "offset": offset, "overlap": overlap}
             for order in ("before", "after") for seat in ("countersink", "counterbore") for screw in SCREWS
-            for offset in OFFSETS for overlap in (OVERLAPS if order == "before" else OVERLAPS[1:2])]
+            for offset in OFFSETS for overlap in (OVERLAPS if order == "before" else OVERLAPS[1:2])] + list(NOT_TOLD)
 
 
 def rows(states: list, table: dict) -> list:
@@ -104,10 +124,11 @@ def rows(states: list, table: dict) -> list:
         root = Path(tmp)
         (root / "exports").mkdir()
         (root / "cad-agent.yaml").write_text("cad:\n  name: demo\n  title: Demo\n")
-        volumes = {}
+        volumes, inside = {}, []
         for i, state in enumerate(states):
             solid = part(state, table)
             volumes[f"p{i}"] = solid.Volume()
+            inside.append([round(solid.intersect(o).Volume(), 3) + 0.0 for o in openings(state, table)])
             cq.exporters.export(cq.Workplane(solid), str(root / f"exports/p{i}.step"))
         (root / "exports/geometry-checks.json").write_text(json.dumps({name: {"cad_valid": True} for name in volumes}))
         project = load_project(root)
@@ -119,7 +140,7 @@ def rows(states: list, table: dict) -> list:
             if "error" in row or row["ledges"] or row["excepted"]:
                 raise ValueError(f"{state}: {row}")
             shown = checks[project.part_label(f"p{i}")]
-            out.append({"state": state, "volume_mm3": round(volumes[f"p{i}"], 2), "pass": row["pass"],
+            out.append({"state": state, "volume_mm3": round(volumes[f"p{i}"], 2), "inside_mm3": inside[i], "pass": row["pass"],
                         "message": shown["message"], "holes": row["holes"], "cones": row["cones"],
                         "findings": [{k: f[k] for k in ("label", "from_mm", "to_mm", "intrusion_mm3", "intrusion_centre_mm")}
                                      for f in row["findings"]]})

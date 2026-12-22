@@ -7,8 +7,8 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { checkHoles, meshes, wallSpan } from '../../software/cadagent/webkit/calculators/hole-clearance-model.js';
-import { readState, summary, drawSection, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
-import { SCREWS } from '../../software/cadagent/webkit/calculators/hole-clearance-data.js';
+import { readState, summary, words, drawSection, drawStill, DEFAULTS, CONTROLS, PALETTES } from '../../software/cadagent/webkit/calculators/hole-clearance.js';
+import { SCREWS, CHECK } from '../../software/cadagent/webkit/calculators/hole-clearance-data.js';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const { cases } = JSON.parse(readFileSync(path.join(root, 'tests/fixtures/hole-clearance.json'), 'utf8'));
@@ -24,16 +24,31 @@ test('the port gives the real check\'s row for every sampled part', () => {
       near(f.intrusion_mm3, want.findings[i].intrusion_mm3, 0.0015, `${at}: intrusion`);
       f.intrusion_centre_mm.forEach((v, k) => near(v, want.findings[i].intrusion_centre_mm[k], 0.0015, `${at}: centre`));
     });
+    // what the demo says is in each opening, against the real solid's own material there
+    got.openings.forEach((o, i) => near(o.volume, want.inside_mm3[i], 0.0015, `${at}: all the material in the ${o.name}`));
+  }
+  // the known miss is sampled: the real check counts no countersink there, whatever is in it
+  const lost = cases.filter(c => c.state.order === 'before' && c.state.seat === 'countersink' && c.cones === 0);
+  assert.ok(lost.some(c => c.pass) && lost.some(c => !c.pass), 'no part whose countersink the real check does not count');
+  for (const { state, inside_mm3 } of lost) {
+    assert.ok(inside_mm3[1] > 12);
+    assert.deepEqual(checkHoles(state).openings.map(o => o.counted), [true, false], JSON.stringify(state));
   }
 });
 
-/** Signed volume of a closed mesh; every directed edge must be met once by its opposite. */
-function volume({ positions: p, index }, what) {
-  const edges = new Map(), key = i => [0, 1, 2].map(k => p[3 * i + k].toFixed(4)).join();
+/** Signed volume of a mesh. */
+function signed({ positions: p, index }) {
   let six = 0;
   for (let t = 0; t < index.length; t += 3) {
-    const [a, b, c] = [index[t], index[t + 1], index[t + 2]].map(i => [...p.slice(3 * i, 3 * i + 3)]);
-    six += a[0] * (b[1] * c[2] - b[2] * c[1]) + a[1] * (b[2] * c[0] - b[0] * c[2]) + a[2] * (b[0] * c[1] - b[1] * c[0]);
+    const [a, b, c] = [3 * index[t], 3 * index[t + 1], 3 * index[t + 2]];
+    six += p[a] * (p[b + 1] * p[c + 2] - p[b + 2] * p[c + 1]) + p[a + 1] * (p[b + 2] * p[c] - p[b] * p[c + 2]) + p[a + 2] * (p[b] * p[c + 1] - p[b + 1] * p[c]);
+  }
+  return six / 6;
+}
+/** Signed volume of a closed mesh; every directed edge must be met once by its opposite. */
+function volume({ positions, index }, what) {
+  const p = positions, edges = new Map(), key = i => [0, 1, 2].map(k => p[3 * i + k].toFixed(4)).join();
+  for (let t = 0; t < index.length; t += 3) {
     const v = [0, 1, 2].map(k => key(index[t + k]));
     for (let k = 0; k < 3; k++) if (v[k] !== v[(k + 1) % 3]) {
       const e = `${v[k]}|${v[(k + 1) % 3]}`, back = `${v[(k + 1) % 3]}|${v[k]}`;
@@ -41,18 +56,18 @@ function volume({ positions: p, index }, what) {
     }
   }
   assert.equal([...edges.values()].filter(Boolean).length, 0, `${what}: the mesh is open`);
-  return six / 6;
+  return signed({ positions, index });
 }
 
 test('the meshes are closed and together hold the real solid\'s volume', () => {
-  for (const { state, volume_mm3, pass, findings } of cases) {
+  for (const { state, volume_mm3, inside_mm3 } of cases) {
     const parts = meshes(state), at = JSON.stringify(state);
     const inside = volume(parts.inside, `${at} inside`);
     near(volume(parts.plate, `${at} plate`) + volume(parts.rib, `${at} rib`) + inside, volume_mm3, 0.4, `${at}: volume`);
-    // the check probes 0.05 mm inside the wall, so a little less than the highlighted volume; a sliver passes
-    const probed = findings.reduce((sum, f) => sum + f.intrusion_mm3, 0);
-    assert.ok(pass ? inside < 0.5 : inside > probed && inside < probed * 1.3 + 1, `${at}: ${inside} highlighted, ${probed} in the row`);
-    assert.equal(inside > 0, !pass || checkHoles(state).nicked, `${at}: nothing is highlighted without a word about it`);
+    // the highlight is the real solid's material inside the hole, whatever the check makes of it
+    const real = inside_mm3[0] + inside_mm3[1];
+    near(inside, real, 0.03 + real * 0.005, `${at}: highlighted`);
+    assert.equal(inside > 0, real > 0, `${at}: highlighted without material, or material without a highlight`);
   }
 });
 
@@ -69,10 +84,49 @@ test('what the page says to try holds', () => {
   for (let offset = CONTROLS.offset.min; offset <= CONTROLS.offset.max; offset += CONTROLS.offset.step) assert.ok(at({ order: 'after', offset }).pass);
   assert.ok(at({ offset: 6 }).pass && !at({ offset: 6, screw: 'M5' }).pass);
   assert.deepEqual(at({ overlap: 2.5 }).findings.map(x => x.label), ['countersink D8.4 (90.0°)', 'D4.5 hole']);
-  assert.match(summary(DEFAULTS, at({})), /Rib added after the hole\. Holes clear: fail, 1 of 2 openings .* have material inside, 11\.95 mm³ in all\.$/);
-  // a rib that leaves the countersink too little wall: the check does not count it, and the demo says so
-  const lost = at({ screw: 'M3', offset: 2.5, overlap: 1.75 });
-  assert.equal(lost.missed, lost.cones === 0);
+  assert.match(summary(DEFAULTS, at({})), /Rib added after the hole\. Holes clear: fail, 1 of 2 openings .* have material inside, 11\.95 mm³ found\. The hole holds 13\.\d\d mm³/);
+  // the blind spot the page describes: the check passes a part with a rib in its countersink, and the demo says so
+  const lost = at({ screw: 'M3', offset: 1.75, overlap: 1.5 });
+  assert.ok(lost.pass && lost.cones === 0);
+  assert.equal(words(lost).kind, 'missed');
+  assert.equal(lost.openings[1].volume.toFixed(2), '12.75');
+});
+
+/** Every position of the controls. */
+function* everyState() {
+  const steps = c => Array.from({ length: Math.round((c.max - c.min) / c.step) + 1 }, (_, i) => c.min + i * c.step);
+  for (const order of ['before', 'after']) for (const seat of ['countersink', 'counterbore']) for (const screw of Object.keys(SCREWS))
+    for (const offset of steps(CONTROLS.offset)) for (const overlap of steps(CONTROLS.overlap)) yield { order, seat, screw, offset, overlap };
+}
+
+test('at every position of the controls, what the demo says is true of the shape it draws', () => {
+  const kinds = { missed: 0, fail: 0, sliver: 0, clear: 0 }, volumes = t => [...t.matchAll(/([\d.]+) mm³/g)].map(m => Number(m[1]));
+  for (const s of everyState()) {
+    const r = checkHoles(s), w = words(r), at = `${JSON.stringify(s)}: ${JSON.stringify(w)}`, said = summary(s, r), still = drawStill(s);
+    const real = signed(meshes(s).inside);                                      // the orange material, not the port's integral
+    kinds[w.kind]++;
+    // the demo's own sentences; the check's message is quoted as it is, so it is taken out of the summary
+    const own = [w.verdict, w.inside, w.where, w.fact, w.limit, w.still, said.replace(r.message, '')].join(' | ');
+    assert.ok(said.includes(r.message) && said.includes(w.fact), at);
+    assert.ok(still.includes(w.still) || s.order === 'after', at);
+    assert.equal(/data-part="inside" d="M/.test(drawSection(s)), real > 0, `${at}: the section's highlight`);
+    assert.doesNotMatch(own, /\b1 openings|\b(0|[2-9]) opening\b|undefined|NaN/, at);
+    assert.equal(w.kind === 'clear', real === 0, `${at}: ${real} mm³ inside`);
+    if (w.kind === 'clear') { assert.ok(r.pass && volumes(own).every(v => v === 0), at); continue; }
+    // something is inside: no sentence calls the hole empty or clear, or puts a zero to it, and one gives the real volume
+    assert.doesNotMatch(own.replaceAll('Holes clear:', '').replaceAll('is not empty', ''), /nothing|empty|clear(?!ance)|\b0\.00/i, at);
+    const close = v => Math.abs(v - real) <= 0.03 + real * 0.005, found = r.findings.reduce((sum, f) => sum + f.intrusion_mm3, 0);
+    assert.ok(found < real, `${at}: the check finds ${found} of ${real}`);
+    if (w.kind === 'missed') {
+      assert.ok([w.verdict, w.still].every(t => t.includes('countersink not counted')) && /known miss/.test(w.fact) && r.cones === 0, at);
+      assert.ok(close(volumes(w.where)[0]), at);
+      near(volumes(w.fact)[0], r.openings[1].volume, 0.005, at);
+    } else assert.ok(close(volumes(w.fact)[0]) && r.openings.every(o => o.counted), at);
+    // a figure the check gives is marked as the check's, and only a sliver is "0.05 or less"
+    assert.equal(w.inside, r.pass ? (w.kind === 'missed' ? 'Not measured' : `≤ ${CHECK.minVolume} mm³`) : `${found.toFixed(2)} mm³`, at);
+    if (w.kind === 'sliver') assert.ok(r.pass && close(volumes(w.where)[0]), at);
+  }
+  for (const [kind, n] of Object.entries(kinds)) assert.ok(n > 0, `no ${kind} state among the controls`);
 });
 
 test('attributes are read safely, and every corner of the controls draws', () => {

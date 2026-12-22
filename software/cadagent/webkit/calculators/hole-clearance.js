@@ -44,13 +44,33 @@ export function readState(get) {
   return s;
 }
 
+/** What the check finds inside, in all. Its probe is smaller than the hole, so this is less than what is there. */
 export const inside = r => `${r.inside.toFixed(2)} mm³`;
 /** A finding as the report's details print it. */
 export const finding = x => `${x.label} from ${point(x.from_mm)} to ${point(x.to_mm)}: ${x.intrusion_mm3} mm3 of material inside, centred at ${point(x.intrusion_centre_mm)}`;
-export function summary(s, r) {
-  return `Rib in a ${s.seat}: an ${s.screw} hole in a plate, with a ${RIB.width} mm rib ${s.offset} mm from its axis, overlapping the plate by ${s.overlap} mm. ` +
-    `${ORDERS[s.order]}. Holes clear: ${r.pass ? 'pass' : 'fail'}, ${r.message}${r.pass ? '' : `, ${inside(r)} in all`}.`;
+const mm3 = v => (v < 0.005 ? 'under 0.01 mm³' : `${v.toFixed(2)} mm³`);
+const LIMIT = 'It does not check room for the head or the tool above the plate.';
+/** Everything the demo says about a result in its own words, next to the check's row. The verdict and the row are the
+ * check's; these say what it did not count or let through, so that neither reads as an empty hole. `kind` is `missed`
+ * (an opening the check does not count holds material), `fail`, `sliver` (material, too little to fail) or `clear`. Only a miss
+ * leaves one opening counted, and its words give no count, so "openings" is always right. */
+export function words(r) {
+  const counted = `${r.holes + r.cones} openings`, all = r.openings.reduce((sum, o) => sum + o.volume, 0);
+  const lost = r.openings.find(o => !o.counted), found = r.openings.filter(o => o.found);
+  if (lost) return { kind: 'missed', verdict: `${lost.name} not counted`,
+    inside: r.pass ? 'Not measured' : inside(r), where: r.pass ? `${mm3(lost.volume)} is inside` : `of ${mm3(all)} inside`,
+    fact: `A known miss: the rib leaves the ${lost.name} under ${CHECK.minArc}° of wall, so the check does not count it as a hole and does not measure the ${mm3(lost.volume)} of the rib in it.`,
+    limit: '', still: `${r.pass ? 'PASS' : 'FAIL'}: ${lost.name} not counted` };
+  if (!r.pass) return { kind: 'fail', verdict: `${found.length} of ${counted}`, inside: inside(r), where: found.length > 1 ? `in the ${found[1].name} and hole` : `in the ${found[0].name}`,
+    fact: `The hole holds ${mm3(all)} of the rib. The check measures from ${CHECK.tolerance} mm inside its wall, so it finds less.`, limit: LIMIT, still: `FAIL: ${inside(r)} found` };
+  if (all > 0) return { kind: 'sliver', verdict: 'a sliver is let through', inside: `≤ ${CHECK.minVolume} mm³`, where: `of ${mm3(all)} inside`,
+    fact: `The hole is not empty: it holds ${mm3(all)} of the rib. The check measures from ${CHECK.tolerance} mm inside its wall, finds ${CHECK.minVolume} mm³ or less there and passes it.`,
+    limit: '', still: 'PASS: only a sliver inside' };
+  return { kind: 'clear', verdict: `${counted} clear`, inside: inside(r), where: 'nothing is inside', fact: 'Nothing is inside the hole.',
+    limit: `The check measures material inside the hole's own wall. ${LIMIT}`, still: 'PASS: hole clear' };
 }
+const outcome = (s, r) => `${ORDERS[s.order]}. Holes clear: ${r.pass ? 'pass' : 'fail'}, ${r.message}${r.pass ? '' : `, ${inside(r)} found`}. ${words(r).fact}`;
+export const summary = (s, r) => `Rib beside a screw hole: an ${s.screw} hole with a ${s.seat} in a plate, and a ${RIB.width} mm rib centred ${s.offset} mm from its axis, overlapping the plate by ${s.overlap} mm. ${outcome(s, r)}`;
 
 // ----------------------------------------------------------------------------- the section
 export const VIEW = Object.freeze({ width: 320, height: 300 });
@@ -94,12 +114,12 @@ export function drawSection(s, P = PALETTES.light, { size = 13, id = 'hc' } = {}
 /** The still: the state before and after, side by side, each with the check's result, as a standalone SVG. */
 export function drawStill(s, P = PALETTES.light) {
   const states = ['before', 'after'].map(order => ({ ...s, order })), rows = states.map(checkHoles);
-  const label = `${summary(states[0], rows[0])} ${ORDERS.after}. Holes clear: ${rows[1].pass ? 'pass' : 'fail'}, ${rows[1].message}.`;
+  const label = `${summary(states[0], rows[0])} ${outcome(states[1], rows[1])}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 300" width="640" height="300" role="img" aria-label="${esc(label)}"><title>${esc(label)}</title>` +
     `<rect width="640" height="300" fill="${P.back}"/><g font-family="Inter,system-ui,-apple-system,Segoe UI,sans-serif">` +
     states.map((state, i) => `<g transform="translate(${320 * i} 0)">${drawSection(state, P, { size: 17, id: `hc-still-${state.order}` })}` +
       `<text x="12" y="24" font-size="18" font-weight="700" fill="${P.ink}">${esc(ORDERS[state.order])}</text>` +
-      `<text x="12" y="48" font-size="17" font-weight="700" fill="${rows[i].pass ? P.ink : P.rust}">${rows[i].pass ? 'PASS: hole clear' : `FAIL: ${inside(rows[i])} inside`}</text></g>`).join('') +
+      `<text x="12" y="48" font-size="17" font-weight="700" fill="${rows[i].pass ? P.ink : P.rust}">${esc(words(rows[i]).still)}</text></g>`).join('') +
     `<path d="M320 12V288" stroke="${P.sage}"/></g></svg>`;
 }
 
@@ -165,12 +185,12 @@ export class CadHoleClearance extends Base {
 ${radios('order', 'Build order', [['before', `Before: ${ORDERS.before.toLowerCase()}`], ['after', `After: ${ORDERS.after.toLowerCase()}`]])}
 <div class="hc-readout">
 <p class="hc-tile" data-out="verdict-tile"><span class="hc-k">Holes clear</span><b data-out="verdict"></b><span data-out="verdict-note"></span></p>
-<p class="hc-tile"><span class="hc-k">Inside the hole</span><b data-out="inside"></b><span data-out="inside-note"></span></p>
+<p class="hc-tile"><span class="hc-k">Check finds</span><b data-out="inside"></b><span data-out="inside-note"></span></p>
 <p class="hc-tile"><span class="hc-k">Rib to head space</span><b data-out="gap"></b><span data-out="gap-note"></span></p></div>
+<p class="hc-note" data-out="note"></p>
 <div class="hc-controls">${slider('offset', CONTROLS.offset)}${slider('overlap', CONTROLS.overlap)}
 ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Object.keys(SCREWS).map(k => [k, k]))}</div>
 <div class="hc-row"><p data-out="message"></p><p data-out="findings"></p></div>
-<p class="hc-note" data-out="note"></p>
 <p class="hc-status" role="status" aria-live="polite"></p></div>`;
     this.section = this.querySelector('.hc-section');
     this.out = Object.fromEntries([...this.querySelectorAll('[data-out]')].map(n => [n.dataset.out, n]));
@@ -183,7 +203,7 @@ ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Objec
       explode: false, parts: PARTS, meshes: Object.values(meshes(this.state)) } });
     this.viewer.setAttribute('turn', '0');
     this.viewer.setAttribute('keyboard', '');
-    this.viewer.setAttribute('label', 'Plate, rib and the material inside the hole');
+    this.viewer.setAttribute('label', 'Plate and rib, with any material inside the hole in orange');
     this.section.after(this.viewer);
     this.viewer.ready.then(() => {
       const live = this.viewer.dataset.state === 'ready';
@@ -211,22 +231,22 @@ ${radios('seat', 'Head', Object.entries(SEATS))}${radios('screw', 'Screw', Objec
 
   // Only what the user does is announced, once the slider stops moving; the section's label carries the same summary.
   update({ announce = false } = {}) {
-    const s = this.state, r = this.result = checkHoles(s), g = geometry(s), gap = g.lo - g.R, set = (k, text) => { this.out[k].textContent = text; };
+    const s = this.state, r = this.result = checkHoles(s), g = geometry(s), gap = g.lo - g.R, say = words(r), set = (k, text) => { this.out[k].textContent = text; };
     for (const k of Object.keys(CONTROLS)) {
       set(k, `${s[k]} mm`);
-      this.querySelector(`input[name="${k}"]`).setAttribute('aria-valuetext', `${s[k]} millimetres`);
+      this.querySelector(`input[name="${k}"]`).setAttribute('aria-valuetext', `${s[k]} ${s[k] === 1 ? 'millimetre' : 'millimetres'}`);
     }
     set('verdict', r.pass ? 'PASS' : 'FAIL');
-    set('verdict-note', r.pass ? `${r.holes + r.cones} openings clear` : `${r.findings.length} of ${r.holes + r.cones} openings`);
+    set('verdict-note', say.verdict);
     this.out['verdict-tile'].dataset.verdict = r.pass ? 'pass' : 'fail';
-    set('inside', r.nicked && r.pass ? `≤ ${CHECK.minVolume} mm³` : inside(r));
-    set('inside-note', r.pass ? (r.nicked ? 'a sliver: too little to fail' : 'nothing') : r.findings.length > 1 ? `${s.seat} and hole` : r.missed ? 'in the clearance hole' : `in the ${s.seat}`);
+    this.dataset.result = say.kind;
+    set('inside', say.inside);
+    set('inside-note', say.where);
     set('gap', `${Math.abs(gap).toFixed(2)} mm`);
     set('gap-note', gap >= 0 ? 'clear of its edge' : s.order === 'after' ? 'over its edge, cut away' : 'over its edge');
     set('message', `Holes clear: ${r.message}`);
     set('findings', r.findings.map(finding).join('\n'));
-    set('note', r.missed ? `A known miss: this rib leaves the ${s.seat} under ${CHECK.minArc}° of wall, so the check does not count it as a hole or measure it.`
-      : 'The check measures material inside the hole\'s own wall. It does not check room for the head or the tool above the plate.');
+    set('note', `${say.fact} ${say.limit}`.trim());
     this.said = summary(s, r);
     this.paint();
     this.viewer?.setMeshes?.(Object.values(meshes(s)));

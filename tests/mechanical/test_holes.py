@@ -260,4 +260,4 @@ def test_the_browser_demo_shows_this_checks_rows():
     spec.loader.exec_module(demo)
     assert demo.main(["--check"]) == 0
     states = [json.dumps(s, sort_keys=True) for s in demo.sampled()]
-    assert len(set(states)) == len(states) == 120
+    assert len(set(states)) == len(states) == 127

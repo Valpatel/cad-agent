@@ -1,5 +1,6 @@
 /** The hole-clearance demo's 3D view on /docs/common-issues (#104): the shared viewer draws the part, the orange
- * material goes when the build order is fixed, the arrow keys turn it, and nothing moves by itself. Without WebGL and
+ * material goes when the build order is fixed, a pass that misses material says so next to the verdict and to a screen
+ * reader, the arrow keys turn it, and nothing moves by itself. Without WebGL and
  * without script the page still shows the part. The explorer checks in website-browser.mjs cover the rest. */
 import { navigate } from '../navigation.mjs';
 
@@ -63,6 +64,18 @@ export async function holeClearanceProblems(browser, base) {
       if (!await after.isChecked()) say('the arrow keys do not switch the build order');
       const left = await orange(demo);
       if (left) say(`with the hole cut last, ${left} orange pixels are left`);
+      // reached by keyboard: a part the check passes with the rib in its countersink (M3, 1.75 mm; the slider ends on it)
+      await demo.evaluate(d => { for (const [k, v] of Object.entries({ order: 'before', screw: 'M3', offset: '1', overlap: '1.5' })) d.setAttribute(k, v); });
+      const slider = page.getByRole('slider', { name: /^Rib, from the hole/ });
+      if (await slider.getAttribute('aria-valuetext') !== '1 millimetre') say(`1 mm is spoken as "${await slider.getAttribute('aria-valuetext')}"`);
+      await slider.focus();
+      for (let i = 0; i < 3; i++) await slider.press('ArrowRight');
+      const tiles = await demo.evaluate(d => ['verdict', 'verdict-note', 'inside', 'inside-note'].map(k => d.querySelector(`[data-out=${k}]`).textContent).join(' | '));
+      if (tiles !== 'PASS | countersink not counted | Not measured | 12.75 mm³ is inside') say(`the missed countersink reads "${tiles}"`);
+      if (await orange(demo) < 100) say('the missed material is not highlighted');
+      const heard = await page.waitForFunction(t => /known miss.*12\.75 mm³/.test(document.querySelector(`${t} .hc-status`).textContent), TAG, { timeout: 5000 }).then(() => true, () => false);
+      if (!heard) say('the status line does not say that the check missed the countersink');
+      if (!/known miss.*12\.75 mm³/.test(await demo.locator('.hc-section svg').getAttribute('aria-label'))) say('the section\'s label does not say that the check missed the countersink');
     } finally { await context.close(); }
   }
   return out;

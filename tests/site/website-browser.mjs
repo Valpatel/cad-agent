@@ -94,8 +94,9 @@ const EXPLORERS = [
     slider: { name: /^Rib, from the hole/, presses: 4, spoken: /millimetres/, verdict: 'FAIL', tile: ['gap', '1.70 mm'] },
     radio: { label: 'After: hole cut last', changes: 'verdict', check: (before, after) => before === 'FAIL' && after === 'PASS' },
     contrast: ['.hc-tile b', '.hc-note', '.hc-tile span:not(.hc-k)', '.hc-row p+p', ['[data-part=label-offset]', 'fill']],
-    shapes: [{ screw: 'M3', offset: '2', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '0', overlap: '2.5' },
-      { screw: 'M3', offset: '4.5', overlap: '0.5' }, {}] },
+    shapes: [{ screw: 'M3', offset: '1.75', overlap: '1.5' }, { screw: 'M3', offset: '1.75', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '6', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '0', overlap: '2.5' },
+      { screw: 'M3', offset: '4.5', overlap: '0.5' }, {}],
+    notes: [/known miss.* 12\.75 mm³/, /known miss.* 12\.75 mm³/, /not empty: it holds 0\.15 mm³/, /The hole holds/, /not empty/, /The hole holds 13\./] },
 ];
 
 const problems = [];

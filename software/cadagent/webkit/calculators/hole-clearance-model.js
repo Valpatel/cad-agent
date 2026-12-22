@@ -41,9 +41,9 @@ function chord(lo, hi, r) {
   const M = x => -2 / 3 * Math.max(0, r * r - x * x) ** 1.5;
   return [F(b) - F(a), M(b) - M(a)];
 }
-/** The rib's volume inside an opening shrunk by the tolerance, and that volume's centre. */
-function probe(g, o) {
-  const tol = CHECK.tolerance, slope = (o.r1 - o.r0) / (o.z1 - o.z0), inset = tol * Math.hypot(1, slope);
+/** The rib's volume inside an opening shrunk by `tol` (as the check shrinks its probe; 0: all of it), and its centre. */
+function probe(g, o, tol) {
+  const slope = (o.r1 - o.r0) / (o.z1 - o.z0), inset = tol * Math.hypot(1, slope);
   const from = Math.max(o.z0 + tol, g.base), to = o.z1 - tol;
   if (!(to > from)) return { volume: 0, centre: null };
   const radius = z => o.r0 + slope * (z - o.z0) - inset;
@@ -66,24 +66,29 @@ const decimal = x => (Number.isInteger(x) ? x.toFixed(1) : String(x));         /
 export const point = p => `[${p.map(decimal).join(', ')}]`;
 const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** The row `cad-agent holes` gives the state's part: pass, the report's message, the openings counted, the findings. */
+/** The row `cad-agent holes` gives the state's part: pass, the report's message, the openings counted, the findings.
+ *
+ * `openings` is the demo's own account of the clearance hole and the head space, which the check does not give:
+ * `volume` is all the material inside (the check's probe is smaller, so it finds less), `counted` is false where the
+ * check does not take the opening for a hole and so never measures it, `found` is what the check reports there. */
 export function checkHoles(state) {
-  const g = geometry(state), findings = [];
-  let nicked = false, missed = false;               // material too little to fail; an opening left too little wall to count
+  const g = geometry(state), findings = [], openings = [];
   const cone = state.seat === 'countersink', before = state.order === 'before';
   let holes = 0, cones = 0;
   for (const [i, o] of g.openings.entries()) {
-    const conical = cone && i === 1;
+    const conical = cone && i === 1, opening = { name: i ? state.seat : 'clearance hole', counted: true, found: 0, volume: before ? probe(g, o, 0).volume : 0 };
+    openings.push(opening);
     // Under the rib the wall is whole. A rib that reaches the opening's floor leaves only what lies beside it, which
     // reaches furthest round at one of the two ends.
-    if (before && g.base <= o.z0 && Math.max(...[o.r0, o.r1].map(r => wallSpan(g.lo, g.hi, r, false))) < CHECK.minArc) { missed = true; continue; }
+    if (before && g.base <= o.z0 && Math.max(...[o.r0, o.r1].map(r => wallSpan(g.lo, g.hi, r, false))) < CHECK.minArc) { opening.counted = false; continue; }
     if (conical) cones++; else holes++;
     if (!before) continue;                                                      // cut last: nothing is left inside
-    const { volume, centre } = probe(g, o);
-    if (volume <= CHECK.minVolume) { nicked ||= g.lo < o.r1 && g.base < o.z1; continue; }
+    const { volume, centre } = probe(g, o, CHECK.tolerance);
+    if (volume <= CHECK.minVolume) continue;
+    opening.found = round(volume);
     const size = decimal(round(2 * o.r1));
     findings.push({ label: conical ? `countersink D${size} (90.0°)` : `D${size} hole`, from_mm: [0, 0, round(o.z0)], to_mm: [0, 0, round(o.z1)],
-      intrusion_mm3: round(volume), intrusion_centre_mm: centre.map(v => round(v)) });
+      intrusion_mm3: opening.found, intrusion_centre_mm: centre.map(v => round(v)) });
   }
   // cut last, the cutter leaves its own wall in the rib: above a counterbore that is the same bore going up, above a
   // countersink a new one, counted when the rib wraps far enough round it
@@ -91,7 +96,7 @@ export function checkHoles(state) {
   findings.sort((a, b) => b.intrusion_mm3 - a.intrusion_mm3);
   const count = cones ? `${some(holes + cones, 'opening', 'openings')} (${some(holes, 'hole', 'holes')}, ${some(cones, 'cone', 'cones')}: countersinks, chamfers, drill points)`
     : `${holes} hole(s)`;
-  return { pass: !findings.length, holes, cones, findings, nicked, missed, inside: findings.reduce((sum, f) => sum + f.intrusion_mm3, 0),
+  return { pass: !findings.length, holes, cones, findings, openings, inside: findings.reduce((sum, f) => sum + f.intrusion_mm3, 0),
     message: findings.length ? `${findings.length} of ${count} have material inside` : `${count} clear` };
 }
 

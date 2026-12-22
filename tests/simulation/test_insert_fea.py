@@ -264,6 +264,15 @@ def test_the_washer_presses_with_the_plastic_s_share_only(clamps):
     assert clamps["flush"]["bearing_mpa"] < clamps["none"]["bearing_mpa"] / 2
 
 
+def test_the_mid_plate_squeeze_is_the_mean_over_the_washer_s_area(F, clamps):
+    out = clamps["none"]
+    e = np.linspace(out["case"]["hole_mm"] / 2, out["case"]["face_mm"] / 2, 41)
+    r = (e[1:] + e[:-1]) / 2
+    zz = np.nanmean(F.ring_stress(out["study"], r, out["case"]["thickness_mm"] / 2), axis=1)[:, 2, 2]
+    per_n = out["case"]["preload_n"] / -out["study"].result["moves"][0]["force_n"][2]
+    assert out["values"]["mid_plane_mpa"] == pytest.approx(-per_n * np.sum(zz * r) / np.sum(r), rel=0.005)
+
+
 def test_a_missing_limiter_is_caught(F, clamps):
     planted = copy.copy(clamps["none"])                              # solved without one, reported as if it were there
     planted["case"] = {**planted["case"], "limiter": LIMITER}

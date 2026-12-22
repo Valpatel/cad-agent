@@ -1988,15 +1988,18 @@ class Study:
         colours_low = not len(checked) or float(checked.max()) < vm_design * (1 - 1e-6)
         elements_low = bool(self._surface_note())
         reads_low = ['colours'] * colours_low + ['elements'] * elements_low
+        colours_note = '' if not colours_low or not len(checked) else (
+            f'The colours read low: the highest on a checked vertex is {checked.max():.4g} MPa and the design stress is '
+            f'{vm_design:.4g} MPa, at a point inside the material.')
         if elements_low:
-            low_note = self._surface_note(('The colours, the black mark' if colours_low else 'The black mark')
+            unchecked = bool(touches[own].all())       # no triangle to judge: only checked vertices, if any, can read low
+            together = colours_low and not (unchecked and colours_note)
+            low_note = self._surface_note(('The colours, the black mark' if together else 'The black mark')
                                           + ' and the element values')
-        elif colours_low:
-            low_note = (f'The colours read low: the highest on a checked vertex is {checked.max():.4g} MPa and the design '
-                        f'stress is {vm_design:.4g} MPa, at a point inside the material. The black mark and the element '
-                        'values show it.')
+            if colours_low and not together:
+                low_note += ' ' + colours_note
         else:
-            low_note = ''
+            low_note = colours_note and colours_note + ' The black mark and the element values show it.'
 
         nodes_of = lambda tags: np.unique(np.concatenate([self.face_tris[t].ravel() for t in tags])) if tags else np.zeros(0, int)
         held = nodes_of(self.fixed)

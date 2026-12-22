@@ -409,12 +409,36 @@ def test_the_viewer_says_what_misses_the_peak(tmp_path, place, low, words):
         def choose(nodes, surface, judged, owner):
             return nodes.index(node) if node in nodes and not owner else None
     peak = _plant_peak(st, choose)
+    st.vm_corner[st._touches_bc] = 10 * peak          # a clamp's spike is capped at the design stress: it must not count
     d, a = _viewer(st, tmp_path / 'low.json')
+    assert a['von_mises'][a['flags'] & 4 != 0].max() == pytest.approx(peak, rel=1e-5)
     shown = {'colours': a['von_mises'][a['flags'] & 4 == 0].max(), 'elements': a['tri_von_mises'][a['tri_flags'] == 0].max()}
     for what, value in shown.items():
         assert value < 0.99 * peak if what in low else value == pytest.approx(peak, rel=1e-5), what
     assert d['failure']['reads_low'] == low
     assert words in d['assumptions'] and f'{peak:.4g} MPa' in d['assumptions']
+
+
+def test_the_viewer_says_so_when_nothing_on_the_surface_is_checked(tmp_path):
+    """On a thin pad between two patches every surface element touches one: the case says that nothing is checked, not that
+    the peak is inside the material. With a peak inside, the colours at the checked vertices read low as well."""
+    pad = Study(cq.Workplane('XY').box(60, 30, 2), STEEL, mesh_mm=4.0, name='pad')
+    pad.fix(plane_at(2, -1.0)).force(plane_at(2, 1.0), (0, 0, -100.0))
+    pad.solve()
+    d, a = _viewer(pad, tmp_path / 'pad.json')
+    assert a['tri_flags'].all() and (a['flags'] & 4).all() and d['hot_spots'] == []
+    assert d['failure']['reads_low'] == ['colours', 'elements']
+    assert 'The colours, the black mark and the element values are not checked' in d['assumptions']
+    assert 'inside the material' not in d['assumptions'] and 'read low' not in d['assumptions']
+
+    st = _solved_beam(3.0)
+    peak = _plant_peak(st, _inside)
+    st._touches_bc = st._touches_bc.copy()
+    st._touches_bc[st._m.f2t[0, st._m.boundary_facets()]] = True
+    d, a = _viewer(st, tmp_path / 'covered.json')
+    assert a['tri_flags'].all() and a['von_mises'][a['flags'] & 4 == 0].max() < 0.99 * peak
+    assert 'The black mark and the element values are not checked' in d['assumptions']
+    assert 'The colours read low' in d['assumptions'] and 'show it' not in d['assumptions']
 
 
 def _inside(nodes, surface, judged, owner):

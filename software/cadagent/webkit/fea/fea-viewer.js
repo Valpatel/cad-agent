@@ -469,8 +469,8 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   if (res.mesh) rows.push(['mesh', `${fmt(res.mesh.tets, 0)} P2 tets, ${fmt(res.mesh.size_mm, 1)} mm`]);
   // the design peak can sit where no checked triangle or no checked vertex shows it; the triangles of cases exported
   // before #963 also miss peaks in elements that touch the surface with only a corner or an edge
-  let vertexMax = 0;
-  for (let i = 0; i < nv; i++) if (!(FL[i] & 4)) vertexMax = Math.max(vertexMax, VM[i]);
+  let vertexMax = 0, vertices = 0;
+  for (let i = 0; i < nv; i++) if (!(FL[i] & 4)) { vertexMax = Math.max(vertexMax, VM[i]); vertices++; }
   let shownMax = 0, checked = 0;
   for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
   // The export says so itself. An older case does not, and it rounds the design stress to 0.001 MPa and the triangles to
@@ -484,11 +484,14 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   if (coloursLow || elementsLow) {
     const low = document.createElement('p');
     low.className = 'fea-note fea-reads-low';
-    const what = !elementsLow ? 'The colours read low: the design stress is inside the material. The black mark and the element values show it.'
+    const unchecked = 'and the element values are not checked: every surface element touches a support patch.';
+    const what = !checked && !vertices ? `The colours, the black mark ${unchecked}`
+      : !checked ? `The black mark ${unchecked}${coloursLow ? ' The colours read low: the design stress is inside the material.' : ''}`
+      : !elementsLow ? 'The colours read low: the design stress is inside the material. The black mark and the element values show it.'
       : coloursLow ? 'The colours, the black mark and the element values read low: the design stress is inside the material.'
         : 'The black mark and the element values read low: the design stress is beside a support patch'
           + (said ? '.' : ', or an older cad-agent exported this case.');
-    low.textContent = `${what} Use the design stress and the hot spots.`;
+    low.textContent = `${what} Use the design stress${spotsData.length ? ' and the hot spots' : ''}.`;
     rsec.appendChild(low);
   }
 

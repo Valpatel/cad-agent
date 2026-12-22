@@ -196,6 +196,16 @@ async function checkReadyBeforeFrame(browser, siteUrl, releaseBody) {
   }
 }
 
+const bytes = values => ({ dtype: 'uint8', shape: [values.length], b64: Buffer.from(values).toString('base64') });
+
+/** The same case with these flags per vertex (4: only support elements meet there) and on its triangle (1: support). */
+function flagged(copy, vertices, triangle, hotSpots = copy.hot_spots) {
+  copy.surface.flags = bytes(vertices);
+  copy.surface.tri_flags = bytes([triangle]);
+  copy.hot_spots = hotSpots;
+  return copy;
+}
+
 /** The fixture with the highest checked vertex and triangle at these stresses (MPa), and these failure fields. */
 function stressed(vertex, triangle, failure = {}) {
   const copy = structuredClone(fixture);
@@ -208,12 +218,21 @@ function stressed(vertex, triangle, failure = {}) {
 const insideNote = 'The colours, the black mark and the element values read low: the design stress is inside the material.';
 const coloursNote = 'The colours read low: the design stress is inside the material. The black mark and the element values show it.';
 const besideNote = 'The black mark and the element values read low: the design stress is beside a support patch';
+const uncheckedNote = 'and the element values are not checked: every surface element touches a support patch.';
 // [case, the start of its note or null, the row with the highest element value or null]; the design stress is 5 MPa
 const surfaceCases = {
   '/shown-fixture.json': [stressed(5, 5, { reads_low: [] }), null, null],
   '/inside-fixture.json': [stressed(3, 4, { reads_low: ['colours', 'elements'] }), insideNote, '4.0'],
   '/beside-fixture.json': [stressed(5, 4, { reads_low: ['elements'] }), `${besideNote}.`, '4.0'],
   '/colours-fixture.json': [stressed(3, 5, { reads_low: ['colours'] }), coloursNote, null],
+  // a thin pad between two patches: nothing is checked, and it has no hot spots
+  '/unchecked-fixture.json': [flagged(stressed(5, 5, { reads_low: ['colours', 'elements'] }), [4, 4, 4], 1, []),
+    `The colours, the black mark ${uncheckedNote}`, 'none'],
+  '/old-unchecked-fixture.json': [flagged(stressed(5, 5), [4, 4, 4], 1, []), `The colours, the black mark ${uncheckedNote}`, 'none'],
+  '/covered-fixture.json': [flagged(stressed(3, 5, { reads_low: ['colours', 'elements'] }), [4, 4, 0], 1),
+    `The black mark ${uncheckedNote} The colours read low: the design stress is inside the material.`, 'none'],
+  // a clamp's vertex is capped at the design stress: it does not show the peak
+  '/old-clamped-fixture.json': [flagged(stressed(5, 4), [0, 0, 4], 0), insideNote, '4.0'],
   // older exports do not say what reads low
   '/old-fixture.json': [stressed(5, 4), `${besideNote}, or an older cad-agent exported this case.`, '4.0'],
   '/old-inside-fixture.json': [stressed(3, 4), insideNote, '4.0'],
@@ -227,16 +246,16 @@ const surfaceCases = {
 async function checkSurfaceNote(browser, siteUrl) {
   const page = await browser.newPage();
   try {
-    for (const [file, [, words, value]] of Object.entries(surfaceCases)) {
+    for (const [file, [data, words, value]] of Object.entries(surfaceCases)) {
       await openFixture(page, siteUrl, file, () => {});
       const panel = await page.locator('#panel').textContent();
       const note = page.locator('.fea-reads-low');
       assert.equal(await note.count(), words ? 1 : 0, file);
       if (words) {
         assert.ok(await note.isVisible(), file);
-        assert.equal(await note.textContent(), `${words} Use the design stress and the hot spots.`, file);
+        assert.equal(await note.textContent(), `${words} Use the design stress${data.hot_spots.length ? ' and the hot spots' : ''}.`, file);
       }
-      assert.equal(panel.match(/highest element value on the surface\s*([\d.]+) MPa/)?.[1] ?? null, value, file);
+      assert.equal(panel.match(/highest element value on the surface\s*(?:([\d.]+) MPa|(none) checked)/)?.slice(1).find(Boolean) ?? null, value, file);
     }
   } finally {
     await page.close();

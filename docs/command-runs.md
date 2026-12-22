@@ -149,7 +149,7 @@ Looks for material left inside a hole.
 
 ![A rib added after the holes were cut refills a screw's counterbore; the hole check finds the material and fails](img/motion/rib-in-counterbore.svg)
 
-*The mistake it looks for, drawn: a rib added late fills a counterbore.*
+*Illustration of the mistake it looks for: a rib added late fills a counterbore.*
 
 <!-- run holes: box -->
 ```bash
@@ -450,7 +450,7 @@ Compares where a renderer drew a moving part with where the CAD puts it. This re
 
 ![A shaft that yaws a housing and spins a rotor on it: renderer A draws every landmark on the CAD's reference and passes, renderer B spins the rotor about a pivot 48 mm off the shaft and fails](img/motion/motion-trace.svg)
 
-*The same check, drawn. The run below is renderer B.*
+*Illustration of the same check. The run below is renderer B.*
 
 <!-- run motion-trace: shaft show=3+19 -->
 ```bash

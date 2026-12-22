@@ -325,7 +325,9 @@ pitfalls:
     severity: medium
     check: [wall]
     caught: The wall gate (`gates`), for each part that declares its minimum wall
-    review: FEA for loaded parts, since the gate measures thickness and not strength
+    review: >-
+      FEA for loaded parts, since the gate measures thickness and not strength. A part with no declared wall is not
+      measured; in a dossier the lint's `wall-undeclared` lists it
     lessons:
       - {title: simulation, file: docs/lessons/simulation/simulation-and-material.md}
   - id: unsupported-overhangs
@@ -437,8 +439,11 @@ pitfalls:
     severity: high
     check: [fasteners]
     caught: >-
-      The fastener gate measures the stack, the engagement and the room under the tip in the model
-    review: print a coupon, since the gate treats threads as envelopes and says nothing of pull-out
+      The fastener gate measures the stack, the engagement and the room under the tip in the model, for each declared
+      screw
+    review: >-
+      screws that nobody declared; print a coupon, since the gate treats threads as envelopes and says nothing of
+      pull-out
     lessons:
       - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
   - id: no-tool-access
@@ -450,7 +455,7 @@ pitfalls:
     check: [assembly, fasteners]
     caught: >-
       The assembly-access and fastener gates sweep each declared tool to its screw at the step that drives it
-    review: the assembly-step renders, and room for a hand
+    review: screws that nobody declared, the assembly-step renders, and room for a hand
     lessons:
       - {title: fasteners, file: docs/lessons/mechanical/fasteners-and-assembly-access.md}
   - id: part-floats

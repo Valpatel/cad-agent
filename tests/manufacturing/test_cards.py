@@ -94,7 +94,7 @@ def test_the_insert_hole_card_says_when_how_strict_and_who():
                           "fdm-insert-hole-cad-offset-cnckitchen", "fdm-insert-hole-filler-spirol"}
     assert [ln["strictness"] for ln in c["lines"]][:2] == ["non-negotiable"] * 2, "non-negotiable rules come first"
     offset = by_id["fdm-insert-hole-cad-offset-cnckitchen"]
-    assert offset["numbers"] == "0.2-0.3 mm" and offset["confidence"] == "high"
+    assert offset["numbers"] == "0.2-0.3 mm" and offset["confidence"] == "medium"
     assert offset["instead"] == ["fdm-insert-hole-m3-nominal-cnckitchen"]
     assert "cadagent.mechanical.inserts.printed_hole" in offset["applied_by"]
     assert by_id["fdm-insert-blind-depth-cnckitchen"]["unstated"] == ["cost"], "no source states its cost: flagged"
@@ -445,6 +445,14 @@ def test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls():
                 failures.add(feature)
         return failures
 
+    # The guide's M2 rows as printed, the hole's +0.05 from the column header: (sheet, hole, distance to edge).
+    printed = {"mso4": ((0.3, None), (3.18, 3.18 + 0.05), (3, None)),
+               "msofs": ((0.2, 0.3), (3.5, 3.5 + 0.05), (2, None))}
+    for family, row in printed.items():
+        for feature, (low, high) in zip(("sheet", "hole", "edge"), row):
+            limit = profile.verified_rule(f"sm-pem-{family}-m2-{feature}").limit()
+            assert limit.min == pytest.approx(low) and limit.max == (high and pytest.approx(high)), (family, feature)
+
     shield = dict(sheet=(0.23, 0.27), hole=(3.51, 3.53), edge=(2.45, 2.55))
     assert rejected("mso4", shield) == {"sheet", "hole", "edge"}
     assert rejected("msofs", shield) == set()  # candidate geometry, still unqualified
@@ -550,6 +558,9 @@ def test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole():
     adjacent_ts4_upper = float(Decimal(".99") + Decimal(".025"))
     assert rejected_holes(adjacent_ts4_upper, 1.30) == {"base-hole"}, "the adjacent TS4 upper tolerance cannot govern TackSert"
     assert (get("edge").limit().min, get("boss").limit().min) == (1.18, 2.36)
+    assert get("engagement").limit().min == 0.8          # CE p.15: the engagement (DOE) is over 0.8 mm
+    # and the least blind hole is the engagement plus 0.25 mm: 1.5 mm pin through a 0.7 mm stack
+    assert get("blind-depth").limit(L=1.5, T=.7).min == pytest.approx(1.05)
     def screen(top, blind_depth_min):
         failures = set()
         for length, top_stack in itertools.product((get("length").limit().min, get("length").limit().max), top):

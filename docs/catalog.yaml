@@ -25,6 +25,12 @@
 #   without either gets a cover drawn from its call and real flags.
 #     still   with an animated figure that a demo naming this tool already shows: the moment the tool's cover shows
 #             (its result, where the demo shows the process); it must differ from the demo's
+#     confidence  required on every command (#143): how far to trust its answer inside its stated limits.
+#             level (high, medium, low, or unknown when nobody has assessed it), estimate (the level's: 0.9, 0.7, 0.4,
+#             null), sources (ids of docs/research/references.yaml), tests (tests/<file>.py::<test> that reproduce a
+#             source's example or a planted defect). An assessed command adds basis (why this level) and assessed (the
+#             date), and for high measured (the record of a physical result). A new command starts at unknown.
+#             `python -m cadagent.review.confidence` checks them, and that no level is above what its evidence allows
 #
 # Every figure is a cover once: the demos take theirs first, then the tools, then our pages (the main guides first);
 # a page whose figures are all taken gets a cover drawn from its outline.
@@ -187,27 +193,120 @@ demos:
     tools: [gates]
 
 tools:
-  snapfit: {page: docs/mechanical/compliant.md, figures: [docs/img/compliant/example-1.svg]}
+  snapfit:
+    page: docs/mechanical/compliant.md
+    figures: [docs/img/compliant/example-1.svg]
+    confidence:
+      level: medium
+      estimate: 0.7
+      sources: [covestro-snapfit]
+      tests:
+        - tests/mechanical/test_snapfit.py::test_example_I_tapered_rectangular_hook
+        - tests/mechanical/test_snapfit.py::test_example_II_ring_segment_hook
+        - tests/mechanical/test_snapfit.py::test_annular_example_lamp_cover
+        - tests/mechanical/test_snapfit.py::test_check_fails_over_strain_and_sharp_root_and_passes_good_design
+      basis: >-
+        One primary source, the resin maker's design guide, whose two hook examples and one annular example the tests
+        reproduce. They are moulded parts. No printed snap has been measured against the calculator, so it is not
+        high; a printed part also rests on the layer derating you give it.
+      assessed: 2026-12-21
   # inserts: where the screw's clamp goes, the first thing the joint check works out
-  inserts: {page: docs/mechanical/inserts.md, figures: [docs/img/inserts/clamp-paths.svg, docs/img/inserts/section.svg]}
+  inserts:
+    page: docs/mechanical/inserts.md
+    figures: [docs/img/inserts/clamp-paths.svg, docs/img/inserts/section.svg]
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
   # bearings: the life against load it rests on, then a knee checked
-  bearings: {page: docs/mechanical/bearings.md, figures: [docs/img/bearings/life-load.svg, docs/img/bearings/knee.svg]}
+  bearings:
+    page: docs/mechanical/bearings.md
+    figures: [docs/img/bearings/life-load.svg, docs/img/bearings/knee.svg]
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
   # holes, gates and optimise: the verdicts their demos build up to (the hole check's fail and pass, the module's
   # bench, fit and withdrawal results, the search's front).
-  holes: {page: docs/toolkit.md#holes-clear, figures: [docs/img/motion/rib-in-counterbore.svg], still: 0.8}
-  gates: {page: docs/practice/gates.md, figures: [docs/img/motion/module-insertion.svg], still: 0.85}
-  optimise: {page: docs/explore.md, figures: [docs/img/motion/search-front.svg], still: 0.9}
+  holes:
+    page: docs/toolkit.md#holes-clear
+    figures: [docs/img/motion/rib-in-counterbore.svg]
+    still: 0.8
+    confidence:
+      level: low
+      estimate: 0.4
+      sources: []
+      tests:
+        - tests/mechanical/test_holes.py::test_rib_added_after_the_holes_is_found
+        - tests/mechanical/test_holes.py::test_holes_cut_last_pass
+        - tests/mechanical/test_holes.py::test_rib_in_a_countersink_is_found
+        - tests/mechanical/test_holes.py::test_countersink_cut_last_passes
+        - tests/mechanical/test_holes.py::test_ledges_are_reported_and_known_misses_are_recorded
+      basis: >-
+        Our own method, tested only on our own planted defects: it finds a rib in a counterbore or a countersink and
+        passes holes cut last. No outside source or independent set of parts backs it, and it has known misses (a
+        hole capped at one end reads as a blind hole).
+      assessed: 2026-12-21
+  gates:
+    page: docs/practice/gates.md
+    figures: [docs/img/motion/module-insertion.svg]
+    still: 0.85
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  optimise:
+    page: docs/explore.md
+    figures: [docs/img/motion/search-front.svg]
+    still: 0.9
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
   # compare: what `cad-agent compare --json` printed for docs/examples/explore-two-wheel (tools/explore_charts.py writes
   # the JSON; tests run it with --check).
-  compare: {page: docs/explore.md, chart: "docs/img/explore/two-wheel-charts.json#compare"}
-  catalogue: {page: docs/explore.md}
-  view: {page: "docs/toolkit.md#3d-viewer-cad-agent-view--the-web-kit", figures: [docs/img/viewer.jpg]}
-  slice: {page: docs/toolkit.md#real-grams-cadagentmanufacturingslicer-cad-agent-slice}
-  release: {page: docs/toolkit.md#the-print-release-cad-agent-release}
-  pcb-check: {page: docs/pcb.md}
-  motion-trace: {page: docs/mechanical/rendered-motion.md}
-  dossier: {page: docs/practice/dossier.md}
-  review-packet: {page: docs/practice/review-packet.md}
-  review-section: {page: docs/practice/review-packet.md}
-  agents: {page: docs/practice/agent-workflow.md}
-  mcmaster: {page: .agents/skills/mcmaster-parts/SKILL.md}
+  compare:
+    page: docs/explore.md
+    chart: "docs/img/explore/two-wheel-charts.json#compare"
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  catalogue:
+    page: docs/explore.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  view:
+    page: "docs/toolkit.md#3d-viewer-cad-agent-view--the-web-kit"
+    figures: [docs/img/viewer.jpg]
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  slice:
+    page: docs/toolkit.md#real-grams-cadagentmanufacturingslicer-cad-agent-slice
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  release:
+    page: docs/toolkit.md#the-print-release-cad-agent-release
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  pcb-check:
+    page: docs/pcb.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  motion-trace:
+    page: docs/mechanical/rendered-motion.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  dossier:
+    page: docs/practice/dossier.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  review-packet:
+    page: docs/practice/review-packet.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  review-section:
+    page: docs/practice/review-packet.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  agents:
+    page: docs/practice/agent-workflow.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  mcmaster:
+    page: .agents/skills/mcmaster-parts/SKILL.md
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
+  # commands with no page or figure of their own
+  all: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  bambu-status: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  build: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  check: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  choose: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  export-3mf: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  init: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  library: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  pitfalls: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  overhangs: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  package: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  prusa-view: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  report: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  rules: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  serve: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  site: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  update: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  webkit: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}

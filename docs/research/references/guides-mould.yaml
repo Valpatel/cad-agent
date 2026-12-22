@@ -240,6 +240,7 @@ sources:
   org: Stratasys Direct
   year: null
   url: https://info.stratasysdirect.com/rs/626-SBR-192/images/Stratasys_Direct_Design_Guidelines_Urethane_Casting_201907.pdf
+  gone: '2026-12-21: HTTP 404; no live copy found.'
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1325,6 +1326,11 @@ sources:
     sources: 2
   claims:
   - text: A boss's wall 40 to 60 percent of the wall it rises from; ribs or gussets rather than a thicker wall
+    status: encoded
+    evidence: '2026-11-04: read on the page. No second source states the 40 percent'
+    rules:
+    - im-boss-wall-protolabs
+  - text: 60 percent of the nominal wall is the upper end for a boss's wall
     status: corroborated
     evidence: '2026-11-04: read on the page. RapidDirect gives about 60 percent of the nominal wall'
     corroborated_by:
@@ -3125,6 +3131,7 @@ sources:
   org: Zhengna Technology
   year: 2026
   url: https://www.zenatc.com/polypropylene-injection-molding-shrinkage-warpage-rfq-guide
+  gone: '2026-12-21: HTTP 404, and the publisher''s resource list no longer has the guide. No archived copy was found.'
   access: free
   terms: cited and summarised, never copied
   licence:

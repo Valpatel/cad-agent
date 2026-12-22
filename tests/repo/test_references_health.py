@@ -356,6 +356,22 @@ def test_a_changed_link_starts_afresh(servers, site):
     assert state["records"][rs[0]["id"]]["streak"]["runs"] == 1
 
 
+def test_a_link_marked_gone_is_reported_only_when_it_answers(servers, site):
+    dead, back = recs(servers[0], "/gone", "/ok")
+    state = run(servers, [dead, back], {})
+    checks = lambda *records: _checks(records, state)            # noqa: E731
+    assert checks(dead, back) == ["ref-gone"]                    # the control: an unmarked dead link is a finding
+    mark = dict(gone="2026-11-01: HTTP 404; no live copy found.")
+    assert checks({**dead, **mark}) == []
+    assert checks({**back, **mark}) == ["ref-gone-answers"]
+
+
+def _checks(records, state):
+    rep = ra.Report(ROOT, DAY1, online=False)
+    ra.health_findings(rep, records, state, [])
+    return [f["check"] for f in rep.findings]
+
+
 def test_lychee_report_becomes_findings(tmp_path):
     lj = tmp_path / "lychee.json"
     lj.write_text(json.dumps({"error_map": {

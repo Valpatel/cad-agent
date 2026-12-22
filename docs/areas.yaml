@@ -380,7 +380,7 @@ domains:
         maturity: tooling
         pages: [docs/practice/common-issues.md, docs/practice/experts.md]
         cli: [pitfalls]
-        api: [cadagent.review.evidence, cadagent.review, cadagent.review.references, cadagent.review.pitfalls]
+        api: [cadagent.review.evidence, cadagent.review, cadagent.review.confidence, cadagent.review.references, cadagent.review.pitfalls]
         lessons: review
         issues: [97, 118, 323]
       - slug: supply-chain

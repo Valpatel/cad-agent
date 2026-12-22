@@ -485,7 +485,7 @@ sources:
   authors: []
   org: en4343
   year: null
-  url: https://github.com/en4343/CRSF-Tracker
+  url: https://github.com/en4343/Backpack-Antenna-Tracker
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -531,6 +531,8 @@ sources:
       from: readme
   used_for: []
   imported: 9c7935460955ad18
+  mirrors:
+  - https://github.com/en4343/CRSF-Tracker
 - id: raul-ortega-u360gts
   kind: project
   category: assemblies
@@ -987,7 +989,7 @@ sources:
   authors: []
   org: cyhunblr
   year: null
-  url: https://github.com/cyhunblr/gokhas_project
+  url: https://github.com/cyhnblr/gokhas_project
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1031,3 +1033,5 @@ sources:
       from: readme
   used_for: []
   imported: 87cefd3198ac3526
+  mirrors:
+  - https://github.com/cyhunblr/gokhas_project

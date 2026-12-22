@@ -985,7 +985,7 @@ flowchart TD
 - **Pitfall checks (#97)** can cite a rule id from the YAML in their report rows, which gives the credit by name.
 - **Rule and decision cards (#323 phase 7b).** `cad-agent rules <feature>` serves a feature's rules from this file in
   about 2 KB: each with its numbers, when it applies and when not, whether it is non-negotiable or a guideline with
-  wiggle room, what holding it tighter costs, its confidence and what code applies it. `cad-agent choose joining`
+  wiggle room, what holding it tighter costs, its [confidence](../../vision.md#confidence-on-tools-and-rules) and what code applies it. `cad-agent choose joining`
   evaluates the `decisions` table here. Its reasons cite the joining guides of [Covestro][covestro-joining], its
   [thread-cutting screw note][covestro-screws] and [snap-fit guide][covestro-snapfit], [SPIROL's insert
   guide][spirol-inserts], and the insert and fastener sources above. The rules stay in the YAML; the cards are
@@ -1163,7 +1163,7 @@ cleanability or durability: those still need the project's print and feedback lo
 [materialise-pa12-sls-guidelines]: https://www.materialise.com/en/academy/industrial/design-am/pa12-sls
 [materialise-pa12-mjf-guidelines]: https://www.materialise.com/en/academy/industrial/design-am/pa12-mjf
 [stratasys-direct-mjf-design-guide]: https://www.stratasys.com/siteassets/sdm/content---website-storage/design-guides/dg_mjf_stratasys_direct_03062023.pdf
-[eos-design-rules-overview-ls]: https://www.3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
+[eos-design-rules-overview-ls]: https://3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
 [jlc3dp-design-guideline]: https://jlc3dp.com/help/article/3d-printing-design-guideline
 [elegoo-satellite-hollowing]: https://www.elegoo.com/blogs/3d-printer-user-guide/mastering-hollowing-and-adding-holes-in-elegoo-satellite
 [lychee-voxels-hollowing]: https://lychee.co/whats-new/new-feature-voxels-hollowing-3-d-we-made-hollowing-way-better

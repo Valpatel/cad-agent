@@ -80,12 +80,13 @@ SHARD_BYTES = 150_000                 # and bytes per shard: one fetch of an age
 LADDER = ("snippet-only", "read", "verified-at-source", "encoded", "measured")
 LEVELS = {"high": 0.9, "medium": 0.7, "low": 0.4, "unknown": None}       # #143; vocab.yaml's `confidence`
 PRIMARY = ("primary", "independent-tested")           # authorities that count as a primary source
+REPRODUCED = LADDER[3:]               # the classes that say tests reproduce the source: encoded, measured
 # Where a [ref:] to a catalogued record is only a warning (a survey may list what it has not read); anywhere else,
 # and in any code table or profile rule, it is a problem.
 CATALOGUED_TAG_OK = ("docs/research/",)
 # Record fields a shard may carry. A typo elsewhere would silently drop a fact, so check() reports any other key.
-FIELDS = ("id", "extends", "kind", "category", "title", "authors", "org", "year", "url", "isbn", "mirrors", "access",
-          "terms", "licence", "reuse", "areas", "processes", "process_groups", "domains", "evidence", "confidence",
+FIELDS = ("id", "extends", "kind", "category", "title", "authors", "org", "year", "url", "gone", "isbn", "mirrors",
+          "access", "terms", "licence", "reuse", "areas", "processes", "process_groups", "domains", "evidence", "confidence",
           "verified", "archive", "used_for", "rules", "checks", "claims", "summary", "assessment", "projects",
           "aliases", "upstream", "imported")
 # value field -> the vocab.yaml vocabulary it is drawn from
@@ -156,8 +157,8 @@ class Reference:
 
     @property
     def link(self) -> str:
-        """The URL, else ``ISBN <isbn>``, else ''."""
-        if self.data.get("url"):
+        """The URL unless the record marks it ``gone``, else ``ISBN <isbn>``, else ''."""
+        if self.data.get("url") and not self.data.get("gone"):
             return self.data["url"]
         return f"ISBN {self.data['isbn']}" if self.data.get("isbn") else ""
 
@@ -172,6 +173,8 @@ class Reference:
         text = ", ".join(p for p in parts if p)
         if self.link:
             text += f": {self.link}"
+        if self.data.get("gone"):
+            text += " (original link gone)"
         return text + {"unverified": " (unverified)", "catalogued": f" ({self.evidence_class})"}.get(self.kind, "")
 
     @property
@@ -436,6 +439,7 @@ class _Schema2:
         self.vocab = reg.vocab if isinstance(reg.vocab, dict) else {}
         self.tree = load_tree(root / "docs" / "areas.yaml")
         self._rules: Optional[set] = None
+        self._rule_sources: Dict[str, Any] = {}          # rule, formula or shop table -> its source, with _rules
 
     def words(self, name: str) -> Dict[str, Any]:
         v = self.vocab.get(name)
@@ -531,7 +535,26 @@ class _Schema2:
             pp = self.root / "docs" / "research" / "process-profiles.yaml"
             data = _yaml(pp.read_text(encoding="utf-8")) or {} if pp.is_file() else {}
             self._rules = {r.get("id") for r in data.get("rules") or [] if isinstance(r, dict)}
+            self._rule_sources = {r.get("id"): r.get("source") for s in ("rules", "formulas", "shop_tables")
+                                  for r in data.get(s) or [] if isinstance(r, dict)}
         return self._rules
+
+    def _claim_rules(self, d: Dict[str, Any], claim: Dict[str, Any], where: str) -> List[str]:
+        """Problems of ``claims[].rules``: each names a rule, formula or shop table whose source is this record."""
+        rules = claim.get("rules", [])
+        if not isinstance(rules, list) or not all(isinstance(r, str) for r in rules):
+            return [f"{where}.rules must be a list of rule ids"]
+        if not rules:
+            return []
+        self.rule_ids()
+        out = []
+        for rule in rules:
+            source = self._rule_sources.get(rule)
+            if rule not in self._rule_sources:
+                out.append(f"{where}.rules {rule!r} is not in docs/research/process-profiles.yaml")
+            elif source not in self.reg or self.reg.resolve(source).id != d.get("id"):
+                out.append(f"{where}.rules {rule!r} cites {source!r}, not this record")
+        return out
 
     def record_problems(self, d: Dict[str, Any], file: str, core: bool = False) -> List[str]:
         """Problems of one schema-2 record. A shard's own record (not an extension, not a core entry) must also say
@@ -636,13 +659,16 @@ class _Schema2:
         if claims is None:
             return []
         if not isinstance(claims, list):
-            return ["claims must be a list of {text, status, evidence, corroborated_by}"]
+            return ["claims must be a list of {text, status, evidence, corroborated_by, rules}"]
         out = []
         for i, claim in enumerate(claims):
             if not isinstance(claim, dict) or not str(claim.get("text") or "").strip():
                 out.append(f"claims[{i}] needs text: the rule as the source states it")
                 continue
             out += self._in("claim_status", claim.get("status"), f"claims[{i}].status")
+            out += self._claim_rules(d, claim, f"claims[{i}]")
+            if claim.get("status") == "conflicting" and claim.get("corroborated_by"):
+                out.append(f"claims[{i}] is conflicting, so it has no corroborated_by: name the other source in its evidence")
             by = claim.get("corroborated_by", [])
             if not isinstance(by, list):
                 out.append(f"claims[{i}].corroborated_by must be a list of record ids")
@@ -703,9 +729,9 @@ class _Schema2:
                 out.append("a snippet-only record may not back a rule or a check: read it at source first")
         # verified-at-source means a second source agrees. Above it, a primary source whose examples tests reproduce
         # may stand alone (#143's medium: "one primary source with reproduced examples"); a secondary one may not.
-        primary = _get(d, ("evidence", "authority")) in PRIMARY
+        primary = is_primary(ref)
         if (cls == "verified-at-source" or (rank > LADDER.index("verified-at-source") and not primary)) \
-                and not _corroborators(ref, self.reg):
+                and not corroborators(ref, self.reg):
             out.append(f"evidence class {cls} needs a claim corroborated_by another record (the second source)"
                        + ("" if cls == "verified-at-source" else ", or evidence.authority primary or "
                           "independent-tested"))
@@ -725,6 +751,21 @@ def _date(text: Any) -> Optional[dt.date]:
         return dt.date.fromisoformat(str(text)[:10])
     except ValueError:
         return None
+
+
+def _gone_problems(gone: Any, url: Any, today: dt.date) -> List[str]:
+    """``gone`` is ``YYYY-MM-DD: what was found``. The dead ``url`` stays, as the record of what was read."""
+    out = [] if url else ["gone without the url it is about: keep the dead url"]
+    m = re.fullmatch(r"(\d{4}-\d{2}-\d{2}): (\S.*)", gone, re.S) if isinstance(gone, str) else None
+    try:
+        day = dt.date.fromisoformat(m.group(1)) if m else None
+    except ValueError:
+        day = None
+    if day is None:
+        out.append("gone must be 'YYYY-MM-DD: what was found' (the day someone checked, and the answer)")
+    elif day > today:
+        out.append(f"gone is dated {day}, in the future")
+    return out
 
 
 def isbn_ok(isbn: str) -> bool:
@@ -796,6 +837,8 @@ def _entry_problems(ref: Reference, reg: Registry, root: Path, today: dt.date) -
         out.append("no url and no isbn")
     if url and (not isinstance(url, str) or not url.startswith("https://") or " " in url):
         out.append(f"url {url!r} is not an https link")
+    if "gone" in d:
+        out += _gone_problems(d["gone"], url, today)
     if isbn and not (isinstance(isbn, str) and isbn_ok(isbn)):
         out.append(f"isbn {isbn!r} has a bad check digit or length")
     if d.get("access") == "print" and not isbn:
@@ -815,23 +858,52 @@ def _entry_problems(ref: Reference, reg: Registry, root: Path, today: dt.date) -
     return out
 
 
-def _corroborators(ref: Reference, reg: Registry) -> List[Reference]:
+def publisher(ref: Reference) -> str:
+    """Who stands behind a record, for telling independent sources apart: ``org``, else the credited people."""
+    return (ref.get("org") or ref.credit or "").strip().lower()
+
+
+def is_primary(ref: Reference) -> bool:
+    return _get(ref.data, ("evidence", "authority")) in PRIMARY
+
+
+def claims_of(ref: Reference, rule: str) -> List[Dict[str, Any]]:
+    """The claims of a record that a profile rule encodes: those that name it in ``claims[].rules``."""
+    return [c for c in ref.get("claims") or [] if isinstance(c, dict) and rule in (c.get("rules") or [])]
+
+
+def corroborators(ref: Reference, reg: Registry, rule: Optional[str] = None) -> List[Reference]:
     """The other records that corroborate ``ref``'s claims (``claims[].corroborated_by``), each counted once, and only
     when independent (a different record from a different publisher: ``org``, else the credited people) and read (a
-    snippet corroborates nothing)."""
-    me = (ref.get("org") or ref.credit or "").strip().lower()
+    snippet corroborates nothing). With ``rule``, only the claims that rule encodes count (``claims[].rules``), and none
+    do when one of those is ``conflicting``: agreement on another claim of the page says nothing about this rule."""
+    me = publisher(ref)
     out: Dict[str, Reference] = {}
-    for claim in ref.get("claims") or []:
+    claims = ref.get("claims") or []
+    if rule is not None:
+        claims = claims_of(ref, rule)
+        if any(c.get("status") == "conflicting" for c in claims):
+            return []
+    for claim in claims:
         if not isinstance(claim, dict) or claim.get("status") not in ("corroborated", "encoded"):
             continue
         for key in claim.get("corroborated_by") or []:
             if not isinstance(key, str) or key not in reg:
                 continue
             other = reg.resolve(key)
-            them = (other.get("org") or other.credit or "").strip().lower()
-            if other.id != ref.id and them != me and other.evidence_class in LADDER[1:]:
+            if other.id != ref.id and publisher(other) != me and other.evidence_class in LADDER[1:]:
                 out.setdefault(other.id, other)
     return list(out.values())
+
+
+def grade(ref: Reference, others: Sequence[Reference], reproduced: bool) -> str:
+    """The one statement of #143's ladder above ``unknown``, for a source (:func:`confidence`) and for a single rule
+    (:mod:`cadagent.review.confidence`): ``others`` are the independent records that agree, ``reproduced`` whether tests
+    reproduce the source."""
+    strong = [o for o in others if LADDER.index(o.evidence_class) >= LADDER.index("verified-at-source")]
+    if reproduced and strong:
+        return "high"
+    return "medium" if (is_primary(ref) and reproduced) or others else "low"
 
 
 def confidence(ref: Reference, reg: Registry) -> Dict[str, Any]:
@@ -852,16 +924,8 @@ def confidence(ref: Reference, reg: Registry) -> Dict[str, Any]:
     rank = LADDER.index(cls)
     if rank == 0:
         return {"level": "low", "estimate": LEVELS["low"], "sources": 1}
-    others = _corroborators(ref, reg)
-    strong = [o for o in others if LADDER.index(o.evidence_class) >= LADDER.index("verified-at-source")]
-    reproduced = rank >= LADDER.index("encoded")
-    primary = _get(ref.data, ("evidence", "authority")) in PRIMARY
-    if reproduced and strong:
-        level = "high"
-    elif (primary and reproduced) or others:
-        level = "medium"
-    else:
-        level = "low"
+    others = corroborators(ref, reg)
+    level = grade(ref, others, cls in REPRODUCED)
     return {"level": level, "estimate": LEVELS[level], "sources": 1 + len(others)}
 
 

@@ -19,8 +19,8 @@ flowchart TD
 - **What is changed:** temporary folders read `~`, times `#.# s`, ports and commits `#`. Long lines are cut with `…`,
   and long outputs say where lines are left out.
 - **What a run shows:** what the command prints and how it ends. It does not show that a part fits or holds.
-- **Refusals are real too.** The recorder has no slicer, printer, display or network, so
-  [four commands](#programs-and-accounts-outside-cad-agent) show how they refuse.
+- **Refusals are real too.** The recorder has no slicer, printer, display or network. So `slice` and
+  [three more](#programs-and-accounts-outside-cad-agent) show how they refuse.
 
 ## Start and build
 
@@ -44,9 +44,9 @@ next:
 
 ### `cad-agent all`
 
-Builds, checks, reports and packages in one go. The first and last lines:
+Builds, checks, reports and packages in one go.
 
-<!-- run all: box show=5+9 -->
+<!-- run all: box show=2+4 -->
 ```bash
 cad-agent all
 ```
@@ -54,20 +54,16 @@ cad-agent all
 ```text
 [1/2] build: cad/build.py
   ok #.# s -> ~/my-box/exports/build.log
-[2/2] checks: tools/checks.py
-  ok #.# s -> ~/my-box/exports/checks.log
-build ok: 2 step(s) in #.# s
 … more lines, not shown …
-  SKIP  gate fasteners                       not applicable: no fastener in the geometry record
-  SKIP  gate motion                          not applicable: no joint that moves in the geometry record
-  SKIP  gate assembly                        not applicable: no assembly steps (registry or dossier)
-  PASS  gate wall                            1 checks, 0 warning(s); 2 not drawn, not seen: lid-screws (near lid, box), threaded-inserts (near box) · …
-11 pass / 0 fail / 4 skip · CAD only: physical fit not verified, slicer not run
 results: ~/my-box/exports/cad-agent-results.json
 report:  ~/my-box/docs/cad-agent-report.html
 packaged 22 file(s): ~/my-box/exports/my-box-revA.zip
 manifest: ~/my-box/exports/my-box-revA-manifest.json
 ```
+
+![The starter box's two parts, box and lid, laid out side by side on one 180 mm build plate, with the wiper corner kept clear](img/plates/starter-box-plates.svg)
+
+*The box and the lid as `all` laid them out for printing (`exports/my-box-plates.svg`, the file itself).*
 
 ### `cad-agent build`
 
@@ -104,19 +100,33 @@ cad-agent export-3mf
 2 copies on 1 plate(s), read back -> my-box-plates.3mf
 ```
 
-![The starter box's two parts, box and lid, laid out side by side on one 180 mm build plate, with the wiper corner kept clear](img/plates/starter-box-plates.svg)
+### `cad-agent slice`
 
-*The plate picture this run wrote (`exports/my-box-plates.svg`).*
+Refuses here: it needs Bambu Studio or PrusaSlicer. With one, it prints grams and print time ([example](toolkit.md#real-grams-cadagentmanufacturingslicer-cad-agent-slice)).
+
+<!-- run slice: box -->
+```bash
+cad-agent slice
+```
+
+```text
+cad-agent: slice: Bambu Studio is not installed (snap install bambu-studio); nothing was sliced
+exit code 2
+```
 
 ## Check a part
 
 The same box, already built.
 
+![Cross sections of the starter lid at 3 mm and 1.5 mm against its 2 mm wall requirement](img/gates/starter-lid.svg)
+
+*The lid this project checks: it must stay at least 2 mm thick.*
+
 ### `cad-agent check`
 
 Reads the results the build left behind and prints one row per check.
 
-<!-- run check: box show=12+1 -->
+<!-- run check: box show=6+1 -->
 ```bash
 cad-agent check
 ```
@@ -128,12 +138,6 @@ Printed parts
 Print files
   PASS  box                                  STL + 3MF (print orientation), STEP (assembly)
   PASS  lid                                  STL + 3MF (print orientation), STEP (assembly)
-Holes clear
-  PASS  box                                  4 hole(s) clear
-  PASS  lid                                  4 hole(s) clear
-Design checks
-  PASS  inserts · Insert joints              pass true in exports/inserts.json
-  PASS  overhangs · No overhangs to support  pass true in exports/overhangs.json
 … more lines, not shown …
 11 pass / 0 fail / 4 skip · CAD only: physical fit not verified, slicer not run
 ```
@@ -141,6 +145,10 @@ Design checks
 ### `cad-agent holes`
 
 Looks for material left inside a hole.
+
+![A rib added after the holes were cut refills a screw's counterbore; the hole check finds the material and fails](img/motion/rib-in-counterbore.svg)
+
+*The mistake it looks for, drawn: a rib added late fills a counterbore.*
 
 <!-- run holes: box -->
 ```bash
@@ -168,9 +176,32 @@ cad-agent overhangs
 overhangs: ~/my-box/exports/overhang-screen.json
 ```
 
+### `cad-agent pitfalls`
+
+Says which common mistakes a check can catch. It needs no project.
+
+<!-- run pitfalls: home show=6+0 -->
+```bash
+cad-agent pitfalls
+```
+
+```text
+33 pitfalls: 2 caught by a check, 19 in part, 12 by review only
+
+Caught by a check
+  coplanar-unions (medium): Coplanar or flush unions
+      check: printed-parts
+  text-not-fused (medium): Engraved or embossed text not fused before cutting
+… more lines, not shown …
+```
+
 ### `cad-agent gates`
 
 Measures how the parts sit together. The warning is real: the screws are not drawn, so no gate saw them.
+
+![A graph of the gate bench's parts linked by contacts and fasteners, grouped into the static frame and the arm's body](img/gates/bench-connectivity.svg)
+
+*What the connectivity gate finds on a larger design, the gate bench: which part touches which.*
 
 <!-- run gates: box -->
 ```bash
@@ -189,100 +220,23 @@ gates: 2 pass (2 components not drawn), 0 fail, 4 not applicable, 0 skipped in #
 not in the model: 2 components of the design are declared not drawn, so no gate saw them: lid-screws (near lid, box), threaded-inserts (near box). A p …
 ```
 
-![A graph of the gate bench's parts linked by contacts and fasteners, grouped into the static frame and the arm's body](img/gates/bench-connectivity.svg)
-
-*What the connectivity gate finds on a larger design, the repository's gate bench: which part touches which.*
-
-### `cad-agent pitfalls`
-
-Says which common mistakes a check can catch. It needs no project.
-
-<!-- run pitfalls: home show=12+0 -->
-```bash
-cad-agent pitfalls
-```
-
-```text
-33 pitfalls: 2 caught by a check, 19 in part, 12 by review only
-
-Caught by a check
-  coplanar-unions (medium): Coplanar or flush unions
-      check: printed-parts
-  text-not-fused (medium): Engraved or embossed text not fused before cutting
-      check: printed-parts
-
-Caught in part: look at the rest yourself
-  feature-refills-holes (high): A feature added after the holes refills them
-      check: holes
-      look at: the known misses, in a section view: a hole capped at one end reads as blind, a counterbore blocked right across with a hole cut throug …
-… more lines, not shown …
-```
-
 ## Hand it over
 
 ### `cad-agent report`
 
-Prints the rows of `check`, then writes them as one HTML page.
+Writes the rows of `check` as one HTML page.
 
-<!-- run report: box show=3+3 -->
+<!-- run report: box show=1+3 -->
 ```bash
 cad-agent report
 ```
 
 ```text
 Printed parts
-  PASS  box                                  recorded valid single solid · watertight · STL bytes match recorded build checks · 60 × 40 × 22 mm · fits …
-  PASS  lid                                  recorded valid single solid · watertight · STL bytes match recorded build checks · 60 × 40 × 3 mm · fits …
 … more lines, not shown …
 11 pass / 0 fail / 4 skip · CAD only: physical fit not verified, slicer not run
 results: ~/my-box/exports/cad-agent-results.json
 report:  ~/my-box/docs/cad-agent-report.html
-```
-
-### `cad-agent package`
-
-Zips the review files with a hash for each.
-
-<!-- run package: box -->
-```bash
-cad-agent package
-```
-
-```text
-packaged 22 file(s): ~/my-box/exports/my-box-revA.zip
-manifest: ~/my-box/exports/my-box-revA-manifest.json
-```
-
-### `cad-agent release`
-
-Makes the page a person prints from. It warns about what this project has not supplied.
-
-<!-- run release: box -->
-```bash
-cad-agent release --date 2026-01-01
-```
-
-```text
-  WARN whole print set not linked: native printer/process/filament settings are missing
-  WARN box: no thumbnail (preview/part-box.png)
-  WARN box: not sliced (no slice report (run cad-agent slice))
-  WARN lid: no thumbnail (preview/part-lid.png)
-  WARN lid: not sliced (no slice report (run cad-agent slice))
-release: 2 part(s), 14 file(s): ~/my-box/release/my-box-revA/index.html
-zip: ~/my-box/release/my-box-revA.zip
-```
-
-### `cad-agent webkit`
-
-Copies the browser parts into the project.
-
-<!-- run webkit: box -->
-```bash
-cad-agent webkit
-```
-
-```text
-webkit: copied to ~/my-box/web/kit
 ```
 
 ### `cad-agent view`
@@ -302,6 +256,20 @@ open it with `cad-agent site --serve` (3D model link) or webkit/model/viewer.htm
 ![The 3D viewer on a project enclosure: a dark vented box with ports on its front, and a panel with explode, section and light controls](img/viewer.jpg)
 
 *The viewer that `view` writes for, here on a real enclosure.*
+
+### `cad-agent package`
+
+Zips the review files with a hash for each.
+
+<!-- run package: box -->
+```bash
+cad-agent package
+```
+
+```text
+packaged 22 file(s): ~/my-box/exports/my-box-revA.zip
+manifest: ~/my-box/exports/my-box-revA-manifest.json
+```
 
 ### `cad-agent site`
 
@@ -334,15 +302,35 @@ http://127.0.0.1:####/preview/
 
 *A review site built by `cad-agent site`, for the gate bench.*
 
+### `cad-agent release`
+
+Makes the page a person prints from. It warns about what this project has not supplied.
+
+<!-- run release: box -->
+```bash
+cad-agent release --date 2026-01-01
+```
+
+```text
+  WARN whole print set not linked: native printer/process/filament settings are missing
+  WARN box: no thumbnail (preview/part-box.png)
+  WARN box: not sliced (no slice report (run cad-agent slice))
+  WARN lid: no thumbnail (preview/part-lid.png)
+  WARN lid: not sliced (no slice report (run cad-agent slice))
+release: 2 part(s), 14 file(s): ~/my-box/release/my-box-revA/index.html
+zip: ~/my-box/release/my-box-revA.zip
+```
+
 ## Review a larger design
 
-The [gate bench](practice/gates.md): a hopper, a lid, a bracket and a swinging arm, with its committed build and gate results.
+The [gate bench](practice/gates.md): a hopper, a lid, a bracket and a swinging arm, with its committed build and gate
+results.
 
 ### `cad-agent dossier`
 
 Checks the written design against the build, section by section.
 
-<!-- run dossier: bench show=7+3 -->
+<!-- run dossier: bench show=4+3 -->
 ```bash
 cad-agent dossier
 ```
@@ -352,9 +340,6 @@ GATED      S-arm  Arm
   gated      hinge_block  (no current reviewer record)
   gated      pin  (no current reviewer record)
   gated      arm  (no current reviewer record)
-  gated      stop  (no current reviewer record)
-GATED      S-bracket  Bracket
-  gated      bracket  (no current reviewer record)
 … more lines, not shown …
 dossier: 0 error(s), 0 warning(s); sections 4 gated · declarations only, physical fit not verified
 status:  ~/gate-bench/exports/dossier-status.json
@@ -364,6 +349,10 @@ verdict: ~/gate-bench/exports/gates/dossier-lint.json
 ### `cad-agent review-packet`
 
 Plans the pictures a reviewer gets. `--list` renders nothing; without it the command draws them.
+
+![The gate bench's store section exploded: lid, screws, inserts and hopper backed out along their assembly directions](img/packets/clean-store-exploded.webp)
+
+*One view that `cad-agent review-packet` rendered for the bench's store section.*
 
 <!-- run review-packet: bench -->
 ```bash
@@ -382,10 +371,6 @@ S-arm  Arm  (gated)  -> exports/review/S-arm
   9 checklist question(s); 0 failing finding(s), 0 warning(s) · renders are for diagnosis, not proof
   common pitfalls: a gate here measured 5, 28 not measured (pitfalls in the manifest)
 ```
-
-![The gate bench's store section exploded: lid, screws, inserts and hopper backed out along their assembly directions](img/packets/clean-store-exploded.webp)
-
-*One view that `cad-agent review-packet` rendered for the bench's store section.*
 
 ### `cad-agent review-section`
 
@@ -410,13 +395,17 @@ exit code 1
 ## Size and choose
 
 Three more are recorded beside the file they read: [`snapfit`](mechanical/compliant.md#declaring-snaps),
-[`inserts`](mechanical/inserts.md#check-a-joint) and [`bearings`](mechanical/bearings.md).
+[`inserts`](mechanical/inserts.md#check-a-joint) and [`bearings`](mechanical/bearings.md#check-a-bearing).
+
+![A tapered polycarbonate snap hook with its length, thicknesses and deflection drawn to scale, root strain 2.00 percent](img/compliant/example-1.svg)
+
+*The second snap of the `snapfit` run, drawn from the same calculation.*
 
 ### `cad-agent rules`
 
 Prints the cited rules for one feature.
 
-<!-- run rules: home -->
+<!-- run rules: home show=6+0 -->
 ```bash
 cad-agent rules thread --process fdm
 ```
@@ -428,13 +417,7 @@ rules thread: thread rules | fdm | 4 rules (MUST: non-negotiable; guide: has wig
   ? wiggle, cost
 - fdm-thread-wall-min-hubs: wall around a threaded hole or insert: at least D mm | guide conf unknown [ref:hubs-3dp-threaded-fasteners]
   when the wall round a threaded hole or an insert in a print
-  a rule of thumb; too thin bulges and distorts, and in FDM may delaminate or crack; ? not-when, cost
-- fdm-nut-pocket-clearance-hubs: total offset around an embedded nut (0.1 mm per side) for a loose fit: 0.2 mm | guide conf unknown [ref:hubs-3dp-thre …
-  when a nut embedded in a printed pocket, for a loose fit; not: nuts above M12 may need more
-  a starting point, iterated for the printer; cost: small test prints, which save time and material against reprinting the part
-- fdm-self-tap-engagement-hubs: thread engagement to size a self-tapping screw's pilot hole for: 75-80 % | guide conf unknown [ref:hubs-3dp-threaded-f …
-  when a self-tapping screw whose maker gives no pilot size; one-off assembly; not: parts taken apart often take an insert or an embedded nut -> inser …
-  75-80 % is a start; the screw maker's pilot governs; ? cost
+… more lines, not shown …
 ```
 
 ### `cad-agent choose`
@@ -463,6 +446,10 @@ runner-up cards: cad-agent rules thread --process fdm --material petg
 ### `cad-agent motion-trace`
 
 Compares where a renderer drew a moving part with where the CAD puts it. This renderer has a planted fault: its rotor turns about a point 48 mm off the shaft.
+
+![A shaft that yaws a housing and spins a rotor on it: renderer A draws every landmark on the CAD's reference and passes, renderer B spins the rotor about a pivot 48 mm off the shaft and fails](img/motion/motion-trace.svg)
+
+*The same check, drawn. The run below is renderer B.*
 
 <!-- run motion-trace: shaft show=3+19 -->
 ```bash
@@ -496,13 +483,13 @@ cad-agent motion-trace shaft.json capture.json
 exit code 1
 ```
 
-![A shaft that yaws a housing and spins a rotor on it: renderer A draws every landmark on the CAD's reference and passes, renderer B spins the rotor about a pivot 48 mm off the shaft and fails](img/motion/motion-trace.svg)
-
-*The same check drawn: renderer B is the capture above.*
-
 ## Compare designs
 
 A [two-wheel robot](explore.md) with made-up parts and prices.
+
+![The top of the comparison page for the two-wheel robot's designs](img/explore/compare-header.webp)
+
+*The top of the page `compare` writes for this example.*
 
 ### `cad-agent catalogue`
 
@@ -545,6 +532,10 @@ site cards: ~/two-wheel/exports/explore/designs.json (cad: site: designs:)
 
 Tries twelve random combinations. Most break a limit.
 
+![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
+
+*The page a longer search writes: 60 trials of the same example.*
+
 <!-- run optimise: two_wheel show=3+3 -->
 ```bash
 cad-agent optimise --trials 12 --no-confirm
@@ -559,10 +550,6 @@ search (random): 12 new trial(s) in #.# s (12 evaluated, 0 repeats of earlier co
   front: trial 1: wheel_motor hub-165-36v · leg_actuator qdd-17nm · battery pack-10s-10ah · compute computer-small · length_mm 160
 leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 ```
-
-![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
-
-*The page a longer search writes: 60 trials of the same example.*
 
 ## Circuit boards
 
@@ -583,7 +570,7 @@ cad-agent library build parts --no-models
 
 Ties KiCad's reports to the board files. KiCad has not run here, so there is nothing to tie: it fails and says what is missing. The manifest is the one in [Circuit boards](pcb.md).
 
-<!-- run pcb-check: board -->
+<!-- run pcb-check: board show=2+3 -->
 ```bash
 cad-agent pcb-check hardware/evidence-manifest.json
 ```
@@ -591,10 +578,7 @@ cad-agent pcb-check hardware/evidence-manifest.json
 ```text
   exports/erc.json is not a regular file
   exports/drc.json is not a regular file
-  hardware/board.kicad_pcb is not a regular file
-  hardware/board.kicad_sch is not a regular file
-  hardware/board.kicad_pro is not a regular file
-  hardware/board.kicad_dru is not a regular file
+… more lines, not shown …
   erc: Unusable erc evidence: exports/erc.json rejected
   drc: Unusable drc evidence: exports/drc.json rejected
 PCB checks: FAIL; production: not released
@@ -603,25 +587,22 @@ exit code 1
 
 ## Programs and accounts outside cad-agent
 
-These four need something the recorder does not have. Each one exits 2 and says what it needs.
+These need something the recorder does not have. Each one exits 2 and says what it needs.
 
-### `cad-agent slice`
-
-Needs Bambu Studio or PrusaSlicer. With one, it prints grams and print time ([example](toolkit.md#real-grams-cadagentmanufacturingslicer-cad-agent-slice)).
-
-<!-- run slice: box -->
-```bash
-cad-agent slice
-```
-
-```text
-cad-agent: slice: Bambu Studio is not installed (snap install bambu-studio); nothing was sliced
-exit code 2
+```mermaid
+flowchart TD
+    C["cad-agent"] --> P["prusa-view<br/>needs PrusaSlicer<br/>and a screen"]
+    C --> B["bambu-status<br/>needs your saved<br/>Bambu session"]
+    C --> M["mcmaster<br/>needs Playwright, Chrome<br/>and a network"]
+    classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
+    classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
+    class C here
+    class P,B,M out
 ```
 
 ### `cad-agent prusa-view`
 
-Needs PrusaSlicer and a screen.
+Opens a model in PrusaSlicer's window.
 
 <!-- run prusa-view: box -->
 ```bash
@@ -636,7 +617,7 @@ exit code 2
 
 ### `cad-agent bambu-status`
 
-Needs your own saved Bambu session. It only reads; it cannot start a print.
+Reads your printers' status. It cannot start a print.
 
 <!-- run bambu-status: home -->
 ```bash
@@ -650,7 +631,7 @@ exit code 2
 
 ### `cad-agent mcmaster`
 
-Needs Playwright, Chrome and a network, to download a part's CAD file.
+Downloads a bought part's CAD file.
 
 <!-- run mcmaster: home -->
 ```bash
@@ -663,6 +644,10 @@ exit code 2
 ```
 
 ## The toolkit itself
+
+![A skill guides authoring and checks; a separate review passes the change or returns findings to the author](img/architecture/agent-workflow-still.svg)
+
+*What the installed skills do, as an illustration: one agent works, another reviews.*
 
 ### `cad-agent agents`
 
@@ -694,6 +679,19 @@ cad-agent update
 update: already at the newest main (#######)
 update: dependencies unchanged, nothing to reinstall
 … more lines, not shown …
+```
+
+### `cad-agent webkit`
+
+Copies the browser parts into the project.
+
+<!-- run webkit: box -->
+```bash
+cad-agent webkit
+```
+
+```text
+webkit: copied to ~/my-box/web/kit
 ```
 
 ## How the runs are kept honest

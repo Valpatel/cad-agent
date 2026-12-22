@@ -91,6 +91,14 @@ demos:
     cover: docs/img/fasteners/screw-boss-explorer.svg
     url: docs/mechanical/screw-bosses.md#try-it-the-screw-boss-explorer
     areas: [fasteners-and-hardware]
+  - id: hole-clearance-explorer
+    title: Rib in a screw hole
+    what: Move a rib beside a screw hole in 3D, switch the build order, and see what the hole check finds inside.
+    mode: interactive
+    cover: docs/img/fasteners/hole-clearance-explorer.svg
+    url: docs/practice/common-issues.md#try-it-a-rib-beside-a-screw-hole
+    areas: [fasteners-and-hardware, review-and-evidence]
+    tools: [holes]
   - id: fea-lid
     title: FEA of a ribbed lid
     what: A 300 N press on an enclosure lid, coloured by stress as a fraction of the material's strength.

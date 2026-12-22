@@ -246,22 +246,26 @@ flowchart TD
 `cadagent.simulation.insert_fea` solves the plastic round an insert and under a screw's head. This is one recorded run:
 an M3 insert in a 9.5 mm boss at half its calibrated low capacity, and an M4 screw through 6 mm of the same PLA.
 
-<img src="../img/inserts/insert-fea.svg" alt="Finite-element run: an M3 insert pulled (405 N) and turned (0.63 N·m) in a PLA boss, and an M4 clamp of 6 mm PLA: the plastic carries all 1600 N with no limiter, 9 % beside a flush one, and all of it again beside one 0.15 mm short" width="900" height="612">
+<img src="../img/inserts/insert-fea.svg" alt="Finite-element run: an M3 insert pulled (405 N) and turned (0.63 N·m) in a PLA boss, and an M4 clamp of 6 mm PLA: the plastic carries all 1600 N with no limiter, 8.5 % beside a flush one, and all of it again beside one 0.15 mm short" width="900" height="612">
 
-- **A pulled insert loads its tip first.** If the insert is rigid, the load's centre sits about a quarter of the way up from
+- **A pulled insert loads its tip first.** If the insert is rigid, the load's centre sits about 27 % of the way up from
   the tip. One printed line into the wall, the bond between layers is worst just below the tip.
-- **A flush limiter takes 91 % of the clamp.** The 6 mm of plastic beside it is a tenth as stiff.
+- **A flush limiter takes 91.5 % of the clamp.** The 6 mm of plastic beside it is a tenth as stiff.
 - **A limiter 0.15 mm short takes none of it.** That is this limiter's own length tolerance. The head would need about
-  3000 N to reach it, and at 1600 N the plastic already bears 130 MPa, past its compressive strength. The run is
+  2900 N to reach it, and at 1600 N the plastic already bears 130 MPa, past its compressive strength. The run is
   elastic, so read that as "it crushes", not as a pressure.
 
 ```python
 from cadagent.simulation import insert_fea as fea
-pull = fea.boss_study("mcmaster-94459A140", "pull", interface="rigid", mesh_mm=0.42)
+pull = fea.boss_study("mcmaster-94459A140", "pull", interface="rigid", mesh_mm=0.75, corner_mm=0.05)
 pull["values"], fea.problems(pull)                                  # the numbers, and what does not add up
 fea.clamp_study("M4", 6.0, 1600, limiter_key="spirol-cl6000-m4", shortfall_mm=0.15)
-fea.ladder(lambda h: fea.boss_study(load="torque", mesh_mm=h), (0.6, 0.42, 0.3))    # does each number settle?
+fea.ladder(lambda c: fea.boss_study(load="torque", corner_mm=c), (0.3, 0.15, 0.075))    # how much is left to settle?
 ```
+
+**Other inserts.** `boss_study` takes every insert in the catalogue. Where the maker's knurl diameter was not read, it
+loads the printed hole's wall over the insert's length instead, and `case["loaded_face"]` says so. The plastic solved is
+always the filament's own data-sheet row, and a filament without one is refused.
 
 **What it is not.** The knurl is an interface, a cylinder at its crests, not modelled teeth. The run therefore solves
 two extremes of how the load enters: a rigid insert, and a load spread evenly. Creep is not modelled, and a held clamp in plastic
@@ -269,26 +273,41 @@ creeps. The plastic is solid, elastic and the same in every direction. **Simulat
 [coupons](#test-coupons) and test them.
 
 <details>
-<summary>Does each number settle as the mesh gets finer?</summary>
+<summary>How far off is each number?</summary>
 
-"Bond" is the stress on the layer bond over its allowable, averaged round the insert, 0.42 mm into the plastic. The
-stress at the interface's own end and at the washer's edge has no limit to settle to, so it is not reported.
+"Bond" is the stress on the layer bond over its allowable, averaged round the insert, 0.42 mm into the plastic. "Rigid"
+and "even" are the two ways the load enters. "Left" estimates, from how the steps shrink, the share of the fine value
+still to settle as the corners get finer, and sees no other error. The last column is a second solver: the same parts in
+two dimensions, with elements of a micrometre at the sharp corners. Every value the run records is within 2.5 % of
+it on the finest mesh.
 
-| Number | coarse | medium | fine | last step |
-|---|---:|---:|---:|---:|
-| Pulled, rigid: stiffness, kN/mm | 21.6 | 21.5 | 21.3 | -0.7 % |
-| Pulled, rigid: bond, one line in | 0.416 | 0.409 | 0.420 | +2.8 % |
-| Pulled, even: bond, one line in | 0.453 | 0.459 | 0.457 | -0.3 % |
-| Turned, rigid: stiffness, N·m per degree | 1.94 | 1.93 | 1.93 | -0.2 % |
-| Turned, rigid: bond, one line in | 0.244 | 0.233 | 0.231 | -0.5 % |
-| Turned, even: bond, one line in | 0.206 | 0.201 | 0.202 | +0.3 % |
-| Clamp, no limiter: plate stiffness, kN/mm | 34.8 | 34.4 | 34.1 | -0.7 % |
-| Clamp, no limiter: mid-plate squeeze, MPa | 18.2 | 18.4 | 18.5 | +0.4 % |
-| Clamp, flush limiter: the plastic's share, % | 9.0 | 8.9 | 8.8 | -0.6 % |
-| Pulled, rigid: peak at the corner, MPa | 55 | 80 | 83 | rises: not a result |
-| Clamp, no limiter: peak at the corner, MPa | 78 | 89 | 114 | rises: not a result |
+| Number | coarse | medium | fine | left | second solver |
+|---|---:|---:|---:|---:|---:|
+| Pulled, rigid: stiffness, kN/mm | 21.15 | 20.91 | 20.78 | 1.4 % | 20.49 |
+| Pulled, rigid: load centre, share of length | 0.261 | 0.267 | 0.270 | 2.7 % | 0.274 |
+| Pulled, rigid: bond, one line in | 0.422 | 0.430 | 0.434 | 2.3 % | 0.445 |
+| Pulled, rigid: shear peak, one line in, MPa | 4.28 | 4.28 | 4.32 | steps do not shrink | 4.35 |
+| Pulled, even: stiffness, kN/mm | 14.96 | 14.95 | 14.95 | under 0.1 % | 14.90 |
+| Pulled, even: bond, one line in | 0.457 | 0.459 | 0.458 | 0.7 % | 0.457 |
+| Turned, rigid: stiffness, N·m per degree | 1.914 | 1.905 | 1.900 | 0.6 % | 1.888 |
+| Turned, rigid: load centre, share of length | 0.278 | 0.282 | 0.284 | 1.9 % | 0.287 |
+| Turned, rigid: bond, one line in | 0.239 | 0.239 | 0.239 | 0.9 % | 0.239 |
+| Turned, even: stiffness, N·m per degree | 1.631 | 1.631 | 1.632 | 0.2 % | 1.629 |
+| Turned, even: bond, one line in | 0.205 | 0.205 | 0.205 | 0.4 % | 0.204 |
+| Clamp, no limiter: plate stiffness, kN/mm | 34.08 | 33.78 | 33.62 | 1.1 % | 33.45 |
+| Clamp, no limiter: mid-plate squeeze, MPa | 18.13 | 18.23 | 18.29 | 0.8 % | 18.36 |
+| Clamp, limiter: plate stiffness, kN/mm | 19.76 | 19.41 | 19.27 | 1.7 % | 19.12 |
+| Clamp, limiter: its own stiffness, kN/mm | 208.1 | 207.7 | 207.4 | 1.3 % | 206.9 |
+| Clamp, flush limiter: the plastic's share, % | 8.67 | 8.55 | 8.50 | 1.3 % | 8.46 |
+| Pulled, rigid: at the corner itself, MPa | 124 | 241 | 494 | climbs: not a result | none |
+| Turned, rigid: at the corner itself, MPa | 71 | 143 | 264 | climbs: not a result | none |
+| Clamp, no limiter: at the corner itself, MPa | 174 | 260 | 460 | climbs: not a result | none |
 
-The mesh is 0.6, 0.42 and 0.3 mm at the insert, and 0.85, 0.6 and 0.42 mm under the washer. Every number of the run is in
+The sharp corners are where the error comes from, so the mesh is graded into them: elements of 0.125, 0.05 and 0.02 mm
+at the insert's tip, 0.2, 0.08 and 0.032 mm at the washer's edge, and 0.9, 0.75 and 0.6 mm round about. In the corner
+itself the stress has no limit to settle to. The last three rows are there to show that, for the turned insert as for
+the others, and nothing on this page rests on them. The shear peak beside a rigid insert moved by under 1 %, but its
+steps do not shrink, so the run cannot say how much is left. Every number of the run is in
 [the record](../img/inserts/insert-fea.json), with the source commit and the mesher.
 
 </details>
@@ -296,21 +315,22 @@ The mesh is 0.6, 0.42 and 0.3 mm at the insert, and 0.85, 0.6 and 0.42 mm under 
 <details>
 <summary>Checked against something independent, and where it disagrees</summary>
 
-- **Equilibrium.** The support pushes back with the load to five figures. The stress across the boss's floor carries it
-  to within 0.6 %.
-- **A twisted sleeve.** Turning a sleeve by its bore has an exact answer. The solver is within 0.8 % of its torque on a
-  0.8 mm mesh and 0.4 % on 0.5 mm.
+- **Equilibrium.** The support pushes back with the load to four figures. The stress across the boss's floor carries it
+  to within 1 %.
+- **A twisted sleeve.** Turning a sleeve by its bore has an exact answer. The solver is within 1 % of its torque on a
+  0.8 mm mesh.
 - **Shear along the insert: disagrees.** The bar on a shear bed (Volkersen) puts the load's centre at 0.40 of the insert's
-  length from its tip (0.36 in torque). The run puts it at 0.26 (0.28), so the closed form understates how much the tip takes.
+  length from its tip (0.36 in torque). The run puts it at 0.27 (0.28), so the closed form understates how much the tip takes.
 - **The mean shear reads lower one line in.** F / (π D L) is 4.8 MPa at the knurl. One line further out, on a larger
-  cylinder, that is 4.1 MPa, and the evenly loaded run reads 3.7 MPa at mid-length.
+  cylinder, that is 4.1 MPa, and the evenly loaded run reads 3.6 MPa at mid-length.
 - **The plate's stiffness: the run is above both models.** Shigley's cone gives 30.0 kN/mm with no limiter, and the
-  column under the washer 14.7. The run gives 34.1. Round a limiter's wider hole they are 16.4, 4.2 and 20.0.
-- **The force to seat a limiter 0.15 mm short.** The column says 634 N, the cone 2456 N and the run 3004 N. `check_clamp`
-  takes the higher of the first two, and that is still 18 % under the run.
+  column under the washer 14.7. The run gives 33.6. Round a limiter's wider hole they are 16.4, 4.2 and 19.3.
+- **The force to seat a limiter 0.15 mm short.** The column says 634 N, the cone 2456 N and the run 2890 N (the second
+  solver: 2868 N). `check_clamp` takes the higher of the two closed forms, and that is 15 % under the run: a limiter
+  it finds just seated may not be.
 - **The limiter's stiffness** is 207 kN/mm against E A / L = 197, because its ends are held from swelling.
-- **Against the calibrated capacity.** The bond one line in reaches its allowable at 886 to 965 N, and the calibration's
-  range is 811 to 1394 N. In torque it is 2.7 to 3.1 N·m against 1.3 to 4.6. The same order is not a validation: the
+- **Against the calibrated capacity.** The bond one line in reaches its allowable at 885 to 933 N, and the calibration's
+  range is 811 to 1394 N. In torque it is 2.6 to 3.1 N·m against 1.3 to 4.6. The same order is not a validation: the
   run has no knurl, and one line in is a chosen place.
 
 </details>
@@ -541,7 +561,8 @@ The printed hole's tests check SPIROL's filler steps, CNC Kitchen's 4.2 mm, the 
 `tests/library/test_hardware.py` holds the washer and head rows to bd_warehouse's files and the standards' rows.
 `tests/mechanical/test_insert_figures.py` redraws every figure on this page from the module and fails if one has gone stale.
 `tests/simulation/test_insert_fea.py` solves the finite-element run's coarse meshes again, holds the record, its figure and
-the table above to them, and plants a load the wrong way, a load left off and a missing limiter, which must be caught.
+every number above to them, solves every catalogue insert, and plants a load the wrong way, a load left off and a missing
+limiter, which must be caught. `test_insert_fea_axisymmetric.py` beside it is the second solver.
 Its existing number check also runs the actual joint declaration above through `cad-agent inserts`, checking fresh
 JSON and exit status independently: the documented WARN joints pass; a thinner insert boss fails while the separate
 clamp remains WARN. The numeric, source and figure checks remain; a model verdict is not a measured coupon result.

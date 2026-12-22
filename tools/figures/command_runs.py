@@ -21,9 +21,9 @@ output, so nobody types it:
 runs of one setting share its folder, in page order. Options after the setting: `show=4+6` keeps the first 4 and the
 last 6 lines, `stop=1` stops a command that would run for ever after its first line.
 
-Commands run without a shell, a display, a slicer, a proxy or the caller's home folder, and only `cad-agent` and `git` are on PATH, so
-two machines record the same thing. What still differs is replaced: temporary folders become `~`, times `#.# s`, ports
-and git commits `#`. A line over WIDTH characters is cut. A run that ends with another exit code than 0 says so.
+Commands run without a shell, a display, a slicer, a proxy or the caller's home folder, and only `cad-agent` and
+`git` are on PATH, so two machines record the same thing. What still differs is replaced: temporary folders become `~`,
+times `#.# s`, ports and git commits `#`, and numbers with ten or more decimals are rounded to six. A line over WIDTH characters is cut. A run that ends with another exit code than 0 says so.
 
 The site build (tools/site/compiler/site-catalog.mjs) refuses a command with no recorded run;
 tests/cli/test_command_runs.py runs `--check`.
@@ -154,7 +154,9 @@ def clean(text: str, work: Path) -> str:
         text = text.replace(str(path), name)
     text = re.sub(r" +\d+\.\d ?s\b", " #.# s", text)
     text = re.sub(r"(127\.0\.0\.1:)\d+", r"\1####", text)
-    return re.sub(r"\([0-9a-f]{7}\)", "(#######)", text)
+    text = re.sub(r"\([0-9a-f]{7}\)", "(#######)", text)
+    # 96.00000000000001 with one numpy release is 96.0 with the next
+    return re.sub(r"\b\d+\.\d{10,}(e-?\d+)?\b", lambda m: repr(round(float(m[0]), 6)), text)
 
 
 def shorten(text: str, show: str | None) -> str:

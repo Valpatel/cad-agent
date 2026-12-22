@@ -16,7 +16,8 @@ flowchart TD
     class H,R out
 ```
 
-- **What is changed:** temporary folders read `~`, times `#.# s`, ports and commits `#`. Long lines are cut with `…`,
+- **What is changed:** temporary folders read `~`, times `#.# s`, ports and commits `#`. Numbers with ten or
+  more decimals are rounded to six. Long lines are cut with `…`,
   and long outputs say where lines are left out.
 - **What a run shows:** what the command prints and how it ends. It does not show that a part fits or holds.
 - **Refusals are real too.** The recorder has no slicer, printer, display or network. So `slice` and

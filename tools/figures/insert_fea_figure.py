@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Solve the insert and limiter recipes (cadagent.simulation.insert_fea) and draw docs/img/inserts/insert-fea.svg.
 
-    PYTHONPATH=software python3 tools/figures/insert_fea_figure.py            # solve, record, draw (needs cad, fea; ~15 min)
+    PYTHONPATH=software python3 tools/figures/insert_fea_figure.py            # solve, record, draw (needs cad, fea; about 10 min)
     PYTHONPATH=software python3 tools/figures/insert_fea_figure.py --draw     # redraw from the committed record
     PYTHONPATH=software python3 tools/figures/insert_fea_figure.py --check    # exit 1 if the SVG is not the record's
 

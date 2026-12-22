@@ -982,6 +982,12 @@ numbers, and a `categories` entry that is not a list, names a part that does not
 are artefacts of the idealised support, so the design stress and every failure view leave them out ("support
 patches": capped at the design stress, never shown as failed, their share of the surface reported).
 
+`move(selector, by_mm, turn_rad, axis, point)` pushes or turns faces as one rigid body, for something much stiffer
+bonded to them (a metal insert, a screw's head). `reaction(selector)` gives the force and moment that takes, and
+`stress_at(points)` the stress anywhere inside. `cadagent.simulation.insert_fea` builds on them: a heat-set insert
+pulled and turned in its boss, and a clamp with and without a compression limiter
+([figure and numbers](mechanical/inserts.md#a-finite-element-run)).
+
 The `fea` extra installs the optional Intel PARDISO acceleration on x86-64 Linux and Windows. macOS (including
 Apple Silicon) and other architectures use the existing SciPy solver, or multigrid-preconditioned CG for large
 systems. `cad-agent update` respects those platform requirements when retaining installed extras. This changes

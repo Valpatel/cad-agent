@@ -241,6 +241,80 @@ flowchart TD
     class J out
 ```
 
+## A finite-element run
+
+`cadagent.simulation.insert_fea` solves the plastic round an insert and under a screw's head. This is one recorded run:
+an M3 insert in a 9.5 mm boss at half its calibrated low capacity, and an M4 screw through 6 mm of the same PLA.
+
+<img src="../img/inserts/insert-fea.svg" alt="Finite-element run: an M3 insert pulled (405 N) and turned (0.63 N·m) in a PLA boss, and an M4 clamp of 6 mm PLA: the plastic carries all 1600 N with no limiter, 9 % beside a flush one, and all of it again beside one 0.15 mm short" width="900" height="612">
+
+- **A pulled insert loads its tip first.** If the insert is rigid, the load's centre sits about a quarter of the way up from
+  the tip. One printed line into the wall, the bond between layers is worst just below the tip.
+- **A flush limiter takes 91 % of the clamp.** The 6 mm of plastic beside it is a tenth as stiff.
+- **A limiter 0.15 mm short takes none of it.** That is this limiter's own length tolerance. The head would need about
+  3000 N to reach it, and at 1600 N the plastic already bears 130 MPa, past its compressive strength. The run is
+  elastic, so read that as "it crushes", not as a pressure.
+
+```python
+from cadagent.simulation import insert_fea as fea
+pull = fea.boss_study("mcmaster-94459A140", "pull", interface="rigid", mesh_mm=0.42)
+pull["values"], fea.problems(pull)                                  # the numbers, and what does not add up
+fea.clamp_study("M4", 6.0, 1600, limiter_key="spirol-cl6000-m4", shortfall_mm=0.15)
+fea.ladder(lambda h: fea.boss_study(load="torque", mesh_mm=h), (0.6, 0.42, 0.3))    # does each number settle?
+```
+
+**What it is not.** The knurl is an interface, a cylinder at its crests, not modelled teeth. The run therefore solves
+two extremes of how the load enters: a rigid insert, and a load spread evenly. Creep is not modelled, and a held clamp in plastic
+creeps. The plastic is solid, elastic and the same in every direction. **Simulation does not prove strength:** print the
+[coupons](#test-coupons) and test them.
+
+<details>
+<summary>Does each number settle as the mesh gets finer?</summary>
+
+"Bond" is the stress on the layer bond over its allowable, averaged round the insert, 0.42 mm into the plastic. The
+stress at the interface's own end and at the washer's edge has no limit to settle to, so it is not reported.
+
+| Number | coarse | medium | fine | last step |
+|---|---:|---:|---:|---:|
+| Pulled, rigid: stiffness, kN/mm | 21.6 | 21.5 | 21.3 | -0.7 % |
+| Pulled, rigid: bond, one line in | 0.416 | 0.409 | 0.420 | +2.8 % |
+| Pulled, even: bond, one line in | 0.453 | 0.459 | 0.457 | -0.3 % |
+| Turned, rigid: stiffness, N·m per degree | 1.94 | 1.93 | 1.93 | -0.2 % |
+| Turned, rigid: bond, one line in | 0.244 | 0.233 | 0.231 | -0.5 % |
+| Turned, even: bond, one line in | 0.206 | 0.201 | 0.202 | +0.3 % |
+| Clamp, no limiter: plate stiffness, kN/mm | 34.8 | 34.4 | 34.1 | -0.7 % |
+| Clamp, no limiter: mid-plate squeeze, MPa | 18.2 | 18.4 | 18.5 | +0.4 % |
+| Clamp, flush limiter: the plastic's share, % | 9.0 | 8.9 | 8.8 | -0.6 % |
+| Pulled, rigid: peak at the corner, MPa | 55 | 80 | 83 | rises: not a result |
+| Clamp, no limiter: peak at the corner, MPa | 78 | 89 | 114 | rises: not a result |
+
+The mesh is 0.6, 0.42 and 0.3 mm at the insert, and 0.85, 0.6 and 0.42 mm under the washer. Every number of the run is in
+[the record](../img/inserts/insert-fea.json), with the source commit and the mesher.
+
+</details>
+
+<details>
+<summary>Checked against something independent, and where it disagrees</summary>
+
+- **Equilibrium.** The support pushes back with the load to five figures. The stress across the boss's floor carries it
+  to within 0.6 %.
+- **A twisted sleeve.** Turning a sleeve by its bore has an exact answer. The solver is within 0.8 % of its torque on a
+  0.8 mm mesh and 0.4 % on 0.5 mm.
+- **Shear along the insert: disagrees.** The bar on a shear bed (Volkersen) puts the load's centre at 0.40 of the insert's
+  length from its tip (0.36 in torque). The run puts it at 0.26 (0.28), so the closed form understates how much the tip takes.
+- **The mean shear reads lower one line in.** F / (π D L) is 4.8 MPa at the knurl. One line further out, on a larger
+  cylinder, that is 4.1 MPa, and the evenly loaded run reads 3.7 MPa at mid-length.
+- **The plate's stiffness: the run is above both models.** Shigley's cone gives 30.0 kN/mm with no limiter, and the
+  column under the washer 14.7. The run gives 34.1. Round a limiter's wider hole they are 16.4, 4.2 and 20.0.
+- **The force to seat a limiter 0.15 mm short.** The column says 634 N, the cone 2456 N and the run 3004 N. `check_clamp`
+  takes the higher of the first two, and that is still 18 % under the run.
+- **The limiter's stiffness** is 207 kN/mm against E A / L = 197, because its ends are held from swelling.
+- **Against the calibrated capacity.** The bond one line in reaches its allowable at 886 to 965 N, and the calibration's
+  range is 811 to 1394 N. In torque it is 2.7 to 3.1 N·m against 1.3 to 4.6. The same order is not a validation: the
+  run has no knurl, and one line in is a chosen place.
+
+</details>
+
 ## What the numbers rest on
 
 The pull-out force is the knurl's cylinder sheared, F = c τ π D L. τ is half the filament's tensile strength across
@@ -402,7 +476,8 @@ CNC Kitchen’s original article is dated 2025-01-06. Its embedded video and the
   is softer than the bed assumes, and the model does not size this. The ring's hoop stiffness, which helps, is left
   out. So is the boss face under a washer on the insert, so the washer carries the whole clamp to the brass. The free
   end is not modelled. A washer that yields would dish, and the spread would shrink.
-- CAD and closed forms do not prove a joint holds. Print the coupons and measure.
+- **The finite-element run** has no knurl and no creep, and one modulus in every direction.
+- CAD, closed forms and simulation do not prove a joint holds. Print the coupons and measure.
 
 ## Sources and survey
 
@@ -465,6 +540,8 @@ boss rules, each row's verdicts on built cases, the CLI's exit codes, and the co
 The printed hole's tests check SPIROL's filler steps, CNC Kitchen's 4.2 mm, the RepRap table and Nophead's faceting numbers as golden vectors. They also plant three defects the check must catch: a filled joint drawn with the unfilled hole, a coarse mesh drawn at the round hole, and a boss too thin for the nozzle.
 `tests/library/test_hardware.py` holds the washer and head rows to bd_warehouse's files and the standards' rows.
 `tests/mechanical/test_insert_figures.py` redraws every figure on this page from the module and fails if one has gone stale.
+`tests/simulation/test_insert_fea.py` solves the finite-element run's coarse meshes again, holds the record, its figure and
+the table above to them, and plants a load the wrong way, a load left off and a missing limiter, which must be caught.
 Its existing number check also runs the actual joint declaration above through `cad-agent inserts`, checking fresh
 JSON and exit status independently: the documented WARN joints pass; a thinner insert boss fails while the separate
 clamp remains WARN. The numeric, source and figure checks remain; a model verdict is not a measured coupon result.

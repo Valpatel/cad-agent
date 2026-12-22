@@ -112,6 +112,17 @@ def test_the_boss_balances_and_the_committed_run_agrees(F, record, load, interfa
         assert 0.85 * mean * (R / (R + F.OFFSET_MM)) ** (1 if load == "pull" else 2) < mid < mean
 
 
+def test_the_boss_is_the_solid_it_says(F):
+    from cadagent.mechanical import inserts as I
+    s, d = F.boss_solid(I.insert(INSERT), 9.5)
+    disc = lambda dia, h: math.pi * dia ** 2 / 4 * h
+    f = d["fillet"]                                                # the root's fillet only, by Pappus
+    root = (1 - math.pi / 4) * f ** 2 * 2 * math.pi * (d["outside"] / 2 + f * (10 - 3 * math.pi) / (12 - 3 * math.pi))
+    want = (disc(d["base_outside"], d["base"]) + disc(d["outside"], d["top"] - d["base"]) + root
+            - disc(d["knurl"], d["length"]) - disc(d["hole"], d["tip"] - d["pocket"]))
+    assert s.val().Volume() == pytest.approx(want, rel=1e-6)
+
+
 def test_a_load_applied_the_wrong_way_or_left_off_is_caught(F, monkeypatch):
     from cadagent.simulation.fea import Study
     force = Study.force

@@ -177,10 +177,8 @@ def boss_panel(rec: Dict[str, Any], x: float, top: float, k: float, title: str) 
     stiff = "stiffness_kn_per_mm" if kind == "pulled" else "stiffness_nm_per_deg"
     unit, dg = ("kN/mm", 1) if kind == "pulled" else ("N·m per degree", 2)
     y = bottom + 20
-    u += [B.text(x, y, f"stress on the layer bond, one line in: {num(a['values']['bond_peak'])}–"
-                 f"{num(b['values']['bond_peak'])} of allowable" if a["values"]["bond_peak"] < b["values"]["bond_peak"] else
-                 f"stress on the layer bond, one line in: {num(b['values']['bond_peak'])}–"
-                 f"{num(a['values']['bond_peak'])} of allowable", "small"),
+    low, high = sorted(v["values"]["bond_peak"] for v in (a, b))
+    u += [B.text(x, y, f"layer bond, one line in: {num(low)}–{num(high)} of allowable", "small"),
           B.text(x, y + 16, f"stiffness: {num(b['values'][stiff], dg)}–{num(a['values'][stiff], dg)} {unit}", "small")]
     return u
 
@@ -213,7 +211,7 @@ def clamp_panel(rec: Dict[str, Any], name: str, title: str, x: float, top: float
     f = rec["cases"][name]["finest"]
     c, v = f["case"], f["values"]
     cx, bottom = x + 130, top + c["thickness_mm"] * k
-    u = [B.text(x, top - 40, title, "big")]
+    u = [B.text(x, top - 48, title, "big")]
     u += heat(f["map"]["squeeze_mpa"], f["map"]["step_mm"], cx, bottom, k, f["bearing_limit_mpa"])
     lim = I.LIMITERS[c["limiter"]] if c["limiter"] else None
     if lim:
@@ -223,7 +221,7 @@ def clamp_panel(rec: Dict[str, Any], name: str, title: str, x: float, top: float
             u.append(B.rect(x0, bottom - h, x1 - x0, h, "metal"))
     u.append(B.rect(cx - 2 * k, top - 9, 4 * k, c["thickness_mm"] * k + 9, "screw"))
     u.append(B.rect(cx - c["face_mm"] / 2 * k, top - 9, c["face_mm"] * k, 9, "metal"))
-    u += [B.line(cx, top - 36, cx, top - 18, "pullarrow"), B.poly([(cx, top - 11), (cx - 6, top - 21), (cx + 6, top - 21)], "tip")]
+    u += [B.line(cx, top - 34, cx, top - 18, "pullarrow"), B.poly([(cx, top - 11), (cx - 6, top - 21), (cx + 6, top - 21)], "tip")]
     u.append(B.rect(cx - 130, bottom, 260, 7, "metal"))
     y = bottom + 26
     lines = [f"the plastic carries {v['plastic_share'] * 100:.0f} % of {c['preload_n']:.0f} N",
@@ -258,7 +256,7 @@ def draw(rec: Dict[str, Any]) -> str:
     body.append(B.text(24, ly + 38, "Bosses: rigid insert, the layer bond against its allowable. Clamps: the squeeze across the "
                        "layers against half the compressive strength.", "small"))
     m = rec["mesher"]
-    body.append(B.text(24, ly + 54, "Red at the insert's end and the washer's edge is a singular corner, not a result. "
+    body.append(B.text(24, ly + 54, "The insert's end and the washer's edge are singular corners: the stress there is not a result. "
                        "The knurl is an interface; creep is not modelled.", "small"))
     body.append(B.text(24, ly + 70, f"cadagent.simulation.insert_fea at {rec['source']['commit'][:8]}, gmsh {m['gmsh']}, "
                        f"{rec['recorded']}. A simulation, not a test: it does not prove strength.", "small"))

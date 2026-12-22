@@ -98,8 +98,9 @@ def boss_solid(ins: I.Insert, outside_mm: float, floor_mm: float = 1.5, base_mm:
             "base_outside": base_outside_mm, "length": ins.length_mm, "fillet": fillet_mm}
     s = cq.Workplane("XY").circle(base_outside_mm / 2).extrude(base_mm)
     s = s.union(cq.Workplane("XY").circle(outside_mm / 2).extrude(top))
-    s = s.edges(cq.selectors.BoxSelector((-outside_mm, -outside_mm, base_mm - 0.01),
-                                         (outside_mm, outside_mm, base_mm + 0.01))).fillet(fillet_mm)
+    root = outside_mm / 2 + 0.01                            # by its bounding box: the base's rim has the same centre
+    s = s.edges(cq.selectors.BoxSelector((-root, -root, base_mm - 0.01), (root, root, base_mm + 0.01),
+                                         boundingbox=True)).fillet(fillet_mm)
     s = s.cut(cq.Workplane("XY").workplane(offset=dims["pocket"]).circle(dims["hole"] / 2).extrude(top))
     return s.cut(cq.Workplane("XY").workplane(offset=dims["tip"]).circle(knurl / 2).extrude(top)), dims
 

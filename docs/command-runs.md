@@ -559,11 +559,11 @@ leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 
 ```mermaid
 flowchart LR
-    L["library"] --> S["symbols and<br/>footprints"] --> K["your board<br/>in KiCad"]
+    L["library"] --> K["your board<br/>in KiCad"]
     K --> R["KiCad's<br/>reports"] --> P["pcb-check"]
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
     classDef out fill:#ffe1cc,stroke:#bd3a12,color:#173d3c
-    class L,S,P here
+    class L,P here
     class K,R out
 ```
 

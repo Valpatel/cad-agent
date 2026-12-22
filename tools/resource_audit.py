@@ -29,7 +29,8 @@ a failure, so the weekly run cannot flake. Online sources, adopted rather than r
 - OSV.dev (``/v1/querybatch``, ``/v1/vulns``): advisories for PyPI and npm packages and git commits, including the
   OpenSSF malicious-packages feed (MAL- ids); the same database pip-audit and osv-scanner query;
 - ``npm audit --package-lock-only`` (when npm is installed): the npm registry's advisories for the lockfile;
-- PyPI's JSON API and the npm registry: latest release, release dates, licences, deprecation;
+- PyPI's JSON API and the npm registry: releases and their dates, licences, deprecation. A Python licence and its
+  advisories are those of the newest release our range allows, which can be older than the newest on PyPI;
 - deps.dev (Open Source Insights): resolved dependency graphs, for the direct-plus-transitive counts and the transitive
   Python packages OSV is asked about;
 - the npm registry's tarballs named by the web kit receipts: the package integrity and each vendored file's bytes;
@@ -161,8 +162,10 @@ LIMITS = [
     'Licences come from licence files and registry metadata (GitHub, PyPI, npm), matched by keyword; they are not a legal review.',
     'Link checks see status codes and redirects, not content: a parked or replaced page that answers 200 passes. Domain expiry is not checked.',
     'GitHub links are checked at repository level; a missing file or anchor inside a live repository is not seen.',
-    'Python versions are checked at the newest release and the lowest release our range allows, not at every version in between.',
-    'Transitive Python dependencies are checked at the versions deps.dev resolves for our newest direct releases; an '
+    'Python versions are checked at the newest and the lowest release each of our ranges allows, not at every version in between; '
+    'a release the range leaves out is not checked.',
+    'Transitive Python dependencies are checked at the versions deps.dev resolves for the newest direct '
+    'releases our ranges allow; an '
     'existing environment may hold other versions, and --installed checks only the installed versions of our direct dependencies.',
     'Libraries bundled inside a vendored file (DOMPurify and KaTeX inside mermaid.min.js) are checked at the versions its '
     'receipt records; whether the bundling library reaches the affected code is not assessed.',
@@ -588,7 +591,7 @@ def advisory_finding(rep, subject, label, version, vulns, context, action_fix, w
         action = 'Malicious package: remove it now, rotate any secret the environment could read, and tell the owner.'
     n = f"{len(ids)} known {'advisory' if len(ids) == 1 else 'advisories'}"
     title = {'floor': f'our range allows {label} {version}, which has {n}',
-             'latest': f'the newest release, {label} {version}, has {n}',
+             'latest': f'the newest release our range allows, {label} {version}, has {n}',
              'installed': f'{label} {version} installed here has {n}',
              'locked': f'{label} {version} in the lockfile has {n}',
              'vendored': f'the vendored {label} {version} has {n}',
@@ -633,6 +636,24 @@ def licence_from_pypi(info):
         return lic
     cls = [c.split(' :: ')[-1] for c in info.get('classifiers') or [] if c.startswith('License :: ')]
     return ', '.join(cls) or (lic[:60] + '…' if lic else None)
+
+
+def pypi_licence(rep, net, row, versions, info):
+    """The licence PyPI declares for the releases we would install: a project can change it between releases. `info` is the
+    newest release's metadata, used only when that release is one of them. When the releases differ, each is named."""
+    found = {}
+    for ver in versions:
+        if ver != info.get('version'):
+            status, data, err = net.json(f"https://pypi.org/pypi/{row['name']}/{urllib.parse.quote(ver)}/json")
+            if status != 200 or not isinstance((data or {}).get('info'), dict):
+                rep.add('py-unverified', 'info', row['id'], f"PyPI could not be read for {row['name']} {ver}", err or f'HTTP {status}',
+                        'Its licence was not checked. Run again later.', key=f'licence|{ver}')
+                continue
+            found[ver] = licence_from_pypi(data['info'])
+        else:
+            found[ver] = licence_from_pypi(info)
+    names = {x for x in found.values() if x}
+    return names.pop() if len(names) == 1 else '; '.join(f'{ver}: {lic}' for ver, lic in found.items() if lic) or None
 
 
 # ------------------------------------------------------------------------------------------------------------- Python
@@ -694,21 +715,123 @@ def python_context_packages(tree):
     return python_packages(tree.read('pyproject.toml') or '', additional)
 
 
-def lowest_release(releases, floor):
-    """The lowest final (non-pre, non-yanked) release a floor allows."""
-    op, ver = floor
-    if op in ('==', '==='):
-        return ver
-    ok = []
-    for v, files in (releases or {}).items():
-        if not re.fullmatch(r'\d+(\.\d+)*', v) or (files and all(f.get('yanked') for f in files)):
+PEP440 = re.compile(r"""^\s*v?(?:(?P<epoch>\d+)!)?(?P<release>\d+(?:\.\d+)*)
+    (?:[-_.]?(?P<pre>alpha|a|beta|b|preview|pre|c|rc)[-_.]?(?P<pre_n>\d*))?
+    (?P<post>-(?P<post_n1>\d+)|[-_.]?(?:post|rev|r)[-_.]?(?P<post_n2>\d*))?
+    (?P<dev>[-_.]?dev[-_.]?(?P<dev_n>\d*))?
+    (?:\+(?P<local>[a-z0-9]+(?:[-_.][a-z0-9]+)*))?\s*$""", re.I | re.X)
+CLAUSE = re.compile(r'^(===|==|~=|!=|<=|>=|<|>)\s*(\S+)$')
+Version = collections.namedtuple('Version', 'epoch release pre post dev local')
+
+
+def pep440(text):
+    """A Python version as a tuple that sorts in PEP 440's order, or None when it is not a version.
+
+    This tool runs with the standard library and pyyaml alone, so it cannot import ``packaging``; the tests compare
+    the two."""
+    m = PEP440.match(str(text))
+    if not m:
+        return None
+    release = tuple(int(x) for x in m['release'].split('.'))
+    while len(release) > 1 and not release[-1]:
+        release = release[:-1]
+    post = int(m['post_n1'] or m['post_n2'] or 0) if m['post'] else -1
+    dev = int(m['dev_n'] or 0) if m['dev'] else float('inf')
+    if m['pre']:
+        letter = {'alpha': 'a', 'beta': 'b'}.get(m['pre'].lower(), m['pre'].lower())
+        pre = (0, letter if letter in 'ab' else 'rc', int(m['pre_n'] or 0))
+    else:
+        pre = (-1, '', 0) if m['dev'] and not m['post'] else (1, '', 0)       # 1.0.dev1 < 1.0a1 < 1.0
+    local = tuple((1, int(x), '') if x.isdigit() else (0, 0, x) for x in re.split(r'[-_.]', (m['local'] or '').lower()) if x)
+    return Version(int(m['epoch'] or 0), release, pre, post, dev, local)
+
+
+def is_pre(v):
+    return v.pre[0] <= 0 or v.dev != float('inf')
+
+
+def parse_spec(spec):
+    """[(operator, version text)] of a specifier such as '>=4.11,<5'; None when a part cannot be read."""
+    out = []
+    for part in filter(None, (x.strip() for x in spec.split(','))):
+        m = CLAUSE.match(part)
+        if not m:
+            return None
+        op, ver = m.groups()
+        base = pep440(ver[:-2] if ver.endswith('.*') and op in ('==', '!=') else ver)
+        if op != '===' and (base is None or (op == '~=' and '.' not in PEP440.match(ver)['release'])):
+            return None
+        out.append((op, ver))
+    return out
+
+
+def clause_allows(op, ver, text):
+    """Does one specifier clause allow the release named `text`? PEP 440's rules, as pip applies them."""
+    if op == '===':
+        return text.lower() == ver.lower()
+    v, wild = pep440(text), ver.endswith('.*')
+    want = pep440(ver[:-2] if wild else ver)
+    public = v._replace(local=())
+    def starts(prefix):                        # '==1.2.*' also matches 1.2rc1 and 1.2.0.post1
+        padded = v.release + (0,) * (len(prefix) - len(v.release))
+        return v.epoch == want.epoch and padded[:len(prefix)] == prefix
+    def digits(t):                             # the release as written: 1.20.* is not 1.2.*, and 2.0.* is not 2.*
+        return tuple(int(x) for x in PEP440.match(t)['release'].split('.'))
+    if op in ('==', '!='):
+        same = starts(digits(ver[:-2])) if wild else (v if want.local else public) == want
+        return same == (op == '==')
+    if op == '~=':
+        return public >= want and starts(digits(ver)[:-1])
+    if op == '>=':
+        return public >= want
+    if op == '<=':
+        return public <= want
+    if op == '<':                              # '<5' leaves out 5.0rc1 as well, and '<5.post1' leaves out 5.post1.dev1
+        own = (v.epoch, v.release) == (want.epoch, want.release) and (want.post < 0 or v[2:4] == want[2:4])
+        return v < want and not (own and is_pre(v) and not is_pre(want))
+    own = public == want or v.post >= 0 > want.post and v._replace(post=-1, dev=float('inf'), local=()) == want
+    return v > want and not own                # '>5' leaves out 5.post1 and 5+local, and '>5rc1' does not
+
+
+def allowed_releases(releases, spec):
+    """The releases a specifier lets pip install, oldest first; None when the specifier cannot be read.
+
+    As pip does: a release with no file, or with every file yanked, does not count, except a yanked one that an exact
+    pin names; a pre-release counts only when the specifier names one or no final release satisfies it."""
+    clauses = parse_spec(spec)
+    if clauses is None:
+        return None
+    exact = [ver for op, ver in clauses if op in ('==', '===') and not ver.endswith('.*')]
+    found = []
+    for text, files in (releases or {}).items():
+        v = pep440(text)
+        if v is None or not files or not all(clause_allows(op, ver, text) for op, ver in clauses):
             continue
-        if vkey(v) > vkey(ver) or (op != '>' and vkey(v) == vkey(ver)):
-            ok.append(v)
-    if op == '~=':                 # ~=X.Y allows X.*; ~=X.Y.Z allows X.Y.*
-        prefix = ver.split('.')[:-1]
-        ok = [v for v in ok if v.split('.')[:len(prefix)] == prefix]
-    return min(ok, key=vkey) if ok else None
+        if exact or not all(f.get('yanked') for f in files):
+            found.append((v, text))
+    named = any(op != '!=' and (w := pep440(ver[:-2] if ver.endswith('.*') else ver)) and is_pre(w) for op, ver in clauses)
+    finals = [x for x in found if not is_pre(x[0])]
+    return [text for _, text in sorted(found if named or not finals else finals)]
+
+
+def pypi_ranges(rep, row, releases):
+    """What each group's range allows today: {group: [releases, oldest first]} for the groups that allow any, with a
+    finding for each range that nothing satisfies or that this report cannot read."""
+    out = {}
+    for group, spec in row['range'].items():
+        spec = '' if spec == 'any' else spec
+        found = allowed_releases(releases, spec)
+        if found:
+            out[group] = found
+        elif found is None:
+            rep.add('py-unverified', 'info', row['id'], f"the range of {row['name']} cannot be read", f'{group}: {spec!r}',
+                    'Write it as PEP 440 clauses separated by commas, such as >=1.2,<2.', key=f'range|{group}')
+        else:
+            newest = allowed_releases(releases, '') or ['none']
+            rep.add('py-range-empty', 'high', row['id'], f"no release of {row['name']} satisfies our range",
+                    f"{group}: {row['name']}{spec}; the newest release is {newest[-1]}",
+                    'Nothing can be installed from this range (releases missing, or all yanked): correct it.', key=group)
+    return out
 
 
 def check_python(rep, net, installed=False):
@@ -757,15 +880,20 @@ def check_python(rep, net, installed=False):
         if status != 200 or not data:
             rep.add('py-unverified', 'info', row['id'], 'PyPI could not be read', err or f'HTTP {status}', 'Run again later.')
             continue
-        info, releases = data.get('info') or {}, data.get('releases') or {}
+        info, releases = data.get('info') or {}, data.get('releases')
+        if not isinstance(releases, dict) or not releases:
+            rep.add('py-unverified', 'info', row['id'], 'PyPI listed no releases', 'no "releases" in its answer', 'Run again later.')
+            continue
         latest = info.get('version')
         files = releases.get(latest) or []
+        ranges = pypi_ranges(rep, row, releases)
+        # the newest release each group's range allows, newest first: what a fresh install gets, and what we judge
+        judged = sorted({found[-1] for found in ranges.values()}, key=pep440, reverse=True)
         row.update(latest=latest, last_release=min((f['upload_time'][:10] for f in files), default=None),
-                   licence=licence_from_pypi(info))
-        lows = [spec_floor(s) for s in row['range'].values() if s != 'any']
-        lows = [f for f in lows if f]
-        if lows:
-            row['floor_release'] = lowest_release(releases, min(lows, key=lambda f: vkey(f[1])))
+                   allowed=judged[0] if judged else None, licence=pypi_licence(rep, net, row, judged, info))
+        floors = [found[0] for group, found in ranges.items() if spec_floor(row['range'][group])]
+        if any(spec_floor(s) for s in row['range'].values()):
+            row['floor_release'] = min(floors, key=pep440, default=None)
         if any('Development Status :: 7 - Inactive' in c for c in info.get('classifiers') or []):
             rep.add('py-inactive', 'medium', row['id'], f"{row['name']} says it is inactive",
                     'classifier "Development Status :: 7 - Inactive"', 'Find a maintained replacement or vendor what we use.')
@@ -776,14 +904,15 @@ def check_python(rep, net, installed=False):
         if row.get('licence') and COPYLEFT.search(row['licence']) and row['name'] not in notices and norm(row['name']) not in norm(notices):
             rep.add('licence-copyleft-unlisted', 'low', row['id'], f"copyleft {row['name']} is not in THIRD_PARTY_NOTICES.md",
                     f"PyPI licence: {row['licence']}", 'Add it to the runtime table with how we use it (imported or external program).')
-        for ctx, ver in (('latest', latest), ('floor', row.get('floor_release')), ('installed', row.get('installed'))):
-            if ver and not (ctx != 'latest' and ver == latest):
-                asks.append(dict(q={'package': {'ecosystem': 'PyPI', 'name': row['name']}, 'version': ver}, row=row, ctx=ctx,
-                                 ver=ver, subject=row['id']))
-        for ver in row['pins']:
-            if ver != latest:
-                asks.append(dict(q={'package': {'ecosystem': 'PyPI', 'name': row['name']}, 'version': ver}, row=row,
-                                 ctx='locked', ver=ver, subject=row['id']))
+        # an exact pin is reported as one ('locked'), not as the newest release of a range
+        newest = [v for v in judged if v not in row['pins'] or any(found[-1] == v and not row['range'][g].startswith('==')
+                                                                   for g, found in ranges.items())]
+        for ctx, vers in (('latest', newest), ('floor', [row.get('floor_release')]), ('installed', [row.get('installed')]),
+                          ('locked', row['pins'])):
+            for ver in vers:
+                if ver and (ctx == 'latest' or ver not in newest):
+                    asks.append(dict(q={'package': {'ecosystem': 'PyPI', 'name': row['name']}, 'version': ver}, row=row, ctx=ctx,
+                                     ver=ver, subject=row['id']))
     for a in osv_lookup(rep, net, asks):
         if a.get('vulns') is None:
             continue
@@ -792,15 +921,16 @@ def check_python(rep, net, installed=False):
         scope = ' (dev extra only)' if set(a['row']['groups']) <= {'dev'} else ''
         advisory_finding(rep, a['row']['id'], a['row']['name'], a['ver'], a['vulns'], a['ctx'],
                          {'floor': 'Raise the floor to >={target} in pyproject.toml.',
-                          'latest': 'Upgrade to >={target} when it is released.',
+                          'latest': 'Upgrade to >={target}' + (' when it is released.' if a['ver'] == a['row']['latest'] else
+                                    f"; if our range leaves it out, qualify it and widen the range (the newest is {a['row']['latest']})."),
                           'locked': 'Update the exact pin to >={target} in its owning requirements file.',
                           'installed': 'Upgrade this environment to >={target}.'}[a['ctx']], scope)
-    # deps.dev: the resolved graph of each newest release, for "direct plus transitive" per extra.
-    rep.sources['deps.dev'] = 'api.deps.dev v3 dependency graphs (newest releases)'
+    # deps.dev: the resolved graph of the newest release each range allows, for "direct plus transitive" per extra.
+    rep.sources['deps.dev'] = 'api.deps.dev v3 dependency graphs (newest releases our ranges allow)'
     by_name = {r['name']: r for r in rep.inventory['python']}
     graphs = net.map(lambda n: net.json(f"https://api.deps.dev/v3/systems/pypi/packages/{urllib.parse.quote(n)}"
-                                        f"/versions/{urllib.parse.quote(by_name[n]['latest'])}:dependencies"),
-                     sorted(n for n, r in by_name.items() if r.get('latest')))
+                                        f"/versions/{urllib.parse.quote(by_name[n]['allowed'])}:dependencies"),
+                     sorted(n for n, r in by_name.items() if r.get('allowed')))
     closure, resolved = {}, collections.defaultdict(set)      # resolved[(name, version)] = the direct packages that pull it in
     for name, (status, data, _err) in graphs.items():
         if status == 200 and isinstance(data, dict) and data.get('nodes'):
@@ -821,7 +951,8 @@ def check_python(rep, net, installed=False):
 
 
 def check_transitive(rep, net, resolved):
-    """OSV for the packages our direct dependencies pull in, at the versions deps.dev resolved for their newest releases.
+    """OSV for the packages our direct dependencies pull in, at the versions deps.dev resolved for the
+    newest release each range allows.
 
     Subject pypi:<name>; the finding names the direct packages it comes through. Its scope is deps.dev: when a later run
     cannot read the graphs, the weekly issue keeps it rather than calling it resolved."""
@@ -2767,6 +2898,15 @@ def fold(summary, lines):
     return [f'<details><summary>{summary}</summary>', '', *lines, '', '</details>', '']
 
 
+def newest_allowed(p):
+    """The newest release a package's range allows, and the newest on PyPI when the range leaves it out. (A report from
+    before `allowed` was recorded has `latest` alone; none of its ranges had an upper bound.)"""
+    allowed, latest = p.get('allowed', p.get('latest')), p.get('latest')
+    if not allowed and any(parse_spec('' if s == 'any' else s) is None for s in (p.get('range') or {}).values()):
+        return 'unknown: the range cannot be read'
+    return (allowed or 'none') + f' ({latest} is outside the range)' if latest and allowed != latest else allowed or ''
+
+
 def to_markdown(r, inventory=True, limit=None, figure=None):
     """The report as one Markdown page. figure: a picture of the findings to show after the lede (a path from the page).
 
@@ -2811,18 +2951,18 @@ def to_markdown(r, inventory=True, limit=None, figure=None):
         body = ['### Python dependencies', '']
         counts = ex.get('python_counts') or {}
         if counts:
-            body += ['| Extra | Direct | With transitive (deps.dev, newest releases) |', '|---|---|---|'] + \
+            body += ['| Extra | Direct | With transitive (deps.dev, newest allowed releases) |', '|---|---|---|'] + \
                    [f"| {g} | {c['direct']} | {c['with_transitive'] if c['with_transitive'] is not None else 'unknown'} |"
                     for g, c in counts.items()] + ['']
         if 'python_transitive' in ex:
             body += [f"{len(ex['python_transitive'])} transitive packages (at the versions deps.dev resolves) were also checked "
                     'against OSV; findings on them name the direct dependency they come through.', '']
-        body += ['| Package | Extras | Range | Newest | Released | Licence | Lowest allowed | Advisories (newest / lowest) |',
+        body += ['| Package | Extras | Range | Newest allowed | Last release | Licence | Lowest allowed | Advisories (newest allowed / lowest) |',
                 '|---|---|---|---|---|---|---|---|']
         for p in inv['python']:
             adv = p.get('advisories') or {}
             body.append(f"| `{p['name']}` | {', '.join(p['groups'])} | {cell(', '.join(sorted(set(p['range'].values()))))} | "
-                       f"{p.get('latest') or ''} | {p.get('last_release') or ''} | {cell(p.get('licence') or '')} | "
+                       f"{newest_allowed(p)} | {p.get('last_release') or ''} | {cell(p.get('licence') or '')} | "
                        f"{p.get('floor_release') or ''} | {len(adv.get('latest', []))} / {len(adv.get('floor', []))} |")
         nc = ex.get('npm_counts') or {}
         body += ['', '### npm (site build and browser tests)', '', f"{nc.get('direct', 0)} direct, {nc.get('with_transitive', 0)} "

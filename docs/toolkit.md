@@ -1242,7 +1242,15 @@ change to any of them needs a `**Projects must change**` fragment in [`docs/chan
 Stresses are element corner peaks, never averaged. The P2 strain is linear in a tetrahedron, so its extremes sit at the
 corners; the safety factor, the hot spots and the per-vertex colours all use the highest corner stress there. The
 volume-weighted average is exported too and shown as "smoothed". Where it falls well below the peak (a hot spot says
-so), the mesh is coarse for that gradient. `overstressed_share(load_factor)` is the share of the volume in elements
+so), the mesh is coarse for that gradient.
+
+An element can touch the surface with only a corner or an edge, and the mesher decides which do. The pictures, the
+animation and the viewer then show its stress on the surface triangles round that corner, so a peak on the surface shows
+on any mesh, and the black region can reach one triangle too far. A peak inside the material, or beside a clamp or load
+patch, has no checked triangle. The viewer, the default picture title and the animation then say that the surface reads
+low: use the design stress and the hot spots.
+
+`overstressed_share(load_factor)` is the share of the volume in elements
 whose peak is past the strength. It counts whole elements, so it is an upper bound on the overstressed volume.
 `animate()` and the viewer both report it.
 
@@ -1337,7 +1345,7 @@ Showing how it fails, for the report:
   regions past the strength turn black, and every frame gives the overstressed volume share (an upper bound).
 - `export_viewer(json)`: data for the interactive viewer in the web kit (`fea-viewer.js`, `fea.html`). The boundary
   surface only (a few MB at most at ~100k tets), with per-vertex displacement, peak and smoothed von Mises stress,
-  each triangle's element peak, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
+  each triangle's peak stress, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
   over the load factor, and up to eight **hot spots**: the highest stresses away from the supports, at least 4 mesh
   sizes apart. Each has the load factor at which it reaches the strength, a plain hint from the CAD faces it lies on
   ("edge of a Ø5.5 hole", "R4 inside fillet", "flat face, 1.9 mm from an R4 inside fillet", "sharp inside corner"),

@@ -63,11 +63,9 @@ not measure room for the head or the tool above the plate.
 <img src="../img/fasteners/hole-clearance-explorer.svg" alt="Rib beside a screw hole, before its controls load: an M4 countersink in section with a 3 mm rib 3 mm from its axis. Added after the hole, the rib leaves 11.95 mm³ of material inside the countersink and the Holes clear check fails; with the hole cut last, the check passes" width="640" height="300">
 </cad-hole-clearance>
 
-Try these:
-
-- **Hole cut last.** The same rib passes in every position, because the cut goes through it.
-- **Move the rib to 6 mm.** It now clears the countersink by 0.30 mm, so the wrong order passes too. With M5 it fails again.
-- **Overlap 2.5 mm.** The rib reaches through the countersink into the clearance hole, and the row lists both.
+Try the rib at 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too, until the screw becomes an
+M5. With 2.5 mm of overlap the rib reaches the clearance hole as well, and the row lists both. With the hole cut last,
+every position passes.
 
 ## Features that print or bend badly
 

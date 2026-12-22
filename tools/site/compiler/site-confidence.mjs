@@ -46,8 +46,9 @@ const MEANS = 'High is about 0.9, medium 0.7 and low 0.4: a rough chance that th
   + 'measured rate. Unknown means nobody has assessed it yet. None of them says that a part will fit or hold.';
 
 /** The confidence section of one area page, as { html, md }; empty when the area has no tool and no rule.
- * Every assessed tool and its level stay in view and only the reasons fold, so rating more tools does not grow the page
- * into a wall of text (tests/site/layout/walls.mjs). `tools` are catalogue entries, `rules` from rulesByArea, `home(id)` the page of a source record. */
+ * Every assessed tool and its level stay in view, side by side in the summary line, and only the reasons fold, so rating
+ * more tools does not grow the page into a wall of text (tests/site/layout/walls.mjs).
+ * `tools` are catalogue entries, `rules` from rulesByArea, `home(id)` the page of a source record. */
 export function confidenceSection({ tools = [], rules = [], home = () => null }) {
   if (!tools.length && !rules.length) return { html: '', md: '' };
   const rated = rules.filter(r => r.confidence.level !== 'unknown')
@@ -58,12 +59,11 @@ export function confidenceSection({ tools = [], rules = [], home = () => null })
   const summary = [tools.length && `${plural(tools.length, 'tool')}: ${said(tally(tools))}.`,
     rules.length && `${plural(rules.length, 'rule')}: ${said(tally(rules))}.`].filter(Boolean);
   const tool = t => `<li><a href="${esc(local(t.doc || t.url))}"><code>${esc(t.name)}</code></a> ${badge(t.confidence)}`
-    + (t.confidence.level === 'unknown' ? '' : `<details><summary>Why <code>${esc(t.name)}</code> is ${esc(t.confidence.level)}</summary>${esc(t.confidence.basis || '')} `
-      + `<span class="refs-meta">${esc(evidence(t.confidence))}${t.confidence.sources.length ? ': ' + t.confidence.sources.map(source).join(', ') : ''}</span></details>`) + '</li>';
+    + (t.confidence.level === 'unknown' ? '' : ` ${esc(t.confidence.basis || '')} <span class="refs-meta">${esc(evidence(t.confidence))}${t.confidence.sources.length ? ': ' + t.confidence.sources.map(source).join(', ') : ''}</span>`) + '</li>';
   const known = tools.filter(t => t.confidence.level !== 'unknown'), unrated = tools.filter(t => t.confidence.level === 'unknown');
   const html = `<section class="refs-confidence" aria-labelledby="confidence"><h2 id="confidence">Confidence in our tools and rules</h2>`
     + `<p>${esc(summary.join(' '))} ${esc(MEANS)}</p>`
-    + (known.length ? `<ul class="refs-tools">${known.map(tool).join('')}</ul>` : '')
+    + (known.length ? `<details><summary>${esc(plural(known.length, 'assessed tool'))}: ${known.map(t => `<code>${esc(t.name)}</code> ${badge(t.confidence)}`).join(' ')}</summary><ul class="refs-tools">${known.map(tool).join('')}</ul></details>` : '')
     + (unrated.length ? `<details><summary>${esc(plural(unrated.length, 'tool'))} nobody has assessed yet</summary><ul class="refs-tools">${unrated.map(tool).join('')}</ul></details>` : '')
     + (rated.length ? `<details><summary>${esc(plural(rated.length, 'assessed rule'))}</summary><ul class="refs-tools">${rated.map(r => `<li><code>${esc(r.id)}</code> ${badge(r.confidence)} ${esc(r.quantity)} `
       + `<span class="refs-meta">${r.confidence.sources.map(source).join(', ')}; ${esc(plural(r.confidence.tests.length, 'test'))}</span></li>`).join('')}</ul></details>` : '')

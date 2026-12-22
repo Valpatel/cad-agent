@@ -166,6 +166,14 @@ def test_through_bolt_closes_the_seam_but_too_much_crushes_the_column():
     assert lo > hi and "no torque does both" in by["layers closed"]["detail"]
 
 
+def test_planted_side_load_peels_an_upright_boss_off_its_root():
+    # 270 N bends the root to 33.3 MPa: over the 31 MPa the layers hold across them, under the 35 MPa along them
+    sec = pj.tube(12, 5.5)
+    r = pj.root_peel(PLA, 270, 20, sec)
+    assert r["verdict"] == "fail" and r["margin"] == pytest.approx(31 * sec["second_moment_mm4"] / (270 * 20 * 6))
+    assert pj.root_peel(PLA, 270, 20, sec, axis=(1, 0, 0), load_dir=(0, 0, 1))["verdict"] != "fail"
+
+
 def test_planted_slack_rod_leaves_the_seam_opening():
     r = pj.root_peel(PLA, 100, 20, pj.tube(12, 5.5), bolt=pj.through_bolt(5, 0.8, preload_n=1200))
     assert rows(r)["layers closed"]["verdict"] == "warn"                    # 600 N kept, 1102 N needed

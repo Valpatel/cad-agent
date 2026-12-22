@@ -936,7 +936,7 @@ def _prompt(m: Mapping[str, Any], template: Mapping[str, Any]) -> str:
         "## How to review",
         "",
         "1. Read `gates.json` and the packet's `measurements` and `findings` before any image. A stale verdict is",
-        "   not a pass.",
+        "   not a pass. The packet's `pitfalls` lists the common mistakes no gate here measured: look for each.",
         "2. Answer every checklist question `yes`, `no` or `unclear` from the views it names. Give `evidence` (what",
         "   you saw or read), the `views` you used, and set `image_only`: `true` when the answer rests on the images",
         "   alone, `false` when a measurement backs it (list it in `measurements`: `gate:<name>`, a check id or a",

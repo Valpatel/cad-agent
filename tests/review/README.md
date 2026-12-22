@@ -22,7 +22,7 @@ flowchart TD
 | File | What it tests |
 |---|---|
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
-| [`dossier/`](dossier/README.md) | The design dossier: schema, registry, lint and the reviewer pass |
+| [`dossier/`](dossier/README.md) | The design dossier: schema, build registry, lint and status, the reviewer's sign-off |
 | `test_confidence.py` | Confidence on every tool and rule (#143): a missing, wrong or overstated level fails |
 | `test_gate_assembly.py` | Assembly access and finite source-bound guide playback/preflight/progress, on box worlds and real geometry |
 | `test_gate_bench.py` | The gate bench: the clean fixture and each seeded defect |
@@ -37,6 +37,7 @@ flowchart TD
 | `test_hash_platform.py` | Content hashes are bound to the platform that made them |
 | `test_packet.py` | The section review packet; a not-drawn warning reaches every section's packet |
 | `test_packet_pictures.py` | The review-packet pictures on the site stay tied to the run that drew them |
+| `test_pitfalls.py` | The pitfall catalogue: every named check, test and lesson exists, the page and its anchors are current, and what a packet did not measure |
 | `test_references.py` | The reference registry (`docs/research/references.yaml`): entries well formed, every cited id resolves |
 | `test_review.py` | `review_html` and the review page: local assets, no pass without a current check |
 | `test_volume_precision.py` | Analytic controls for volume cancellation, topology and uncertain decisions |

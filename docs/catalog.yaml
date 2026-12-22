@@ -299,6 +299,7 @@ tools:
   export-3mf: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
   init: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
   library: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
+  pitfalls: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
   overhangs: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
   package: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}
   prusa-view: {confidence: {level: unknown, estimate: null, sources: [], tests: []}}

@@ -230,10 +230,14 @@ How a level is set, checked by `python -m cadagent.review.confidence` and `tests
 - **A rule's level is derived** from its source's evidence in the registry, the sources that state the same number and
   the tests listed on it. `--write` settles it. A rule can rate below its source, because a source's best claim does not
   vouch for every number on its page.
+- **A second source counts only for the rule's own claim:** the claim in the registry names the rule (`rules`) and the
+  second source (`corroborated_by`). A claim marked `conflicting` takes no second source. A test may still reproduce it,
+  so such a rule can be `medium`.
 - **A tool's level is a person's judgement**, with its `basis` in a sentence. The check refuses a level above what the
   sources and tests allow.
-- **What the check cannot see:** whether a test really reproduces the source, or whether two sources agree on the
-  method. A reviewer reads for that.
+- **What the check cannot see:** whether a claim names the right rule, whether the second source states the same number,
+  whether a test really reproduces the source or would fail if the stored number moved, whether two sources agree on a
+  tool's method, or whether a test is skipped under another name, in its body or on a condition. A reviewer reads for that.
 - **What is not rated yet:** calculators you call only from Python, unless a command or a rule carries their numbers.
 
 The first two tools rated are `cad-agent snapfit` (medium: the resin maker's guide, whose three worked examples the tests

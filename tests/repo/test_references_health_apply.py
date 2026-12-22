@@ -88,6 +88,14 @@ def test_a_dead_link_lowers_the_class_once_per_outage(root):
     assert files == {} and p.rows == []
 
 
+def test_a_link_a_person_marked_gone_is_left_alone(root):
+    rid, url = promote(root, gone="2026-11-09: HTTP 404; no live copy found.")
+    dead = health(**{rid: entry(url, "gone", 5, http=[404])})
+    for cited in ((), (rid,)):                                   # neither a lower class nor a weekly note
+        files, p = apply(root, dead, cited=cited)
+        assert files == {} and p.rows == [] and p.notes == []
+
+
 def test_the_rest_of_the_shard_is_untouched(root):
     rid, url = promote(root)
     before = (root / SHARD).read_text().splitlines()

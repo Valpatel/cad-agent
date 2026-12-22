@@ -450,6 +450,14 @@ def test_a_shard_file_is_checked(tmp_path):
      "claims[0].corroborated_by 'nobody' is not a record id"),
     (GUIDE, {"claims": [{"text": "x", "status": "corroborated", "corroborated_by": ["maker-insert-guide"]}]},
      "claims[0] is corroborated by itself"),
+    (GUIDE, {"claims": [{"text": "x", "status": "conflicting", "corroborated_by": ["good-guide"]}]},
+     "claims[0] is conflicting, so it has no corroborated_by"),
+    (GUIDE, {"claims": [{"text": "x", "status": "encoded", "rules": ["no-such-rule"]}]},
+     "claims[0].rules 'no-such-rule' is not in docs/research/process-profiles.yaml"),
+    (GUIDE, {"claims": [{"text": "x", "status": "encoded", "rules": ["fdm-wall-maker"]}]},
+     "claims[0].rules 'fdm-wall-maker' cites 'good-guide', not this record"),
+    (GUIDE, {"claims": [{"text": "x", "status": "encoded", "rules": "fdm-wall-maker"}]},
+     "claims[0].rules must be a list of rule ids"),
     (GUIDE, {"health": {"status": "ok"}}, "`health` is not kept in git"),
     (GUIDE, {"verifed": "2026-11-01"}, "unknown fields ['verifed']"),
     (GUIDE, {"extends": "good-guide"}, "extends must be `true`"),
@@ -717,3 +725,25 @@ def test_joint_interface_readings_preserve_exact_documents_without_numerical_cla
     assert "7/10000" in nsk.data["verified"] and "not corroborated" in nsk.data["verified"]
     general = registry.resolve("skf-shaft-and-housing-fits-skf-catalog-excerpt")
     assert "General Bearing" in general.data["org"] and "not a complete" in general.data["summary"]
+
+
+def test_a_link_marked_gone_is_cited_without_it(tmp_path):
+    """`gone` keeps the dead url in the record and out of the citation (#499)."""
+    gone = {**GUIDE, "gone": "2026-01-02: HTTP 404; no live copy found."}
+    root = _planted2(tmp_path / "ok", {"guides-inserts": _shard([gone])})
+    assert not _problems(root), _problems(root)
+    ref = load(root / "docs" / "research" / "references.yaml").resolve("maker-insert-guide")
+    assert ref.get("url") == GUIDE["url"] and ref.link == ""
+    assert ref.citation() == "Maker, Insert guide, n.d. (original link gone) (snippet-only)"
+
+
+@pytest.mark.parametrize("change, says", [
+    ({"gone": True}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "HTTP 404"}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "2026-13-40: HTTP 404"}, "gone must be 'YYYY-MM-DD: what was found'"),
+    ({"gone": "2999-01-01: HTTP 404"}, "in the future"),
+    ({"gone": "2026-01-02: HTTP 404", "url": None}, "keep the dead url"),
+])
+def test_a_gone_mark_says_when_and_what(tmp_path, change, says):
+    root = _planted2(tmp_path, {"guides-inserts": _shard([{**GUIDE, **change}])})
+    assert any(says in p for p in _problems(root)), _problems(root)

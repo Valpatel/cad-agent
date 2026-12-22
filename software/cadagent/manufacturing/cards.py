@@ -15,9 +15,10 @@ The goal is an experienced engineer beside a junior one: the rule, its numbers, 
 **One source of truth.** Nothing here is hand-written copy. A rule card is generated from
 ``docs/research/process-profiles.yaml`` (the rule, its numbers, ``applies`` and the ``when``/``not_when``/``strictness``/
 ``wiggle``/``cost`` fields, :class:`cadagent.manufacturing.process.Rule`), the reference registry
-(:mod:`cadagent.review.references`: the source's evidence class gives the confidence, and every ``[ref:<id>]`` must be
-a read record) and the encoded functions (the rule's ``applied_by``). A card is a profile feature (``hole``, ``insert``,
-``thread``) or a name in the file's ``cards``, which gathers rules across features by their ``cards:`` field.
+(:mod:`cadagent.review.references`: every ``[ref:<id>]`` must be a read record) and the encoded functions (the rule's
+``applied_by``). The ``conf`` on a card line is the rule's own stored level (:mod:`cadagent.review.confidence`);
+``--why`` also prints ``source conf``, the best level any claim of that source earns, which can be higher. A card is a
+profile feature (``hole``, ``insert``, ``thread``) or a name in the file's ``cards``, which gathers rules across features by their ``cards:`` field.
 
 **Refused, not guessed.** A rule whose source is not a read record, or whose text cites one that is not, is refused:
 the card raises :class:`CardError` rather than serve it. A rule marked ``u`` (not verified) is left out and counted.
@@ -176,10 +177,8 @@ def rule_problems(rule: pp.Rule, reg, datasets: Sequence[str] = ()) -> List[str]
 
 
 def confidence(source: str, reg) -> str:
-    """The level #143 derives from the source record's evidence: high, medium, low or unknown (dataset for a
-    dataset kept on another research page)."""
-    if source.startswith("dataset:"):
-        return "dataset"
+    """The level #143 derives from a registry record's evidence: high, medium, low or unknown. A rule's own
+    level is ``Rule.confidence``."""
     from cadagent.review.references import confidence as level
     return level(reg.resolve(source), reg)["level"]
 
@@ -220,7 +219,7 @@ def line(rule: pp.Rule, reg) -> Dict[str, Any]:
             "when": rule.when or rule.applies, "not_when": rule.not_when, "instead": list(rule.instead),
             "strictness": rule.strictness or "", "wiggle": rule.wiggle, "cost": rule.cost,
             "unstated": [f for f in ("when", "not_when", "strictness", "wiggle", "cost") if getattr(rule, f) == UNSTATED],
-            "confidence": confidence(rule.source, reg), "applied_by": list(rule.applied_by), "source": rule.source,
+            "confidence": rule.confidence, "applied_by": list(rule.applied_by), "source": rule.source,
             "cite": shortest_key(rule.source, reg)}
 
 
@@ -410,7 +409,7 @@ def render_why(w: Mapping[str, Any], budget: int = CARD_BYTES) -> str:
             (f"; note: {w['note']}" if w["note"] else "")]
     body = []
     for s in w["sources"]:
-        text = f"{_tag(s['id'])} {s['evidence']}, conf {s['confidence']}: {s['citation']}"
+        text = f"{_tag(s['id'])} {s['evidence']}, source conf {s['confidence']}: {s['citation']}"
         body.append((s["id"], text))
         body += [(s["id"] + " claim", f"  claim: {c}") for c in s["claims"]]
     return _fit(head, body, budget, "+{n} more (--json lists every source)")[0]

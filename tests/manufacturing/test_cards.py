@@ -559,6 +559,8 @@ def test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole():
     assert rejected_holes(adjacent_ts4_upper, 1.30) == {"base-hole"}, "the adjacent TS4 upper tolerance cannot govern TackSert"
     assert (get("edge").limit().min, get("boss").limit().min) == (1.18, 2.36)
     assert get("engagement").limit().min == 0.8          # CE p.15: the engagement (DOE) is over 0.8 mm
+    # and the least blind hole is the engagement plus 0.25 mm: 1.5 mm pin through a 0.7 mm stack
+    assert get("blind-depth").limit(L=1.5, T=.7).min == pytest.approx(1.05)
     def screen(top, blind_depth_min):
         failures = set()
         for length, top_stack in itertools.product((get("length").limit().min, get("length").limit().max), top):

@@ -185,7 +185,7 @@
   {
    "id": "webkit-unit",
    "title": "Web kit Node tests (renderer hashes, formulas, vendored receipts)",
-   "paths": ["software/cadagent/webkit/**", "tests/webkit/*.test.mjs", "tests/webkit/files/**", "tests/webkit/assembly/**", "tests/webkit/simulation/**", "tools/site/package.json", "tools/site/package-lock.json", "tools/site/assets/models/**", "tools/site/figures/site-model-poster.mjs", "tools/**", "docs/img/**", "tests/fixtures/**", "software/vendor/THIRD_PARTY_NOTICES.md", "software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step"],
+   "paths": ["software/cadagent/webkit/**", "tests/webkit/*.test.mjs", "tests/webkit/files/**", "tests/webkit/assembly/**", "tests/webkit/simulation/**", "tools/site/package.json", "tools/site/package-lock.json", "tools/site/assets/models/**", "tools/site/figures/site-model-poster.mjs", "tools/**", "docs/img/**", "docs/practice/common-issues.md", "tests/fixtures/**", "software/vendor/THIRD_PARTY_NOTICES.md", "software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step"],
    "exclude": ["software/cadagent/webkit/scada/**"],
    "command": "npm run test:webkit-unit",
    "cwd": "tools/site",

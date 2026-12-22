@@ -148,29 +148,40 @@ test('a closed page, context or browser and any other error each fail once, with
   }
 });
 
-test('a real import failure inside a planted control is reported as one, not taken for the plant', async () => {
+test('what a planted control does not explain is reported as a real reader failure, and only that', async () => {
   const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
     .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
-  const reader = { input: { bytes: wrong.length, sha256: createHash('sha256').update(wrong).digest('hex') },   // the changed bytes did arrive
-    importer: { state: 'threw', success: null }, meshes: [], failure: { message: 'memory access out of bounds' } };
-  const open = async () => {
-    const page = Object.assign(new EventEmitter(), {
-      url: () => 'https://example.test/toolkit', mainFrame: () => ({}), route: async () => {}, close: async () => {},
-      locator: () => ({
-        getByRole: () => ({ getAttribute: async () => '/web/toolkit/pump-manifold.step' }),
-        locator: () => ({ getAttribute: async () => '/kit/files/file-viewer.html' }),
-      }),
-      goto: async () => ({ headerValue: async () => "script-src 'wasm-unsafe-eval'" }),
-      waitForFunction: async () => {},
-      evaluate: async () => ({ state: 'error', message: 'This STEP file could not be opened.', evidence: reader }),
-    });
-    return { page, done: async () => {} };
+  const input = { bytes: wrong.length, sha256: createHash('sha256').update(wrong).digest('hex') };   // the changed bytes did arrive
+  const run = async evidence => {
+    const found = [];
+    await hostedStepControls(async () => {
+      const page = Object.assign(new EventEmitter(), {
+        url: () => 'https://example.test/toolkit', mainFrame: () => ({}), route: async () => {}, close: async () => {},
+        locator: () => ({
+          getByRole: () => ({ getAttribute: async () => '/web/toolkit/pump-manifold.step' }),
+          locator: () => ({ getAttribute: async () => '/kit/files/file-viewer.html' }),
+        }),
+        goto: async () => ({ headerValue: async () => "script-src 'wasm-unsafe-eval'" }),
+        waitForFunction: async () => {},
+        evaluate: async () => ({ state: 'error', message: 'controlled failure', evidence }),
+      });
+      return { page, done: async () => {} };
+    }, (where, message) => found.push([where, message]));
+    return Object.fromEntries(found);
   };
-  const found = [];
-  await hostedStepControls(open, (where, message) => found.push([where, message]));
-  assert.deepEqual(found.map(([where]) => where), ['Planted wrong STEP bytes', 'Planted wrong STEP geometry', 'Planted closed page']);
-  for (const [, message] of found.slice(0, 2)) assert.match(message, /^the STEP reader itself failed here.*#889.*memory access out of bounds.*step-evidence[.]json/);
-  assert.match(found[2][1], /^was not reported with its record/);   // this page never closed
+  const good = { ...goodRecord(), input, importer: { state: 'returned', success: true } };
+  const [bytes, geometry, closed] = ['Planted wrong STEP bytes', 'Planted wrong STEP geometry', 'Planted closed page'];
+
+  const threw = await run({ input, importer: { state: 'threw', success: null }, meshes: [], failure: { message: 'memory access out of bounds' } });
+  for (const where of [bytes, geometry]) assert.match(threw[where], /^the STEP reader itself failed here.*#889.*memory access out of bounds.*step-evidence[.]json/);
+
+  const swapped = structuredClone(good);   // the import succeeds, with the right triangle count and another index buffer
+  swapped.meshes[0].indices.sha256 = 'f'.repeat(64);
+  assert.match((await run(swapped))[bytes], /^the STEP reader gave another mesh for the same geometry.*#889.*indicesSha256/);
+
+  assert.deepEqual(Object.keys(await run(good)), [geometry, closed]);   // the bytes control is satisfied; the others were not planted here
+  const absent = await run({ unavailable: 'the reader worker stopped before it reported' });   // no record: not called a reader failure
+  for (const where of [bytes, geometry, closed]) assert.match(absent[where], /^was not reported with its record.*controlled failure/);
 });
 
 const root = path.resolve(import.meta.dirname,'../../..');

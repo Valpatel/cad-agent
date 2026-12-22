@@ -234,31 +234,36 @@ export async function hostedStepCheck(open, report, { where = 'Original STEP und
 }
 
 /** Each planted fault must fail the check above and leave a record that identifies it. The reader still imports the
- * planted files, so an import that fails there is a real failure (#889) and is reported as one, not as the control's. */
+ * planted files, so an import that fails there, or gives another mesh than the plant explains, is a real failure (#889)
+ * and is reported as one, not as the control's. */
 export async function hostedStepControls(open, fail) {
-  const control = async (name, plant, identified, { imports = true } = {}) => {
+  const control = async (name, plant, identified, { sameMesh = false } = {}) => {
     const found = [], where = `Planted ${name}`;
     const record = await hostedStepCheck(open, (_where, message) => found.push(message), { where, plant });
     const saved = record?.file ? JSON.parse(readFileSync(record.file, 'utf8')) : null;
-    if (imports && saved && saved.reader?.importer?.success !== true) {
-      return fail(where, `the STEP reader itself failed here, which this control does not plant (#889): ${JSON.stringify({
-        importer: saved.reader?.importer ?? null, failure: saved.reader?.failure?.message ?? saved.reader?.unavailable ?? null, file: record.file })}`);
+    const reader = saved?.reader, importer = reader?.importer;
+    const details = extra => JSON.stringify({ ...extra, found, file: record?.file ?? null });
+    if (reader?.failure || (importer && importer.success !== true)) {
+      return fail(where, `the STEP reader itself failed here, which this control does not plant (#889): ${details({ importer, failure: reader.failure?.message ?? null })}`);
     }
-    if (!found.length || !saved || !identified(saved)) fail(where, `was not reported with its record: ${JSON.stringify({ found, file: record?.file ?? null })}`);
+    const mesh = sameMesh && importer ? manifoldRecordMismatches(reader).filter(row => !row.field.startsWith('input')) : [];
+    if (mesh.length) return fail(where, `the STEP reader gave another mesh for the same geometry, which this control does not plant (#889): ${details({ mesh })}`);
+    if (!found.length || !saved || !identified(saved)) fail(where, `was not reported with its record: ${details()}`);
   };
-  // The page and the worker get changed bytes, while the separate download still returns the original.
+  // The page and the worker get changed bytes, while the separate download still returns the original. The change is one
+  // space, so the mesh stays the same.
   const wrong = Buffer.from(readFileSync(new URL('../../../software/vendor/agentcad/tests/fixtures/real_world/pump_manifold.step', import.meta.url), 'latin1')
     .replace('ISO-10303-21;', 'ISO-10303-21; '), 'latin1');
   const wrongHash = createHash('sha256').update(wrong).digest('hex');
   await control('wrong STEP bytes', page => page.route('**/pump-manifold.step*', route => route.fulfill({ body: wrong })),
-    saved => saved.reader?.input?.sha256 === wrongHash && saved.reader.input.bytes === wrong.length);
+    saved => saved.reader?.input?.sha256 === wrongHash && saved.reader.input.bytes === wrong.length, { sameMesh: true });
   // The right bytes, tessellated with another tolerance.
   await control('wrong STEP geometry', page => page.route('**/file-step-worker.js*', async route => {
     const response = await route.fetch(), body = await response.text();
     await route.fulfill({ response, body: body.replace('linearDeflection:.001', 'linearDeflection:.01') });
   }), saved => saved.reader?.input?.sha256 === manifoldRecord.inputSha256 && saved.reader.meshes[0]?.triangles !== 9518 && saved.reader.meshes[0]?.faceRanges.length === 118);
   await control('closed page', page => page.on('request', request => { if (/\/pump-manifold\.step/.test(new URL(request.url()).pathname)) page.close().catch(() => {}); }),
-    saved => saved.closed?.while && saved.closed.events.some(event => event.event === 'page closed'), { imports: false });
+    saved => saved.closed?.while && saved.closed.events.some(event => event.event === 'page closed'));
 }
 
 export async function toolkitExampleChecks({open,fail}) {

@@ -532,7 +532,11 @@ site cards: ~/two-wheel/exports/explore/designs.json (cad: site: designs:)
 
 Tries twelve random combinations. Most break a limit.
 
-<!-- run optimise: two_wheel show=3+3 -->
+![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
+
+*The page a longer search writes: 60 trials of the same example.*
+
+<!-- run optimise: two_wheel show=2+3 -->
 ```bash
 cad-agent optimise --trials 12 --no-confirm
 ```
@@ -540,16 +544,11 @@ cad-agent optimise --trials 12 --no-confirm
 ```text
   trial 1: ok  cost_usd=1612 mass_kg=10.3 runtime_min=413
   trial 2: fail  cost_usd=1501 mass_kg=10.87 runtime_min=85
-  trial 3: fail  cost_usd=1651 mass_kg=12.45 runtime_min=262
 … more lines, not shown …
 search (random): 12 new trial(s) in #.# s (12 evaluated, 0 repeats of earlier combinations), 12 in total; 1 feasible, 1 on the Pareto front
   front: trial 1: wheel_motor hub-165-36v · leg_actuator qdd-17nm · battery pack-10s-10ah · compute computer-small · length_mm 160
 leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 ```
-
-![The search leaderboard for the two-wheel robot: 60 trials by cost and mass, with the feasible ones and the best trade-offs marked](img/explore/search-trade-off.webp)
-
-*The page a longer search writes: 60 trials of the same example.*
 
 ## Circuit boards
 
@@ -570,14 +569,13 @@ cad-agent library build parts --no-models
 
 Ties KiCad's reports to the board files. KiCad has not run here, so there is nothing to tie: it fails and says what is missing. The manifest is the one in [Circuit boards](pcb.md).
 
-<!-- run pcb-check: board show=2+3 -->
+<!-- run pcb-check: board show=1+3 -->
 ```bash
 cad-agent pcb-check hardware/evidence-manifest.json
 ```
 
 ```text
   exports/erc.json is not a regular file
-  exports/drc.json is not a regular file
 … more lines, not shown …
   erc: Unusable erc evidence: exports/erc.json rejected
   drc: Unusable drc evidence: exports/drc.json rejected

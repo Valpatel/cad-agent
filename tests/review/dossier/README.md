@@ -7,14 +7,13 @@ Arrows: what a test imports, runs or reads.
 
 ```mermaid
 flowchart TD
-    Y["test_dossier_load.py<br/>the YAML"] --> D["review/dossier/"]
-    R["test_dossier_registry.py<br/>the build record"] --> D
+    Y["test_dossier_load.py<br/>test_dossier_registry.py<br/>YAML, build record"] --> D["review/dossier/"]
     L["test_dossier_lint.py<br/>rules and status"] --> D
     L -->|"make_project()"| S["test_dossier_review.py<br/>the sign-off"]
     S --> D
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c
     classDef near fill:#eef1e4,stroke:#6f8a80,color:#173d3c
-    class Y,R,L,S here
+    class Y,L,S here
     class D near
 ```
 

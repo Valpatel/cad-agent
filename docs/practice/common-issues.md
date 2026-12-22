@@ -102,6 +102,16 @@ five published minimums. The wall gate needs your project to declare its own.*
 
 <!-- /pitfalls:assembly -->
 
+![The gate bench's arm with a planted fault, swept from 0 to 60 degrees in 12 sampled poses: it shares volume with the frame beam from 49.09 degrees, the last clear pose is 43.64 degrees, and the onset is bisected to between 44.89 and 44.91 degrees](../img/motion/hinge-sweep.svg)
+
+*A moving part that is clear where it was drawn and jams partway: the [motion gate](gates.md) samples the joint, then narrows down where the arm first touches the beam. An illustration of the gate bench in section, drawn from a 2D model; not a physical clearance measurement.*
+
+## Cable routes
+
+<!-- pitfalls:cables from docs/research/pitfalls.yaml; edit there -->
+
+<!-- /pitfalls:cables -->
+
 ![An RJ45 plug seated in its jack, and its Cat6 cable leaving the boot and turning at its 25 mm minimum bend radius: turned down, it runs 1.35 mm into the shelf the enclosure stands on; turned up, it clears](../img/motion/cable-bend.svg)
 
 *`cable_bend` turns the cable behind the plug at its data sheet's minimum bend radius, each way across the mating axis, and finds the way it fits. An illustration of the RJ45 port in `tests/mechanical/test_connectors.py` with a Cat6 patch cord (Belden's data sheet: 6.1 mm across, 25 mm minimum bend radius) and the shelf the enclosure stands on, in section; the clearances are the check's.*

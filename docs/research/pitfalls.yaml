@@ -41,6 +41,7 @@ categories:
   making: Features that print or bend badly
   sources: Bought parts, sources and assumptions
   assembly: Fasteners and assembly
+  cables: Cable routes
   printed-joints: Printed load-bearing parts
   evidence: Evidence, simulation and release
 
@@ -500,7 +501,7 @@ pitfalls:
     symptom: >-
       The plug fits, but its cable has no room to turn: it kinks at the boot, or presses on a wall, a shelf or the next
       plug
-    category: assembly
+    category: cables
     process: any
     severity: medium
     check: [cable-bend]
@@ -515,7 +516,7 @@ pitfalls:
   - id: tie-anchor-in-path
     title: Tie anchors in a cable's path
     symptom: A cable that cannot pass, or is pinched under an anchor
-    category: assembly
+    category: cables
     process: any
     severity: medium
     check: [cable-bend]

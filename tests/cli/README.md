@@ -23,6 +23,7 @@ flowchart TD
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
 | `test_agentkit.py` | `cad-agent agents install`: which skills and subagents land where (`~/.claude`, `~/.agents/skills`), the move off `~/.codex/skills`, pruning and uninstalling; what each needs, its Needs line, and the notice of what can't be used yet |
 | `test_cli.py` | `cad-agent ...` end to end through `cadagent.cli.main`, on throwaway projects |
+| `test_command_runs.py` | The recorded run of every command (`docs/command-runs.md` and three mechanical pages): each is run again and must print the same; planted controls for a changed output, a missing marker part and the replaced times, paths and ports |
 | `test_bambu_status.py` | Explicit cloud-observation dispatch, private-session failure and JSON output without a CAD project or real network. |
 | `test_init.py` | Checkout starter copying and declaration parity; `python tests/cli/test_init.py --wheel-smoke` installs the committed wheel after removing its source, checks MIT and third-party notices and copied SDK bytes, exercises every SCADA scenario and swappable equations, rejects missing starter data, and verifies SDK ESM scope under a CommonJS ancestor once in full CI |
 | `test_deps.py` | A missing heavy dependency raises `MissingDependency` naming the module, never a quiet skip |

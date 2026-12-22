@@ -150,6 +150,7 @@ demos:
     what: Why every hole is cut last; a rib added after the holes refills the counterbore, and the hole check finds it.
     mode: animated
     cover: docs/img/motion/rib-in-counterbore.svg
+    url: docs/lessons/mechanical/fasteners-and-assembly-access.md#move-the-head-seat-to-reach-a-standard-screw-length     # pinned, as hinge-sweep
     areas: [fasteners-and-hardware, review-and-evidence]
     tools: [holes]
   - id: module-insertion

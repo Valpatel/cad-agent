@@ -26,16 +26,20 @@ joints:
   - {name: bracket, thread: M4, thickness_mm: 6.0, head_mm: 7.0, clearance_mm: 4.5}
 ```
 
+<!-- run inserts: page -->
+```bash
+cad-agent inserts joints.yaml --output result.json
+```
+
 ```text
-$ cad-agent inserts joints.yaml --output result.json
 WARN  lid: M3 94459A140 in Bambu PLA Basic, through-insert; tighten to at most 0.20 N m (clamped on insert)
       fix: an ISO 7089 washer between the part and the insert: at most 0.47 N m, 775 N preload (clamped on washer)
       fix: an ISO 7093-1 washer between the part and the insert: at most 0.63 N m, 1037 N preload (clamped on washer)
-      warn: preload kept: the clamped plastic relaxes and takes the preload with it: ...
+      warn: preload kept: the clamped plastic relaxes and takes the preload with it: printed PLA kept 0.78-0.85 of a held stress after 1 h (Liber-Knec …
 WARN  bracket: M4 clamping Bambu PLA Basic; tighten to at most 0.68 N m (head bearing)
       fix: an ISO 7089 washer under the head: at most 0.79 N m, 1648 N preload (head bearing)
       fix: an ISO 7093-1 washer under the head: at most 1.06 N m, 2223 N preload (head bearing)
-      warn: preload kept: the clamped plastic relaxes and takes the preload with it: ...
+      warn: preload kept: the clamped plastic relaxes and takes the preload with it: printed PLA kept 0.78-0.85 of a held stress after 1 h (Liber-Knec …
 ```
 
 It exits 1 when a joint fails, 2 when the file is wrong; a warning does not fail it. A `fix:` line lifts a limit

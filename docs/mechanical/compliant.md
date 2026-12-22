@@ -62,6 +62,17 @@ snaps:
     root_radius_mm: 1.0
 ```
 
+<!-- run snapfit: page -->
+```bash
+cad-agent snapfit snaps.yaml
+```
+
+```text
+PASS  lid-latch: root strain 0.61 % (allowed 1.21 %); deflection force 3.0 N, mating force 4.8 N, separation force 9.7 N
+PASS  example-I: root strain 2.00 % (allowed 4.00 %); deflection force 32.6 N, mating force 58.6 N; self-locking
+      warning: deflection 2.40 mm is 0.13 of the arm length: beyond small deflection; confirm with large-deflection FEA or a coupon
+```
+
 `cad-agent snapfit FILE` prints one PASS/FAIL line per snap with its strain kind, the matching allowable and the forces, and
 any warnings. It exits 0 if every check passes, 1 if any fails and 2 for an unreadable or out-of-range file (the
 message names the snap and the field). `--output` writes every row, the material derivation and the limits as JSON.

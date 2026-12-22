@@ -35,6 +35,13 @@ export const FOLD_ROWS = 12, FOLD_LINES = 24;
 // Section cards appear on a page with at least this many sections (h2) that have a picture.
 export const CARDS_MIN = 2;
 
+/** Tell each code block its longest line in characters (--cols), so site.css can lay it out at its final height before
+ * the copy button's script runs. */
+export const codeColumns = html => html.replace(/<cad-copy>(<pre><code[^>]*>)([\s\S]*?)(?=<\/code><\/pre><\/cad-copy>)/g, (all, open, code) => {
+  const text = code.replace(/<[^>]+>/g, '').replace(/&(?:#\d+|#x[\da-f]+|\w+);/gi, '.').replace(/\t/g, ' '.repeat(8));
+  return `<cad-copy style="--cols:${Math.max(...text.split('\n').map(line => [...line].length))}">${open}${code}`;
+});
+
 /** Fold long tables (as the build wraps them: <div class="table-scroll">) and long code blocks (<cad-copy><pre>). */
 export function fold(html, { rows = FOLD_ROWS, lines = FOLD_LINES } = {}) {
   const reference = chunk => chunk

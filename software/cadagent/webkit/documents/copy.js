@@ -23,6 +23,10 @@
  *   <pre>, and a move that resizes neither the <pre> nor the button is only picked up at the next re-measure.
  * On touch screens the button is 44 px tall.
  *
+ * The strip makes a block taller when this file runs. Until then <cad-copy> is also an unknown inline element, so a page
+ * that is written with it should give it `display:block` in its own CSS. A page whose readers follow links to #anchors
+ * should also reserve the strip there (tools/site/assets/site.css in cad-agent does), or the page grows after the jump.
+ *
  * enhance(root, selector) wraps every matching <pre> that is not already inside a <cad-copy> (default: all <pre>
  * except Mermaid sources), for pages whose HTML you do not generate yourself.
  */

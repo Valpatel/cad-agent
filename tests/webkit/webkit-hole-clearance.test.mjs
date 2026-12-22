@@ -86,11 +86,11 @@ test('what the page says to try holds, step by step in the order it is written',
   assert.deepEqual(state, { order: 'before', seat: 'countersink', screw: 'M4', offset: 3, overlap: 1.5 });
   // each step changes the state the last one left
   for (const [text, change, labels] of [
-    ['From the starting part (M4 countersink, rib added after the hole),', {}, ['countersink D8.4 (90.0°)']],
+    ['From the starting part,', {}, ['countersink D8.4 (90.0°)']],
     ['move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.', { offset: 6 }, []],
-    ['Change the screw to M5, and it fails.', { screw: 'M5' }, ['countersink D10.4 (90.0°)']],
-    ['Go back to M4 and the rib to 3 mm,', { screw: 'M4', offset: 3 }, ['countersink D8.4 (90.0°)']],
-    ['then set 2.5 mm of overlap: the rib also reaches the clearance hole, and the row lists both.', { overlap: 2.5 }, ['countersink D8.4 (90.0°)', 'D4.5 hole']],
+    ['Change to M5, and it fails.', { screw: 'M5' }, ['countersink D10.4 (90.0°)']],
+    ['Go back to M4 and 3 mm,', { screw: 'M4', offset: 3 }, ['countersink D8.4 (90.0°)']],
+    ['then set 2.5 mm of overlap: the row lists both openings.', { overlap: 2.5 }, ['countersink D8.4 (90.0°)', 'D4.5 hole']],
   ]) {
     const at = page.indexOf(text, from);
     assert.ok(at >= from && from > 0, `the page does not say, in this order: ${text}`);

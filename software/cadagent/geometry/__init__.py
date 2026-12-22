@@ -486,7 +486,7 @@ def _transfer_and_write(writer: Any, topo: Any, path: Path, name: str) -> None:
 
     # Edited after Transfer, which builds the model the header and entities belong to. Techniques adopted:
     # - the header through APIHeaderSection_MakeHeader (SetName, SetTimeStamp): build123d's export_step
-    #   (https://github.com/gumyr/build123d, src/build123d/exporters3d.py, Apache-2.0);
+    #   (https://github.com/build123d/build123d, src/build123d/exporters3d.py, Apache-2.0);
     # - assembly-link ids renumbered 1..N on the model, and a fixed date: text-to-cad's cadgen step_export
     #   (https://github.com/earthtojake/text-to-cad, packages/cadgen/src/cadgen/step_export.py, MIT; vendored here);
     # - the fixed date 2000-01-01T00:00:00 and the product named after the file: the J501 enclosure's export_step

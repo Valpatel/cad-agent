@@ -18,6 +18,7 @@ import { marked } from 'marked';
 import YAML from 'yaml';
 import { snapDemo } from './compiler/snap-demo.mjs';
 import { buildCatalog } from './compiler/site-catalog.mjs';
+import { confidenceSection, rulesByArea } from './compiler/site-confidence.mjs';
 import { prepareDiscoveryPage, discoveryModel, discoveryHTML } from './compiler/site-discovery.mjs';            // the catalogue page, catalog.json, catalog/*.json and covers
 import { sanitize, safeUrl, rewriteUrls, imageSize } from './compiler/site-html.mjs';   // allowlist sanitizer for rendered Markdown
 import { drawBoth, drawDiagrams } from './compiler/site-diagrams.mjs';         // Mermaid blocks drawn into finished figures, at build time
@@ -391,9 +392,10 @@ for (const f of publishedImages) await copyTracked(f, path.join(out, f));
 const SNAP = snapDemo();                 // geometry-driven animation: tools/site/compiler/snap-demo.mjs
 const scadaSources = Object.fromEntries(await Promise.all(Object.entries(SCADA_INPUTS).map(async ([key,file]) => [key,JSON.parse(await read(file))])));
 const scada = scadaToolkitModel({...scadaSources,has:file=>tracked.includes(file)});
+const processProfiles = YAML.parse(await read('docs/research/process-profiles.yaml'));
 const { catalog, files: catalogFiles, body: catalogBody, counts } = await buildCatalog({
   ORIGIN, REPO, revision, built: committed, tagline: TAGLINE, description: LEDE, commands, cli, upstreams, landscape, pages, pageURL, publicPath, safeUrl,
-  areas: YAML.parse(await read('docs/areas.yaml')), data: YAML.parse(await read('docs/catalog.yaml')) || {}, tracked, read: readBuf,
+  profiles: processProfiles, areas: YAML.parse(await read('docs/areas.yaml')), data: YAML.parse(await read('docs/catalog.yaml')) || {}, tracked, read: readBuf,
   securityReport: JSON.parse(await read('docs/research/security-report.json')),
   snap: SNAP, cliUpdated: lastChange('software/cadagent/cli.py'), draft: WORKTREE,
   generatedRoutes: TOOLKIT_ROUTES,
@@ -427,7 +429,9 @@ await writeFile(path.join(out, 'explore.md'), '# Explore hardware knowledge\n\nS
 // link health in catalog/references/*.json. Health is not kept in git (#323), so a build without it shows none.
 const refHealth = process.env.CAD_AGENT_REFERENCES_HEALTH
   ? healthOf(JSON.parse(await readFile(process.env.CAD_AGENT_REFERENCES_HEALTH, 'utf8'))) : null;
-const refSite = referenceSite(refModel, { ORIGIN, revision, built: committed, feedbackBox, health: refHealth });
+const areaRules = rulesByArea(processProfiles, new Set(refModel.tree.areas.keys()));
+const refSite = referenceSite(refModel, { ORIGIN, revision, built: committed, feedbackBox, health: refHealth,
+  confidence: slug => confidenceSection({ tools: catalog.items.filter(i => i.kind === 'tool' && i.areas.includes(slug)), rules: areaRules.get(slug), home: refModel.home }) });
 for (const [f, text] of refSite.files) { await mkdir(path.dirname(path.join(out, f)), { recursive: true }); await writeFile(path.join(out, f), text); }
 // They change with the registry and the topic tree: their last commit (null in a draft with either changed).
 const REF_SOURCES = ['docs/research/references.yaml', 'docs/research/references', 'docs/areas.yaml'];
@@ -539,7 +543,6 @@ const absolute = h => /^https:/.test(h) ? h : h.startsWith('/') ? ORIGIN + h : O
 // with an issue (drawn dashed, linking the issue). Every count is computed here from the repo, never typed.
 const trackedText = async f => (await readBuf(f)).toString('utf8');
 const countLines = async (files, re) => (await Promise.all(files.map(async f => ((await trackedText(f)).match(re) || []).length))).reduce((a, b) => a + b, 0);
-const processProfiles = YAML.parse(await read('docs/research/process-profiles.yaml'));
 const evalCandidates = YAML.parse(await read('tools/evaluation/candidates.yaml'));
 const COUNTS = {
   skills: pages.filter(p => p.section === 'skills').length,
@@ -775,7 +778,7 @@ ${CAKE_MD}
   cad-agent collects no telemetry.
 - Machine-readable catalogue: ${ORIGIN}/catalog.json (schema ${catalog.schema}; ${catalog.items.length} entries, each with an id, kind,
   areas, maturity, a one-line \`what\`, our \`notes\`, a cover picture, a demo link and related ids; tools also have \`doc\`,
-  the page that documents the command, and \`markdown\`, its twin). Every schema-1 field keeps its schema-1 value: \`summary\`
+  the page that documents the command, \`markdown\`, its twin, and \`confidence\`, how far to trust its answer). Every schema-1 field keeps its schema-1 value: \`summary\`
   is still our notes first for outside projects, a tool's \`url\` is still ${ORIGIN}/docs/toolkit, and a field that was null
   is still null. Each file says what its fields mean in \`fields\`; catalog.json's \`fields.removed\` names the fields taken out
   within schema 2, which no reader should rely on.

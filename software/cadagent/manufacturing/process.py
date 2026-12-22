@@ -242,6 +242,7 @@ class Rule:
     cost: str = ""           # what holding it tighter costs
     materials: Tuple[str, ...] = ()      # the material families it is for; () for any
     cards: Tuple[str, ...] = ()          # the rule cards it belongs to besides its feature's
+    confidence: str = "unknown"          # the level of its stored ``confidence`` (cadagent.review.confidence checks it)
 
     @property
     def verified(self) -> bool:
@@ -530,7 +531,8 @@ def _rule(r: Mapping[str, Any]) -> Rule:
                 r.get("compare", ""), r.get("variant", ""), r.get("datum", ""), r.get("note", ""), r.get("shop", ""),
                 tuple(r.get("applied_by") or ()), *(" ".join(str(r.get(k) or "").split()) for k in ("when", "not_when")),
                 tuple(r.get("instead") or ()), *(" ".join(str(r.get(k) or "").split()) for k in ("strictness", "wiggle", "cost")),
-                tuple(r.get("materials") or ()), tuple(r.get("cards") or ()))
+                tuple(r.get("materials") or ()), tuple(r.get("cards") or ()),
+                (r.get("confidence") or {}).get("level", "unknown"))
 
 
 def _shops(data: Mapping[str, Any], rules: List[Rule]) -> Dict[str, Shop]:

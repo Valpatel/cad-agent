@@ -34,7 +34,7 @@ export async function holeClearanceProblems(browser, base) {
       await demo.scrollIntoViewIfNeeded();
       if (mode === 'no script') {
         const box = await demo.boundingBox(), still = await demo.locator('img').boundingBox();
-        if (!still || still.width < width * 0.7 || box.height > still.height + 4) say(`the still is ${still?.width}x${still?.height} in a box ${box.height} tall`);
+        if (!still || still.width < box.width - 4 || box.height > still.height + 4) say(`the still is ${still?.width}x${still?.height} in a box ${box.height} tall`);
         continue;
       }
       const view = mode === '3d' ? '3d' : 'section';

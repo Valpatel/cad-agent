@@ -4,7 +4,7 @@
    overflows. The script sets data-theme (light or dark) and data-view (3d, or section where 3D cannot run). */
 @import url('../model/model.css');
 cad-hole-clearance{--hc-ink:#173d3c;--hc-muted:#526863;--hc-sage:#6f8a80;--hc-mist:#eef1e4;--hc-back:#fffdf5;--hc-peach:#ffe1cc;
-  --hc-rust:#bd3a12;--hc-line:#c9d8ca;--hc-panel:378px;--hc-shape:640/300;display:block;box-sizing:border-box;margin:28px 0;
+  --hc-rust:#b0340e;--hc-line:#c9d8ca;--hc-panel:378px;--hc-shape:640/300;display:block;box-sizing:border-box;margin:28px 0;
   border:1px solid var(--hc-line);border-radius:16px;background:var(--hc-back);color:var(--hc-ink);overflow:hidden;
   font-size:14px;line-height:1.35;overflow-wrap:normal}
 cad-hole-clearance[data-theme=dark]{--hc-ink:#e6efe9;--hc-muted:#a8bcb5;--hc-sage:#86a499;--hc-mist:#21393a;--hc-back:#11201f;
@@ -65,3 +65,4 @@ cad-hole-clearance .hc-status{position:absolute;width:1px;height:1px;overflow:hi
   cad-hole-clearance input[type=range]{height:32px}
 }
 @media(pointer:coarse){cad-hole-clearance input[type=radio]{width:20px;height:20px}cad-hole-clearance fieldset label{min-height:44px}}
+@media(max-width:399.98px){cad-hole-clearance .hc-tile{padding:6px}cad-hole-clearance .hc-tile b{font-size:13px}}

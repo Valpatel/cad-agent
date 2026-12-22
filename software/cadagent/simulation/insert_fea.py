@@ -13,11 +13,12 @@ stresses in MPa.
 
 **What is modelled.** The boss is solid plastic on a round base held flat. The knurl is an interface, not teeth: the
 cylinder at its crests, over the insert's length, carries the whole load. Where the crests were not read, or are inside
-the printed hole, it is the printed hole's wall over that length (``case["loaded_face"]`` says which). Two interfaces bracket the insert's
-stiffness: ``rigid`` (the wall moves as one body, as if bonded to an insert that does not stretch) and ``uniform`` (the
-load spread evenly over the wall, as the shear model assumes). Brass sits between them, much nearer to rigid. In the
-clamped joint the head and the part below are rigid flat faces that do not slip; the plastic and the limiter are
-solved one at a time and share the preload as two springs under one head, the limiter only once the head reaches it.
+the printed hole, it is the printed hole's wall over that length (``case["loaded_face"]`` says which). Two interfaces
+bracket the insert's stiffness: ``rigid`` (the wall moves as one body, as if bonded to an insert that does not stretch)
+and ``uniform`` (the load spread evenly over the wall, as the shear model assumes). Brass sits between them, much
+nearer to rigid. In the clamped joint the head and the part below are rigid flat faces that do not slip; the plastic
+and the limiter are solved one at a time and share the preload as two springs under one head, the limiter only once the
+head reaches it.
 
 The plastic is the filament's own row in ``fea.MATERIALS`` (the same data sheet the capacity comes from); a filament
 without one is refused.
@@ -25,10 +26,11 @@ without one is refused.
 **What is not.** The knurl's teeth, the melt's bond, creep and relaxation, heat, yielding, contact that opens or
 slides, the screw, the print's walls, seams and infill, and the stiffness's direction (one modulus). A stress at the
 interface's ends or at the head's edge is singular: ``peak_mpa`` is reported so that ``ladder`` can show it does not
-settle, never as a result. The mesh is graded into the corner the load enters at (``corner_mm``), because a corner
-left coarse makes every other number wrong too: the part reads too stiff and too little load goes in at the tip. What is
-left of that error is ``ladder``'s ``error``. The stress reported is read one line width into the plastic (``OFFSET_MM``) and averaged
-round the axis. Simulation does not prove that a joint holds: print the coupons (``inserts.coupon_plan``) and test them.
+settle, never as a result. The mesh is graded into the corner the load enters at (``corner_mm``), because a corner left
+coarse makes every other number wrong too: the part reads too stiff and too little load goes in at the tip. What is
+left of that error is ``ladder``'s ``error``. The stress reported is read one line width into the plastic
+(``OFFSET_MM``) and averaged round the axis. Simulation does not prove that a joint holds: print the coupons
+(``inserts.coupon_plan``) and test them.
 """
 from __future__ import annotations
 
@@ -390,7 +392,7 @@ def clamp_study(thread: str = "M4", thickness_mm: float = 6.0, preload_n: float 
         return (first + (F - first) * kq / (kq + k_lim)) / F
 
     values = {"plate_stiffness_kn_per_mm": kp / 1000, "plastic_share": Fp / F, "travel_um": travel * 1000,
-              "mid_plane_mpa": float(np.mean(mid))}
+              "mid_plane_mpa": float(np.average(mid, weights=np.diff(e ** 2)))}     # over the area under the washer
     if lim:
         values["limiter_stiffness_kn_per_mm"] = kl / 1000
     out = {

@@ -51,6 +51,7 @@ flowchart TD
 |---|---|
 | `__init__.py` | Empty: makes the folder a package, so a test here may share a file name with one in another folder |
 | `test_clearance.py` | `cadagent.mechanical.clearance`: range-of-motion collisions and swept-volume cutters |
+| `test_pose_screen.py` | `cadagent.mechanical.pose_screen`: the one pose that hits, a part hidden in another, gaps as lower bounds, agreement with exact solids. |
 | `test_connectors.py` | Mating-connector envelopes, windows and the 3D plug-fit check |
 | `test_fasteners.py` | `cadagent.mechanical.fasteners`: screw stacks, bottomed and short screws, wall ribs |
 | `test_gears.py` | `cadagent.mechanical.gears`: dimensions against closed forms and the SI gear formulas, and the solids measured: tooth count by symmetry, radii, tooth thickness along the involute, undercut, the play and collisions of meshed spur and bevel pairs, refused inputs (NaN included) and repeatable builds |

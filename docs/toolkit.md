@@ -843,6 +843,24 @@ assert report["pass"], [(p, r.get("collisions") or r.get("error"))
 
 </details>
 
+#### Screen the whole assembly first
+
+Exact solids are slow, so the parts *around* a mechanism tend not to be swept at all.
+`cadagent.mechanical.pose_screen.screen` meshes each part once and moves rigid groups through hundreds of poses in
+seconds to minutes (`pip install -e '.[motion]'`, python-fcl). Run it on the whole product, then give the exact check
+above the pairs and poses it reports.
+
+```python
+from cadagent.mechanical.pose_screen import about, screen
+
+poses = {f"pan {p}": {"head": about((0, 0, 0), (0, 0, 1), p)} for p in range(0, 360, 5)}
+report = screen(parts, groups={"head": ["yoke", "barrel"]}, poses=poses, min_gap_mm=5.0,
+                out_path="exports/motion-screen.json")          # every other part is fixed
+```
+
+`gap_mm` is the mesh gap less both meshes' deflection: a lower bound at that pose. A part wholly inside another is a
+hit. Poses are samples, and parts of one group are not checked against each other.
+
 ### Explore and compare designs (`cadagent.simulation.explore`)
 
 For any product built from bought and made parts. A catalogue of parts (specs, prices with the date checked, sources,

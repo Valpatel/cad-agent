@@ -490,6 +490,7 @@ parts move with a joint.
 |---|---|---|
 | `card-without-shape` | error | a part card no `@part` or `print_parts()` registers |
 | `shape-without-card` | error | a registered part with no card |
+| `not-judged` | warning | a dossier file could not be read, so what is missing from the dossier cannot be told: counts the `shape-without-card`, `joint-without-interface`, `requirement-untraced` and `requirement-unchecked` findings it stands for; the file's own error still fails the lint |
 | `section-mismatch` | error | `@part(section=...)` differs from the section the card is in |
 | `unknown-cavity`, `cavity-wrong-part` | error | `contains[].cavity` missing, unregistered, or on another part |
 | `contains-count` | error | `contains[].count` differs from the instances the build made |

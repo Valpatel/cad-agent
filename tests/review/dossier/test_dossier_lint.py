@@ -201,6 +201,7 @@ CASES = {
                                           ev.gates.update(connectivity=_verdict("connectivity", False, ["lid"]))),
                            lambda f, ev: (card(f, "lid").update(status="built"),
                                           ev.gates.update(connectivity=_verdict("connectivity", False, ["lid"])))),
+    "not-judged": (lambda f: f.update({"sections/store.yaml": "id: S1\npurpose: Hold (D77: the balls)\n"}), lambda f: None),
     "geometry-missing": (lambda f, ev: setattr(ev, "geometry", None), lambda f, ev: None),
     "verdict-stale": (lambda f, ev: ev.gates.update(wall=_verdict("wall", geometry={**base_geometry(), "joints": {
                           "J": {"kind": "fixed"}}})),
@@ -268,6 +269,19 @@ def test_rule_passes_on_the_fixed_case(tmp_path, code):
     ev = base_evidence()
     res = run(tmp_path, lambda f, e: _apply(good, f, e), ev)
     assert code not in res.codes(), [str(f) for f in res.findings if f.code == code]
+
+
+def test_an_unread_file_is_one_error_not_its_echo(tmp_path):
+    """A stray ``: `` in one section file used to report every part and requirement of that section as missing."""
+    res = run(tmp_path, lambda f: f.update({"sections/store.yaml": "id: S1\npurpose: Hold (D77: the balls)\n"}))
+    assert not res.passed
+    assert "yaml" in res.codes()
+    assert not {"shape-without-card", "requirement-untraced", "requirement-unchecked"} & set(res.codes())
+    (note,) = [f for f in res.findings if f.code == "not-judged"]
+    assert "sections/store.yaml" in note.message and "4 shape-without-card" in note.message
+    # a file that reads and really lacks a card still says so
+    res = run(tmp_path, lambda f: f["sections/store.yaml"]["parts"].pop())
+    assert "shape-without-card" in res.codes() and "not-judged" not in res.codes()
 
 
 def test_every_lint_rule_has_a_case():

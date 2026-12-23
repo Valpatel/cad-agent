@@ -43,8 +43,8 @@ cad-hole-clearance .hc-tile .hc-k{font-weight:650;letter-spacing:.02em;color:var
 cad-hole-clearance .hc-tile[data-verdict=fail]{background:var(--hc-peach)}
 cad-hole-clearance .hc-tile[data-verdict=fail] b{color:var(--hc-rust)}
 /* a pass that leaves something out does not look like a clean one */
-cad-hole-clearance:is([data-result=missed],[data-result=sliver]) .hc-tile[data-verdict=pass]{background:var(--hc-peach)}
-cad-hole-clearance:is([data-result=missed],[data-result=sliver]) .hc-note{color:var(--hc-ink);font-weight:600}
+cad-hole-clearance[data-result=sliver] .hc-tile[data-verdict=pass]{background:var(--hc-peach)}
+cad-hole-clearance[data-result=sliver] .hc-note{color:var(--hc-ink);font-weight:600}
 cad-hole-clearance .hc-row{font:12px/1.5 'JetBrains Mono',ui-monospace,monospace}
 cad-hole-clearance .hc-row p{margin:0;white-space:pre-line;overflow-wrap:anywhere}
 cad-hole-clearance .hc-row p+p{color:var(--hc-muted)}

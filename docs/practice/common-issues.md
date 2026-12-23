@@ -62,9 +62,8 @@ The numbers come from a browser port of the check for this one part. It is teste
 127 parts built in CadQuery. The check reads the model, not a print: it does not say that the head seats, and it does
 not measure room for the head or the tool above the plate.
 
-It also has a blind spot you can reach here: an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap. The rib
-leaves the countersink under 200° of wall, so the check does not count it as a hole, and passes the part with 12.75 mm³
-of rib in it. The demo says so. Look at blocked holes in a section view.
+Try an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap. Less than 200° of the countersink wall remains,
+but the bore below identifies the seat. The check finds 11.15 mm³ of the 12.75 mm³ of rib inside and fails the part.
 
 From the starting part, move the rib to 6 mm: it clears the countersink by 0.30 mm, so the wrong order passes too.
 Change to M5, and it fails. Go back to M4 and 3 mm, then set 2.5 mm of overlap: the row lists both openings.

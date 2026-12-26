@@ -2,8 +2,9 @@
  * the 3D viewer and as the row `cad-agent holes` gives it.
  *
  * `checkHoles()` is a port of cadagent.mechanical.holes for this one family of parts, not of the whole check: the real
- * check reads any part's faces, this one knows where the hole and the rib are. It follows the same steps: each opening
- * needs 200 degrees of wall to count, is probed 0.05 mm inside its surface, and fails with more than 0.05 mm3 inside.
+ * check reads any part's faces, this one knows where the hole and the rib are. It follows the same steps: a bore needs
+ * 200 degrees of wall, but its adjoining head seat can have less. Each opening is probed 0.05 mm inside its surface
+ * and fails with more than 0.05 mm3 inside.
  * Where the rib leaves a gap in the wall from end to end, the finding carries the check's hint.
  * tests/fixtures/hole-clearance.json holds the real check's rows and the real solids' volumes for sampled parts
  * (tools/figures/hole_clearance.py), and tests/webkit/webkit-hole-clearance.test.mjs holds this file to them.
@@ -70,8 +71,8 @@ const some = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 /** The row `cad-agent holes` gives the state's part: pass, the report's message, the openings counted, the findings.
  *
  * `openings` is the demo's own account of the clearance hole and the head space, which the check does not give:
- * `volume` is all the material inside (the check's probe is smaller, so it finds less), `counted` is false where the
- * check does not take the opening for a hole and so never measures it, `found` is what the check reports there. */
+ * `volume` is all the material inside (the check's probe is smaller, so it finds less), `found` is what the check reports there.
+ * Both openings count here: the rib never covers the full depth of the bore, and the seat always adjoins that bore. */
 export function checkHoles(state) {
   const g = geometry(state), findings = [], openings = [];
   const cone = state.seat === 'countersink', before = state.order === 'before';
@@ -82,7 +83,6 @@ export function checkHoles(state) {
     // Under the rib the wall is whole. A rib that reaches the opening's floor leaves only what lies beside it, which
     // reaches furthest round at one of the two ends.
     const arc = before && g.base <= o.z0 ? Math.max(...[o.r0, o.r1].map(r => wallSpan(g.lo, g.hi, r, false))) : 360;
-    if (arc < CHECK.minArc) { opening.counted = false; continue; }
     if (conical) cones++; else holes++;
     if (!before) continue;                                                      // cut last: nothing is left inside
     const { volume, centre } = probe(g, o, CHECK.tolerance);

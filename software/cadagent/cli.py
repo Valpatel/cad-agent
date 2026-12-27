@@ -1260,9 +1260,11 @@ def cmd_bearings(args: argparse.Namespace) -> int:
 
 def cmd_motion_trace(args: argparse.Namespace) -> int:
     """Check captured rendered landmarks, or print the required capture poses; no project config needed."""
-    from cadagent.mechanical.motion_trace import required_poses, validate_motion_trace
+    from cadagent.mechanical.motion_trace import required_poses, validate_motion_trace, verify_contract_digest
     import json
     contract = json.loads(args.contract.read_text())
+    if args.expect_contract_sha256 is not None:
+        verify_contract_digest(contract, args.expect_contract_sha256)
     if args.poses_only:
         result = required_poses(contract)
         code = 0
@@ -1570,6 +1572,8 @@ def build_parser() -> argparse.ArgumentParser:
     mt_p = sub.add_parser("motion-trace", help="Validate rendered joint pivots against independent CAD landmarks")
     mt_p.add_argument("contract", type=Path, help="Independent joint/component reference JSON")
     mt_p.add_argument("trace", type=Path, nargs="?", help="Actual renderer capture JSON")
+    mt_p.add_argument("--expect-contract-sha256", metavar="HEX",
+                      help="Require the selected report's contract_sha256 before emitting poses or checking a trace")
     mt_p.add_argument("--poses-only", action="store_true", help="Emit required capture angles instead of validating")
     mt_p.add_argument("--output", type=Path, help="Write JSON to a file (default: stdout)")
     mt_p.add_argument("--tolerance-mm", type=float, default=.01, help="Landmark error limit in mm (default: 0.01)")

@@ -43,7 +43,7 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 - Tool catalogue: upstream says MCP for Blender is GPL-3.0-or-later from version 2.4.0 (its 2.4.0 package still says MIT), so it is now listed for use as an external program only. Releases up to 2.3.4 stay MIT (#498).
 - References: FreeCAD Fasteners Workbench is LGPL-2.1-or-later from 0.6.00, and the PAROL6 hardware files are CERN-OHL-S-2.0 with GPL-3.0 firmware (#498).
 - KiCad MCP Pro: the survey now says that fourteen published advisories cover the vendored 4.4.0 snapshot, not four (#498).
-- Reference records can be marked `gone`: the site and citations then stop linking the dead address and say when it was checked. Nine records carry the mark (#499).
+- The site and citations omit dead links for records marked `gone`. The site also shows when each link was checked. Nine records carry the mark (#499).
 - The Toolkit browser check saves that record when the pump manifold fails, also fails when the record shows different input bytes or mesh buffers, and reports a closed page, context or browser as a finding. The WebKit import failure itself is not fixed (#889).
 - The FEA viewer, the default `render()` title and `animate()` say when the surface reads low, because the peak is inside the
   material or beside a clamp or load patch. A new export carries it as `failure.reads_low`, which lists `colours`, `elements` or both (#963).
@@ -53,11 +53,11 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 **Fixed**
 - Updated 28 reference links and the renamed project links in the surveys and tool catalogue to where the documents are now (#499).
-- `cadagent.simulation.fea`: the FEA viewer, `render()` and `animate()` show the design peak on the surface on any mesh. A
-  peak in an element that touches the surface with only a corner or an edge used to be missing from the triangles, so they
-  read up to 3.4 % low in our tests, on Gmsh 4 as well as 5. The safety factor and the hot spots were always right.
-  Pictures read slightly hotter: about a third to two thirds of the triangles rose in our tests, mostly by under 5 % on meshes fine
-  enough for the shape (#963).
+- The FEA viewer, `render()` and `animate()` now carry stress from a surface corner or edge onto adjacent
+  triangles outside clamp and load patches. Missing that contribution made surface stress read up to 3.4 % low
+  in our tests with Gmsh 4 and 5. The safety factor and hot spots were unchanged. About a third to two thirds of the
+  triangles showed higher stress in those tests, mostly by under 5 % on meshes fine enough for the shape.
+  Interior peaks and peaks with no eligible surface triangle can still exceed the displayed stress (#963).
 - `tools/resource_audit.py`: a Python dependency's licence, advisories and transitive packages are those of the newest release
   our range allows, not of the newest on PyPI. A range that no release satisfies is a high finding (#963).
 

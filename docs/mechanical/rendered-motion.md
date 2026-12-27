@@ -41,7 +41,7 @@ the whole robot. [ref:upkie-upkie-description]
 ## Checking the intended revision
 
 A retired assembly can pass with its own recording. First inspect the current CAD, the joint tree,
-any loop closures and the independent reference. Save the approved report's `contract_sha256»
+any loop closures and the independent reference. Save the approved report's `contract_sha256`
 alongside the selected CAD revision. Supply that value at both stages of a later review.
 
 ```sh
@@ -51,7 +51,7 @@ cad-agent motion-trace contract.json trace.json --expect-contract-sha256 "$appro
 
 Use the digest of the parsed contract from the trusted report. Whitespace and JSON key order
 do not change it. Hashing the file bytes or taking a digest from the candidate under review
-would defeat the comparison. The flag accepts 64 hexadecimal digits. A malformed or mismatched
+would defeat the comparison. The flag accepts 64 hexadecimal digits once. A repeated, malformed or mismatched
 value returns exit code 2 before opening the trace or writing output. Check the exit code
 before reading an output file, as an older report may still exist.
 

@@ -220,10 +220,23 @@ def test_cli_rejects_malformed_expected_digest(tmp_path, capsys, value):
     assert not error.out and "64 hexadecimal digits" in error.err
 
 
-def test_cli_expected_digest_requires_a_value(tmp_path):
+def test_cli_expected_digest_requires_a_value(tmp_path, capsys):
     with pytest.raises(SystemExit) as exc:
         main(["motion-trace", str(tmp_path / "unused.json"), "--poses-only", "--expect-contract-sha256"])
     assert exc.value.code == 2
+    assert "argument --expect-contract-sha256: expected one argument" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("first", ["bad", "0" * 64])
+def test_cli_rejects_repeated_pins_before_a_later_option_can_override_one(tmp_path, capsys, first):
+    c = contract()
+    approved = validate_motion_trace(c, trace(c))["contract_sha256"]
+    cp = tmp_path / "contract.json"
+    cp.write_text(json.dumps(c))
+    assert main(["motion-trace", str(cp), "--expect-contract-sha256", first,
+                 "--poses-only", "--expect-contract-sha256", approved]) == 2
+    error = capsys.readouterr()
+    assert not error.out and "exactly once" in error.err
 
 
 def test_reference_match_does_not_excuse_a_renderer_defect(tmp_path, capsys):

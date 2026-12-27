@@ -9,6 +9,64 @@ are described on the [tags page](https://github.com/Valpatel/cad-agent/tags).
 
 ## Unreleased
 
+## v0.58.0 (2026-12-27)
+
+**New**
+- [Common issues](https://cad-agent.valpatel.com/docs/common-issues#try-it-a-rib-beside-a-screw-hole) has an interactive
+  demo of the hole check: a rib beside a countersunk or counterbored screw hole, in 3D and in section, before and after
+  the build order is fixed. The material inside the hole is highlighted, with the row `cad-agent holes` gives. It
+  says so when the check does not count an opening or lets a sliver pass (#104).
+- `<cad-model>` can show meshes a page computes (`model` and `setMeshes()`) and can be turned with the arrow keys
+  (the `keyboard` attribute). Pages that use `src` are unchanged (#104).
+- Every `cad-agent` command and every manufacturing rule states a confidence: a level (high, medium, low or unknown), its
+  estimate, and the sources and tests behind it. The catalogue, `catalog.json`, the area files and the area pages show
+  it, and `python -m cadagent.review.confidence` fails when one is missing or above the ceiling its
+  listed evidence allows. Whether that evidence is good enough stays a reviewer's call. `snapfit` is
+  medium and `holes` is low; every other command is unknown until someone assesses it (#143).
+- A registry claim can name the rules that encode it (`claims[].rules`). A second source raises a rule only through its own
+  claim, and never when that claim is marked `conflicting` (#143).
+- The original-file viewer can report what one STEP import consumed and produced: input length and SHA-256, position and index digests, ordered face ranges, WASM memory and any memory growth the browser refused. `viewer.evidence` holds it after a failed import, or after every open with `evidence: true` or `&evidence=1` (#889).
+- The circuit board guide has a worked copper-to-edge example: a pad centre can be inside the board while its copper crosses the edge (#960).
+- `cad-agent pitfalls` lists the common CAD mistakes by coverage: caught by a check, caught in part, or found by review
+  only, and which checks have no test that plants the defect (#97).
+- Each review packet's `manifest.json` lists under `pitfalls` the common mistakes its gates measured and the ones nothing
+  in the packet looked at, with the reason (#97).
+- `cad-agent motion-trace --expect-contract-sha256 HEX` checks the selected mechanical reference before generating poses or validating captured motion (#982).
+
+**Changed**
+- `cad-agent rules` prints each rule's own confidence, not the best its source earns. Some printed-hole, insert and boss
+  rules drop a level, and rules from the filament data-sheet dataset say `unknown`, not `dataset`. No rule's numbers
+  changed (#143).
+- `cad-agent rules --why` labels the level of a source `source conf`, beside the rule's own `conf` (#143).
+- A profiles file of your own that has no `confidence` on its rules now prints `conf unknown` for each of them, where it
+  printed the source's level. Add the field to state one (#143).
+- Tool catalogue: upstream says MCP for Blender is GPL-3.0-or-later from version 2.4.0 (its 2.4.0 package still says MIT), so it is now listed for use as an external program only. Releases up to 2.3.4 stay MIT (#498).
+- References: FreeCAD Fasteners Workbench is LGPL-2.1-or-later from 0.6.00, and the PAROL6 hardware files are CERN-OHL-S-2.0 with GPL-3.0 firmware (#498).
+- KiCad MCP Pro: the survey now says that fourteen published advisories cover the vendored 4.4.0 snapshot, not four (#498).
+- Reference records can be marked `gone`: the site and citations then stop linking the dead address and say when it was checked. Nine records carry the mark (#499).
+- The Toolkit browser check saves that record when the pump manifold fails, also fails when the record shows different input bytes or mesh buffers, and reports a closed page, context or browser as a finding. The WebKit import failure itself is not fixed (#889).
+- The FEA viewer, the default `render()` title and `animate()` say when the surface reads low, because the peak is inside the
+  material or beside a clamp or load patch. A new export carries it as `failure.reads_low`, which lists `colours`, `elements` or both (#963).
+- The tables in `docs/practice/common-issues.md` are generated from `docs/research/pitfalls.yaml`. Each row
+  says what the check catches and what a review still has to look at, and four rows are new: small sheet-metal bends,
+  floating parts, moving parts that collide, and contents through a wall (#97).
+
+**Fixed**
+- Updated 28 reference links and the renamed project links in the surveys and tool catalogue to where the documents are now (#499).
+- `cadagent.simulation.fea`: the FEA viewer, `render()` and `animate()` show the design peak on the surface on any mesh. A
+  peak in an element that touches the surface with only a corner or an edge used to be missing from the triangles, so they
+  read up to 3.4 % low in our tests, on Gmsh 4 as well as 5. The safety factor and the hot spots were always right.
+  Pictures read slightly hotter: about a third to two thirds of the triangles rose in our tests, mostly by under 5 % on meshes fine
+  enough for the shape (#963).
+- `tools/resource_audit.py`: a Python dependency's licence, advisories and transitive packages are those of the newest release
+  our range allows, not of the newest on PyPI. A range that no release satisfies is a high finding (#963).
+
+**Projects must change**
+- Export FEA viewer cases and redraw stress pictures again to get the corrected colours. An old case opened in the new viewer
+  says when its surface reads low (#963).
+- Go over a reviewed or signed-off section again after its packet is next rendered: the packet's instructions changed, and a review
+  is bound to them. Until then its result stands; after it, the section reads `gated`, stale on `checklist` (#97).
+
 ## v0.57.0 (2026-12-21)
 
 **New**

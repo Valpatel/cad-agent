@@ -16,6 +16,7 @@ import hashlib
 import itertools
 import json
 import math
+import re
 from typing import Any, Mapping, Optional
 
 import numpy as np
@@ -469,6 +470,15 @@ def _apply(matrix: np.ndarray, points: np.ndarray) -> np.ndarray:
 
 def _digest(data: Mapping) -> str:
     return hashlib.sha256(json.dumps(data, sort_keys=True, separators=(",", ":"), allow_nan=False).encode()).hexdigest()
+
+
+def verify_contract_digest(contract: Mapping, expected: str) -> None:
+    """Require the contract selected by an independent review, using the report's JSON digest."""
+    if not isinstance(expected, str) or not re.fullmatch(r"[0-9a-fA-F]{64}", expected):
+        raise ValueError("--expect-contract-sha256 requires exactly 64 hexadecimal digits")
+    actual = _digest(contract)
+    if actual != expected.lower():
+        raise ValueError(f"contract SHA-256 mismatch: expected {expected.lower()}, got {actual}")
 
 
 def validate_motion_trace(contract: Mapping, trace: Mapping, *, tolerance_mm: float = .01) -> dict:

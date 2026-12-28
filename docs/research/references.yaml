@@ -660,7 +660,7 @@ sources:
     access: free
     terms: cited and summarised, never copied
     areas: [fdm, fasteners]
-    used_for: [docs/research/manufacturing/process-profiles.md, docs/research/process-profiles.yaml]
+    used_for: [docs/command-runs.md, docs/research/manufacturing/process-profiles.md, docs/research/process-profiles.yaml]
     verified: >-
       2026-10-31: opened the page; read the wall-around-a-thread rule, inserts, embedded nuts (0.2 mm offset),
       self-tapping pilot holes (75–80 % engagement), tapping, and printed threads (avoid below M5 in FDM).
@@ -2351,7 +2351,7 @@ sources:
     access: free
     terms: cited and summarised, never copied
     areas: [fasteners, screw-bosses, moulding]
-    used_for: [software/cadagent/formulas/_registry.py, software/cadagent/formulas/screws.py, docs/research/process-profiles.yaml]
+    used_for: [docs/command-runs.md, software/cadagent/formulas/_registry.py, software/cadagent/formulas/screws.py, docs/research/process-profiles.yaml]
     verified: >-
       2026-11-01: the 4-page PDF opened; it is COV00073610, edition 2016-04, as cadagent.formulas cites it.
       2026-11-05: read p. 2 for the joining decision (#323 phase 7b): thread-cutting screws suit one-time assembly
@@ -2446,7 +2446,7 @@ sources:
     access: free
     terms: cited and summarised, never copied; values read off its charts are cited as such
     areas: [inserts, fdm]
-    used_for: [software/cadagent/mechanical/inserts.py, docs/research/process-profiles.yaml]
+    used_for: [docs/command-runs.md, software/cadagent/mechanical/inserts.py, docs/research/process-profiles.yaml]
     verified: >-
       2026-11-01: the 5-page PDF opened (edition 04/26). Read for cadagent.mechanical.inserts (#230): pp. 2-5
       and Figures 8-12, whose bar values were read off the charts at 300 dpi. 2026-11-05: re-read pp. 1-2 and 5

@@ -32,12 +32,17 @@ bearings:
     internal: {balls: 7, ball_mm: 5.953}                      # optional: for the critical amplitude
 ```
 
+<!-- run bearings: page -->
+```bash
+cad-agent bearings bearings.yaml --output result.json
+```
+
 ```text
-$ cad-agent bearings bearings.yaml --output result.json
 PASS  rope sheave: turning, 1.18e+05 million revolutions (804,796 h), least s0 27.82
 FAIL  knee: oscillating, 2.42e+03 million oscillations (672,798 h), least s0 0.89
-      warn: critical amplitude: below the outer raceway's critical amplitude 70.5 degrees (inner 40.5): ...
-      fail: static safety: power cut: s0 = C0 / P0 = 3100 / 3485 N = 0.89 against 1 (infrequent motion, ...
+      warn: critical amplitude: below the outer raceway's critical amplitude 70.5 degrees (inner 40.5): parts of the raceway are never rolled over and …
+      fail: static safety: power cut: s0 = C0 / P0 = 3100 / 3485 N = 0.89 against 1 (infrequent motion, low certainty, permanent deformation accepted: …
+exit code 1
 ```
 
 ![The example above, checked: each row's margin to its limit on a log axis from 0.2 to 1000. The rope sheave passes every row, the nearest being the minimum load at 2 times. The knee passes life at 336 times and speed at 478 times, warns on the critical amplitude at 0.43 times and fails the power-cut s0 at 0.89 times](../img/bearings/checks.svg)

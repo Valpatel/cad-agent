@@ -86,6 +86,8 @@ const EXPLORERS = [
     shapes: [{ size: '50', outside: '20', engagement: '25', torque: '3', material: 'petg-bambu-hf' }, { size: '20', outside: '2.4', engagement: '1', torque: '0.02' },
       { size: '35', outside: '4', engagement: '3', torque: '2.5', axis: 'lying', material: 'pa6-cf20-polymaker-wet' }, {}] },
   { tag: 'cad-hole-clearance', prefix: 'hc', route: '/docs/common-issues', script: 'hole-clearance', still: 'docs/img/fasteners/hole-clearance-explorer.svg',
+    // The report can list both the hole and its seat. Check the taller touch targets in all three panel layouts (#975).
+    touchWidths: [320, 375, 700],
     part: 'inside', attr: 'd', port: 'hole-clearance-model.js', call: 'checkHoles',
     cases: v => v.cases.map(c => ({ args: [c.state], expected: { message: c.message, sizes: c.findings.map(f => f.intrusion_mm3) } })), fixture: 'hole-clearance.json',
     pick: r => ({ message: r.message, sizes: r.findings.map(f => f.intrusion_mm3) }),
@@ -96,7 +98,7 @@ const EXPLORERS = [
     contrast: ['.hc-tile b', '.hc-note', '.hc-tile span:not(.hc-k)', '.hc-row p+p', ['[data-part=label-offset]', 'fill']],
     shapes: [{ screw: 'M3', offset: '1.75', overlap: '1.5' }, { screw: 'M3', offset: '1.75', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '6', overlap: '2.5' }, { seat: 'counterbore', screw: 'M5', offset: '0', overlap: '2.5' },
       { screw: 'M3', offset: '4.5', overlap: '0.5' }, {}],
-    notes: [/known miss.* 12\.75 mm³/, /known miss.* 12\.75 mm³/, /not empty: it holds 0\.15 mm³/, /The hole holds/, /not empty/, /The hole holds 13\./] },
+    notes: [/The hole holds 12\.75 mm³/, /The hole holds 16\.44 mm³/, /not empty: it holds 0\.15 mm³/, /The hole holds/, /not empty/, /The hole holds 13\./] },
 ];
 
 const problems = [];
@@ -1878,10 +1880,11 @@ async function explorerProblems(x) {
   const cases = x.cases ? x.cases(vectors) : vectors.cases.filter(c => x.vectors.test(c.js) && !c.raises);
   const still = await readFile(path.join(root, x.still), 'utf8');
   const stillPart = still.match(new RegExp(`data-part="${x.part}" ${x.attr}="([^"]*)"`))?.[1];
-  for (const width of [360, 1366]) {
+  const touch = (x.touchWidths || []).map(width => ({ width, hasTouch: true }));
+  for (const { width, hasTouch = false } of [{ width: 360 }, { width: 1366 }, ...touch]) {
     const height = {};
     for (const script of [false, true]) {
-      const page = await browser.newPage({ viewport: { width, height: 900 } });
+      const page = await browser.newPage({ viewport: { width, height: 900 }, hasTouch });
       const seen = [], say = s => seen.push(s);
       page.on('console', m => { if (m.type() === 'error' && script) say(`console: ${m.text()}`); });
       page.on('pageerror', e => say(`page error: ${e.message}`));

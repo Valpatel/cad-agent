@@ -43,12 +43,17 @@ test('the port gives the real check\'s row for every sampled part', () => {
     // what the demo says is in each opening, against the real solid's own material there
     got.openings.forEach((o, i) => near(o.volume, want.inside_mm3[i], 0.0015, `${at}: all the material in the ${o.name}`));
   }
-  // the known miss is sampled: the real check counts no countersink there, whatever is in it
-  const lost = cases.filter(c => c.state.order === 'before' && c.state.seat === 'countersink' && c.cones === 0);
-  assert.ok(lost.some(c => c.pass) && lost.some(c => !c.pass), 'no part whose countersink the real check does not count');
-  for (const { state, inside_mm3 } of lost) {
-    assert.ok(inside_mm3[1] > 12);
-    assert.deepEqual(checkHoles(state).openings.map(o => o.counted), [true, false], JSON.stringify(state));
+});
+
+test('the bore identifies the M3 seat at all five overlaps with under 200 degrees of countersink wall', () => {
+  const partial = cases.filter(({ state: s }) => s.order === 'before' && s.seat === 'countersink' && s.screw === 'M3' && s.offset === 1.75);
+  assert.deepEqual(partial.map(c => c.state.overlap), [1.5, 1.75, 2, 2.25, 2.5]);
+  const lo = 1.75 - RIB.width / 2;
+  for (const d of [SCREWS.M3.hole, SCREWS.M3.countersink.diameter]) assert.ok(wallSpan(lo, lo + RIB.width, d / 2, false) < CHECK.minArc);
+  for (const c of partial) {
+    assert.ok(!c.pass && c.cones === 1 && c.holes === 1 && c.inside_mm3[1] > 12);
+    assert.ok(c.findings.some(f => f.label.startsWith('countersink') && f.intrusion_mm3 > 11));
+    assert.equal(c.findings.length, c.state.overlap === 1.5 ? 1 : 2);
   }
 });
 
@@ -117,18 +122,17 @@ test('what the page says to try holds, step by step in the order it is written',
   }
 });
 
-test('what the page and the alt text say about the starting part and the blind spot holds', () => {
+test('what the page and the alt text say about the starting part and the M3 countersink holds', () => {
   const at = s => checkHoles({ ...DEFAULTS, ...s });
   assert.equal(at({}).inside, 11.946);
   for (const s of everyState()) if (s.order === 'after') assert.ok(checkHoles(s).pass, JSON.stringify(s));
   assert.match(summary(DEFAULTS, at({})), /an M4 hole with a countersink in a plate, and a 3 mm rib centred 3 mm from its axis, overlapping the plate by 1\.5 mm\. Rib added after the hole\. Holes clear: fail, 1 of 2 openings .* have material inside, 11\.95 mm³ found\. The hole holds 13\.\d\d mm³/);
-  // the blind spot the page describes: the check passes a part with a rib in its countersink, and the demo says so
-  assert.ok(page.includes(`an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap. The rib leaves the countersink under ${CHECK.minArc}° of wall`));
+  assert.ok(page.includes('an M3 countersink with the rib at 1.75 mm and 1.5 mm of overlap.'));
+  assert.ok(page.includes(`Less than ${CHECK.minArc}° of the countersink wall remains`));
   assert.ok(page.includes(`The check measures from ${CHECK.tolerance} mm inside the hole's wall`));
-  const lost = at({ screw: 'M3', offset: 1.75, overlap: 1.5 });
-  assert.ok(lost.pass && lost.cones === 0);
-  assert.equal(words(lost).kind, 'missed');
-  assert.ok(page.includes(`passes the part with ${lost.openings[1].volume.toFixed(2)} mm³ of rib in it`));
+  const partial = at({ screw: 'M3', offset: 1.75, overlap: 1.5 });
+  assert.equal(words(partial).kind, 'fail');
+  assert.ok(page.includes(`finds ${words(partial).inside} of the ${partial.openings[1].volume.toFixed(2)} mm³ of rib inside and fails the part`));
   assert.ok(page.includes(`the real check's rows for ${cases.length} parts built in CadQuery`));
 });
 
@@ -140,7 +144,7 @@ function* everyState() {
 }
 
 test('at every position of the controls, what the demo says is true of the shape it draws', () => {
-  const kinds = { missed: 0, fail: 0, sliver: 0, clear: 0 }, volumes = t => [...t.matchAll(/([\d.]+) mm³/g)].map(m => Number(m[1]));
+  const kinds = { fail: 0, sliver: 0, clear: 0 }, volumes = t => [...t.matchAll(/([\d.]+) mm³/g)].map(m => Number(m[1]));
   for (const s of everyState()) {
     const r = checkHoles(s), w = words(r), at = `${JSON.stringify(s)}: ${JSON.stringify(w)}`, said = summary(s, r), still = drawStill(s);
     const real = signed(meshes(s).inside);                                      // the orange material, not the port's integral
@@ -163,9 +167,9 @@ test('at every position of the controls, what the demo says is true of the shape
       assert.equal(w.where, names.length === 1 ? `in the ${names[0]}` : `in the ${s.seat} and hole`, at);
       assert.equal(new Set(names).size, names.length, at);
     }
-    // the limit stands wherever there is no known miss or sliver to report, and says what is not checked
+    // the limit stands wherever there is no sliver to report, and says what is not checked
     const limit = 'It does not check room for the head or the tool above the plate.';
-    assert.equal(w.limit, { fail: limit, clear: `The check measures material inside the hole's own wall. ${limit}`, missed: '', sliver: '' }[w.kind], at);
+    assert.equal(w.limit, { fail: limit, clear: `The check measures material inside the hole's own wall. ${limit}`, sliver: '' }[w.kind], at);
     if (w.kind === 'clear') assert.equal(w.verdict, `${counted} clear`, at);
     if (w.kind === 'sliver') assert.equal(w.verdict, 'a sliver is let through', at);
     if (['fail', 'sliver'].includes(w.kind)) assert.ok(w.fact.includes(`measures from ${CHECK.tolerance} mm inside its wall`), at);
@@ -176,17 +180,9 @@ test('at every position of the controls, what the demo says is true of the shape
     assert.doesNotMatch(own.replaceAll('Holes clear:', '').replaceAll('is not empty', ''), /nothing|empty|clear(?!ance)|\b0\.00/i, at);
     const close = v => Math.abs(v - real) <= 0.03 + real * 0.005, found = r.findings.reduce((sum, f) => sum + f.intrusion_mm3, 0);
     assert.ok(found < real, `${at}: the check finds ${found} of ${real}`);
-    if (w.kind === 'missed') {
-      assert.ok([w.verdict, w.still].every(t => t.includes('countersink not counted')) && /known miss/.test(w.fact) && r.cones === 0, at);
-      assert.ok(close(volumes(w.where)[0]), at);
-      // the angle it gives is the check's own limit, and the wall left (at its widest, top or bottom) is under it
-      assert.deepEqual([...w.fact.matchAll(/([\d.]+)°/g)].map(m => Number(m[1])), [CHECK.minArc], at);
-      const lo = s.offset - RIB.width / 2, d = SCREWS[s.screw];
-      assert.ok(Math.max(...[d.hole, d.countersink.diameter].map(x => wallSpan(lo, lo + RIB.width, x / 2, false))) < CHECK.minArc, at);
-      near(volumes(w.fact)[0], r.openings[1].volume, 0.005, at);
-    } else assert.ok(close(volumes(w.fact)[0]) && r.openings.every(o => o.counted), at);
+    assert.ok(close(volumes(w.fact)[0]) && r.openings.every(o => o.counted), at);
     // a figure the check gives is marked as the check's, and only a sliver is "0.05 or less"
-    assert.equal(w.inside, r.pass ? (w.kind === 'missed' ? 'Not measured' : `≤ ${CHECK.minVolume} mm³`) : `${found.toFixed(2)} mm³`, at);
+    assert.equal(w.inside, r.pass ? `≤ ${CHECK.minVolume} mm³` : `${found.toFixed(2)} mm³`, at);
     if (w.kind === 'sliver') assert.ok(r.pass && close(volumes(w.where)[0]), at);
   }
   for (const [kind, n] of Object.entries(kinds)) assert.ok(n > 0, `no ${kind} state among the controls`);

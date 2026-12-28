@@ -22,7 +22,8 @@ Method:
 What counts as a hole: wall faces that reach at least ``min_arc_deg`` (200 degrees) around the circle (360 less the
 largest gap between them, so a rib right across a hole, which splits its wall into two opposite arcs, still leaves a
 hole), with a diameter up to ``max_diameter_mm`` (30 mm: fastener holes, counterbores, insert bores, pins, small bearing
-seats). A concave fillet (90 degrees) or a rounded slot end (180 degrees) is not a hole, and nor is a boss (convex
+seats). A wider seat adjoining a counted cylindrical bore on its axis can have less wall left.
+A concave fillet (90 degrees) or a rounded slot end (180 degrees) is not a hole, and nor is a boss (convex
 cylinder). Faces on one axis line are one bore where their axial ranges overlap or are less than the larger of 5 mm and
 the diameter apart, so a rib across a counterbore is inside the bore, while coaxial holes in opposite walls of a box
 stay separate. Two same-size bores with a smaller hole through the solid between them are a stepped bore: a **ledge**,
@@ -35,7 +36,7 @@ Limits, stated in every result (``LIMITS``):
 * a hole capped at one end by a later feature reads as a blind hole, and a rib that blocks a counterbore completely
   while a smaller hole is cut through it reads as a ledge: geometry alone cannot tell them from designed ones, so
   review the ``ledges`` list and the blind holes in a section view;
-* a block from one side that covers half the hole or more over its full depth leaves 180 degrees of wall or less, so
+* on a standalone opening, a block from one side that covers half the hole or more over its full depth leaves 180 degrees of wall or less, so
   the rest reads as a slot end, not a hole;
 * concentric openings under ``max_diameter_mm`` that are not holes (a small fan guard's rings, a recess around a post)
   fail: list them in ``exceptions`` with the reason or lower ``max_diameter_mm`` for the part's project.
@@ -52,7 +53,7 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from cadagent._deps import require
 
-VERSION = 3
+VERSION = 4
 TOL_MM = 0.05
 MIN_VOLUME_MM3 = 0.05
 HINT_GAP = ("the wall has a gap along the hole's full depth: a D-flat, double flat or key cut on purpose? If so, list it in "
@@ -63,7 +64,7 @@ LIMITS = ("cylindrical and conical (countersink) holes only (not polygonal or he
           "material inside each hole's own wall is measured, not tool or screw-head clearance beyond it",
           "a hole capped at one end reads as blind, and a counterbore blocked right across with a smaller hole cut "
           "through reads as a ledge: check the ledges and blind holes by eye",
-          "a block from one side that covers half the hole or more over its full depth leaves too little wall to "
+          "on a standalone opening, a block from one side that covers half the hole or more over its full depth leaves too little wall to "
           "count as a hole (it reads as a slot end): check blocked holes in a section view",
           "concentric openings up to max_diameter_mm that are not holes (small fan-guard rings) need an exception",
           "the model, not the print: no shrink, elephant foot or support material")
@@ -377,11 +378,26 @@ def _excepted(bore: Bore, exceptions: Sequence[Dict[str, Any]]) -> Optional[str]
     return None
 
 
+def _adjoins_bore(seat: Bore, bore: Bore) -> bool:
+    """A seat can lose most of its wall to a rib. Require a shared axis and a shoulder at the bore end."""
+    if seat.radius <= bore.radius or math.dist(seat.axis, bore.axis) > 1e-6:
+        return False
+    if math.dist(seat.origin, bore.origin) > 1e-3:
+        return False
+    for end, shoulder in ((seat.t0, bore.t1), (seat.t1, bore.t0)):
+        if abs(end - shoulder) <= 1e-3 and seat.radius_at(end) >= bore.radius - 1e-3:
+            return True
+    return False
+
+
 def holes(shape: Any, min_arc_deg: float = MIN_ARC_DEG, max_diameter_mm: float = MAX_DIAMETER_MM,
           ledges: Optional[List[Dict[str, Any]]] = None) -> List[Bore]:
     """The bores of ``shape`` that count as holes (see the module notes)."""
     found: List[Dict[str, Any]] = []
-    out = [b for b in find_bores(shape, ledges=found) if b.span_deg >= min_arc_deg and 2 * b.radius <= max_diameter_mm]
+    candidates = [b for b in find_bores(shape, ledges=found) if 2 * b.radius <= max_diameter_mm]
+    # Only independently recognised cylinders can identify a seat. Do not chain partial walls.
+    anchors = [b for b in candidates if not b.conical and b.span_deg >= min_arc_deg]
+    out = [b for b in candidates if b.span_deg >= min_arc_deg or any(_adjoins_bore(b, a) for a in anchors)]
     if ledges is not None:
         ledges.extend(l for l in found if l["diameter_mm"] <= max_diameter_mm)
     return out

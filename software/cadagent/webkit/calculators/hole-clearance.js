@@ -50,17 +50,10 @@ export const inside = r => `${r.inside.toFixed(2)} mm³`;
 export const finding = x => `${x.label} from ${point(x.from_mm)} to ${point(x.to_mm)}: ${decimal(x.intrusion_mm3)} mm3 of material inside, centred at ${point(x.intrusion_centre_mm)}${x.hint ? ` (${x.hint})` : ''}`;
 const mm3 = v => (v < 0.005 ? 'under 0.01 mm³' : `${v.toFixed(2)} mm³`);
 const LIMIT = 'It does not check room for the head or the tool above the plate.';
-/** Everything the demo says about a result in its own words, next to the check's row. The verdict and the row are the
- * check's; these say what it did not count or let through, so that neither reads as an empty hole. `kind` is `missed`
- * (an opening the check does not count holds material), `fail`, `sliver` (material, too little to fail) or `clear`. Only a miss
- * leaves one opening counted, and its words give no count, so "openings" is always right. */
+/** Describe the result beside the report row, distinguishing a sliver below the threshold from an empty hole. */
 export function words(r) {
   const counted = `${r.holes + r.cones} openings`, all = r.openings.reduce((sum, o) => sum + o.volume, 0);
-  const lost = r.openings.find(o => !o.counted), found = r.openings.filter(o => o.found);
-  if (lost) return { kind: 'missed', verdict: `${lost.name} not counted`,
-    inside: r.pass ? 'Not measured' : inside(r), where: r.pass ? `${mm3(lost.volume)} is inside` : `of ${mm3(all)} inside`,
-    fact: `A known miss: the rib leaves the ${lost.name} under ${CHECK.minArc}° of wall, so the check does not count it as a hole and does not measure the ${mm3(lost.volume)} of the rib in it.`,
-    limit: '', still: `${r.pass ? 'PASS' : 'FAIL'}: ${lost.name} not counted` };
+  const found = r.openings.filter(o => o.found);
   if (!r.pass) return { kind: 'fail', verdict: `${found.length} of ${counted}`, inside: inside(r), where: found.length > 1 ? `in the ${found[1].name} and hole` : `in the ${found[0].name}`,
     fact: `The hole holds ${mm3(all)} of the rib. The check measures from ${CHECK.tolerance} mm inside its wall, so it finds less.`, limit: LIMIT, still: `FAIL: ${inside(r)} found` };
   if (all > 0) return { kind: 'sliver', verdict: 'a sliver is let through', inside: `≤ ${CHECK.minVolume} mm³`, where: `of ${mm3(all)} inside`,

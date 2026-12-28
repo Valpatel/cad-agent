@@ -261,3 +261,30 @@ def test_the_browser_demo_shows_this_checks_rows():
     assert demo.main(["--check"]) == 0
     states = [json.dumps(s, sort_keys=True) for s in demo.sampled()]
     assert len(set(states)) == len(states) == 127
+
+
+@pytest.mark.parametrize("conical", [True, False])
+def test_partial_seat_over_a_clear_bore_round_trips(tmp_path, conical):
+    plate = cq.Workplane("XY").box(24, 24, 8, centered=(True, True, False))
+    stem = cq.Workplane("XY").circle(1.7).extrude(9)
+    seat = (cq.Solid.makeCone(1.7, 3.2, 1.5, (0, 0, 6.5)) if conical
+            else cq.Solid.makeCylinder(3.2, 1.5, (0, 0, 6.5)))
+    rib = cq.Workplane("XY").box(3, 24, 7.5, centered=(True, True, False)).translate((1.75, 0, 6.5))
+    part = plate.cut(stem).cut(seat).union(rib)
+    path = tmp_path / "blocked.step"
+    cq.exporters.export(part, str(path))
+    for solid in (part.val(), holes.load_step(path)):
+        result = holes.check_shape(solid)
+        assert not result["pass"]
+        finding, = result["findings"]
+        assert finding["span_deg"] < 200
+        assert finding["diameter_mm"] == pytest.approx(6.4)
+        assert holes.check_shape(solid, max_diameter_mm=5)["pass"]
+
+
+def test_half_round_notch_separated_from_coaxial_bore():
+    plate = cq.Workplane("XY").box(20, 20, 4).cut(cq.Workplane("XY").circle(1.7).extrude(5, both=True))
+    wall = cq.Workplane("XY").box(10, 20, 3).translate((5, 0, 7)).cut(
+        cq.Workplane("XY").circle(3).extrude(10))
+    result = holes.check_shape(plate.union(wall).val())
+    assert result["pass"] and result["holes"] == 1

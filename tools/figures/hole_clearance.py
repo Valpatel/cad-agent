@@ -43,12 +43,12 @@ SCREWS = {"M3": "M3-0.5", "M4": "M4-0.7", "M5": "M5-0.8"}
 # hole and centred; and overlaps shallower and deeper than each countersink.
 OFFSETS = (0.0, 2.0, 3.0, 4.5, 6.5)
 OVERLAPS = (0.5, 1.5, 2.5)
-# Where the check's row does not tell the whole story, which the demo has to say: a rib that leaves a countersink too
-# little wall to count as a hole (the only slider position that does), and slivers the check lets pass.
-NOT_TOLD = tuple({"order": "before", "seat": seat, "screw": screw, "offset": offset, "overlap": overlap}
-                 for seat, screw, offset, overlaps in (("countersink", "M3", 1.75, (1.5, 1.75, 2.0, 2.25, 2.5)),
-                                                       ("counterbore", "M4", 5.25, (2.5,)), ("counterbore", "M5", 6.0, (2.5,)))
-                 for overlap in overlaps)
+# All five positions where the M3 countersink has under 200 degrees of wall beside the bore,
+# plus two counterbores with slivers small enough to pass.
+EDGE_CASES = tuple({"order": "before", "seat": seat, "screw": screw, "offset": offset, "overlap": overlap}
+                   for seat, screw, offset, overlaps in (("countersink", "M3", 1.75, (1.5, 1.75, 2.0, 2.25, 2.5)),
+                                                         ("counterbore", "M4", 5.25, (2.5,)), ("counterbore", "M5", 6.0, (2.5,)))
+                   for overlap in overlaps)
 
 
 def _table(name: str) -> dict:
@@ -113,7 +113,7 @@ def part(state: dict, table: dict):
 def sampled() -> list:
     return [{"order": order, "seat": seat, "screw": screw, "offset": offset, "overlap": overlap}
             for order in ("before", "after") for seat in ("countersink", "counterbore") for screw in SCREWS
-            for offset in OFFSETS for overlap in (OVERLAPS if order == "before" else OVERLAPS[1:2])] + list(NOT_TOLD)
+            for offset in OFFSETS for overlap in (OVERLAPS if order == "before" else OVERLAPS[1:2])] + list(EDGE_CASES)
 
 
 def rows(states: list, table: dict) -> list:

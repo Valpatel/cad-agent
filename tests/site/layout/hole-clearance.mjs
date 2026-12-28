@@ -1,5 +1,5 @@
 /** The hole-clearance demo's 3D view on /docs/common-issues (#104): the shared viewer draws the part, the orange
- * material goes when the build order is fixed, a pass that misses material says so next to the verdict and to a screen
+ * material goes when the build order is fixed, a blocked M3 seat fails next to the verdict and to a screen
  * reader, the page's steps give what the page says, the arrow keys turn it, and nothing moves by itself. Without WebGL and
  * without script the page still shows the part. The explorer checks in website-browser.mjs cover the rest. */
 import { navigate } from '../navigation.mjs';
@@ -61,7 +61,7 @@ export async function holeClearanceProblems(browser, base) {
       const tiles = () => demo.evaluate(d => ['verdict', 'verdict-note', 'inside', 'inside-note', 'gap', 'gap-note'].map(k => d.querySelector(`[data-out=${k}]`).textContent).join(' | '));
       const note = () => demo.locator('[data-out=note]').textContent();
       const slide = { offset: page.getByRole('slider', { name: /^Rib, from the hole/ }), overlap: page.getByRole('slider', { name: /^Rib overlap/ }) };
-      // the verdict tile's colour and the note's weight in each theme: a missed or partial pass must not look like a clean one
+      // the verdict tile's colour and the note's weight in each theme: a pass with a sliver must not look like a clean one
       const look = () => demo.evaluate(d => ['light', 'dark'].map(theme => {
         d.setAttribute('theme', theme);
         const seen = { tile: getComputedStyle(d.querySelector('[data-out=verdict-tile]')).backgroundColor, weight: Number(getComputedStyle(d.querySelector('[data-out=note]')).fontWeight) };
@@ -111,29 +111,27 @@ export async function holeClearanceProblems(browser, base) {
       const returned = back === 'ready' ? await orange(demo) : NaN;
       if (returned !== 0) say(`put back in the page with the hole cut last, the 3D view is ${back} and shows ${returned} orange pixels`);
       const calm = await look();
-      // reached by keyboard: a part the check passes with the rib in its countersink (M3, 1.75 mm; the slider ends on it)
+      // reached by keyboard: a countersink with under 200 degrees of wall (M3, 1.75 mm; the slider ends on it)
       await demo.evaluate(d => { for (const [k, v] of Object.entries({ order: 'before', screw: 'M3', offset: '1', overlap: '1.5' })) d.setAttribute(k, v); });
       const slider = slide.offset;
       if (await slider.getAttribute('aria-valuetext') !== '1 millimetre') say(`1 mm is spoken as "${await slider.getAttribute('aria-valuetext')}"`);
       await slider.focus();
       for (let i = 0; i < 3; i++) await slider.press('ArrowRight');
-      const missed = await tiles();
-      if (missed !== 'PASS | countersink not counted | Not measured | 12.75 mm³ is inside | 2.95 mm | over its edge') say(`the missed countersink reads "${missed}"`);
-      if (!/^A known miss: the rib leaves the countersink under 200° of wall/.test(await note())) say(`the missed countersink's note reads "${await note()}"`);
-      const alarmed = async what => (await look()).forEach((l, i) => {
-        if (l.tile === calm[i].tile || l.weight <= calm[i].weight) say(`${what} looks like a clean pass in the ${['light', 'dark'][i]} theme (tile ${l.tile}, note weight ${l.weight})`);
-      });
-      await alarmed('the missed countersink\'s PASS');
-      if (await orange(demo) < 100) say('the missed material is not highlighted');
-      const heard = await page.waitForFunction(t => /known miss.*12\.75 mm³/.test(document.querySelector(`${t} .hc-status`).textContent), TAG, { timeout: 5000 }).then(() => true, () => false);
-      if (!heard) say('the status line does not say that the check missed the countersink');
-      if (!/known miss.*12\.75 mm³/.test(await demo.locator('.hc-section svg').getAttribute('aria-label'))) say('the section\'s label does not say that the check missed the countersink');
+      const partial = await tiles();
+      if (partial !== 'FAIL | 1 of 2 openings | 11.15 mm³ | in the countersink | 2.95 mm | over its edge') say(`the M3 countersink reads "${partial}"`);
+      if (!/^The hole holds 12\.75 mm³/.test(await note())) say(`the M3 countersink's note reads "${await note()}"`);
+      if (await orange(demo) < 100) say('the material in the M3 countersink is not highlighted');
+      const heard = await page.waitForFunction(t => /Holes clear: fail.*11\.15 mm³ found.*12\.75 mm³/.test(document.querySelector(`${t} .hc-status`).textContent), TAG, { timeout: 5000 }).then(() => true, () => false);
+      if (!heard) say('the status line does not report the M3 countersink failure');
+      if (!/Holes clear: fail.*11\.15 mm³ found.*12\.75 mm³/.test(await demo.locator('.hc-section svg').getAttribute('aria-label'))) say('the section label does not report the M3 countersink failure');
       // a sliver the check lets through is not called clear
       await demo.evaluate(d => { for (const [k, v] of Object.entries({ seat: 'counterbore', screw: 'M5', offset: '6', overlap: '2.5' })) d.setAttribute(k, v); });
       const sliver = await tiles();
       if (sliver !== 'PASS | a sliver is let through | ≤ 0.05 mm³ | of 0.15 mm³ inside | 0.06 mm | over its edge') say(`the sliver reads "${sliver}"`);
       if (!/^The hole is not empty: it holds 0\.15 mm³/.test(await note())) say(`the sliver's note reads "${await note()}"`);
-      await alarmed('the sliver\'s PASS');
+      (await look()).forEach((l, i) => {
+        if (l.tile === calm[i].tile || l.weight <= calm[i].weight) say(`the sliver's PASS looks like a clean pass in the ${['light', 'dark'][i]} theme (tile ${l.tile}, note weight ${l.weight})`);
+      });
     } finally { await context.close(); }
   }
   return out;

@@ -22,5 +22,9 @@ flowchart LR
 | [torsion-snap.css](torsion-snap.css) | Torsion snap element styles. |
 | [printed-boss.js](printed-boss.js) | Printed screw-boss element and static drawing API. |
 | [printed-boss.css](printed-boss.css) | Printed screw-boss element styles. |
+| [hole-clearance.js](hole-clearance.js) | A rib beside a screw hole: element, section drawing and still, with the [shared 3D viewer](../model/README.md). |
+| [hole-clearance-model.js](hole-clearance-model.js) | That part's meshes and its port of the hole check, tested against `cadagent.mechanical.holes`. |
+| [hole-clearance-data.js](hole-clearance-data.js) | Generated dimensions and check settings; regenerate with `tools/figures/hole_clearance.py`. |
+| [hole-clearance.css](hole-clearance.css) | Hole-clearance element styles. |
 
 [Web kit](../README.md)

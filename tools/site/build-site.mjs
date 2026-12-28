@@ -60,7 +60,7 @@ const head = git('rev-parse', 'HEAD');
 const revision = head;
 // The content is always HEAD's (or the working tree's with --worktree), but the build tools run from disk (from this
 // checkout, even with --root): say so when they differ from the built commit's, and never release with them.
-const TOOLS = ['tools/site/build-site.mjs', 'tools/site/compiler/site-html.mjs', 'tools/site/compiler/snap-demo.mjs', 'tools/site/compiler/site-catalog.mjs', 'tools/site/compiler/site-discovery.mjs', 'tools/site/compiler/site-explore-shell.mjs', 'tools/site/compiler/catalog-art.mjs',
+const TOOLS = ['tools/site/build-site.mjs', 'tools/site/compiler/site-html.mjs', 'tools/site/compiler/snap-demo.mjs', 'tools/site/compiler/site-catalog.mjs', 'tools/site/compiler/site-confidence.mjs', 'tools/site/compiler/site-discovery.mjs', 'tools/site/compiler/site-explore-shell.mjs', 'tools/site/compiler/catalog-art.mjs',
   'tools/site/compiler/site-diagrams.mjs', 'tools/site/compiler/site-pages.mjs', 'tools/site/compiler/site-references.mjs', 'tools/site/compiler/site-checks.mjs', 'tools/site/compiler/site-toolkit.mjs', 'tools/site/publication.mjs', 'tools/site/page-sources.json', 'tools/site/package.json', 'tools/site/package-lock.json'];
 const toolsHere = path.join(import.meta.dirname, '../..');
 const toolsDirty = TOOLS.filter(t => {
@@ -200,7 +200,7 @@ const feedbackBox = (title, url, file) => `<aside class="feedback" aria-label="F
 // Pages with one of the kit's interactive demos load its stylesheet in <head> (it reserves the demo's size before the
 // script runs, so nothing moves) and preload its module; web/site.js imports it.
 const KIT_DEMOS = { 'cad-cantilever': 'cantilever', 'cad-fourbar': 'fourbar', 'cad-fan-curve': 'fan-curve',
-  'cad-torsion-snap': 'torsion-snap', 'cad-printed-boss': 'printed-boss' };
+  'cad-torsion-snap': 'torsion-snap', 'cad-printed-boss': 'printed-boss', 'cad-hole-clearance': 'hole-clearance' };
 const kitDemos = body => Object.entries(KIT_DEMOS).filter(([tag]) => body.includes(`<${tag}`))
   .map(([, f]) => `<link rel="stylesheet" href="/kit/calculators/${f}.css"><link rel="modulepreload" href="/kit/calculators/${f}.js">`).join('');
 const EXTERNAL_LINK_ARROW = '<svg class="external-link-arrow" width=".78em" height=".78em" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 13 13 3M4 3h9v9"/></svg>';

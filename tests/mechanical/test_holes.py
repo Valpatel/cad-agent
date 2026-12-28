@@ -246,3 +246,18 @@ def test_drill_point_and_chamfered_mouth_do_not_false_fail():
     r = holes.check_shape(shape)
     assert r["pass"], r
     assert r["holes"] == 1 and r["cones"] == 2, r          # the bore, its drill point and its chamfered mouth
+
+
+def test_the_browser_demo_shows_this_checks_rows():
+    """The hole-clearance demo's data and the rows its browser port must match are what the check gives now
+    (tests/webkit/webkit-hole-clearance.test.mjs holds the port to them)."""
+    import importlib.util
+    from pathlib import Path
+
+    path = Path(__file__).resolve().parents[2] / "tools" / "figures" / "hole_clearance.py"
+    spec = importlib.util.spec_from_file_location("hole_clearance", path)
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    assert demo.main(["--check"]) == 0
+    states = [json.dumps(s, sort_keys=True) for s in demo.sampled()]
+    assert len(set(states)) == len(states) == 127

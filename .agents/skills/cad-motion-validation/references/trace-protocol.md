@@ -6,6 +6,12 @@ browser's scene graph or verify how exported meshes were recentered.
 
 ## Reference and capture
 
+Identify the active assembly revision and mechanism before selecting a reference. Check driven and passive
+joints, component ownership and loop closures. A retired reference can agree with its own capture. When a
+reviewed `contract_sha256` is available for the intended revision, pass `--expect-contract-sha256 HEX`
+to both `--poses-only` and validation. Take it from the independently selected record. A mismatch exits
+with code 2 and leaves existing output untouched. Never consume output from a failed invocation.
+
 Keep two independent paths. Derive the reference axes, home landmarks and component ownership from CAD source
 or inspected geometry. Capture observations by applying the actual scene's world matrices to actual mesh vertices.
 Do not generate observed points with the validator, and do not reuse a suspect animation manifest as the oracle.

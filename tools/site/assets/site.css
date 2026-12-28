@@ -243,7 +243,7 @@ cad-nav,.doc-rail{--cad-nav-font:13px/1.5 var(--font);--cad-nav-fg:var(--ink);--
   .doc-main{max-width:none}
   .doc-main .prose :where(p,ul,ol,blockquote):not(:has(img,picture,svg,canvas,video,table)){max-width:80ch}
   .doc-main .prose>:is(h1,h2,h3,h4){max-width:32ch}
-  .doc-main :is(cad-cantilever,cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss){max-width:1200px}
+  .doc-main :is(cad-cantilever,cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss,cad-hole-clearance){max-width:1200px}
   .doc-rail{display:block;position:sticky;top:96px;max-height:calc(100vh - 112px);overflow:auto;margin-top:28px;padding-right:4px;scrollbar-width:thin}
   cad-nav .cad-nav-panel .cad-nav-outline{display:none}}
 /* Compact navigation columns leave the existing 880px article measure available on laptops. */
@@ -259,7 +259,7 @@ cad-nav,.doc-rail{--cad-nav-font:13px/1.5 var(--font);--cad-nav-fg:var(--ink);--
   body.doc-page .doc-main{max-width:none}
   body.doc-page .doc-main .prose :where(p,ul,ol,blockquote):not(:has(img,picture,svg,canvas,video,table)){max-width:80ch}
   body.doc-page .doc-main .prose>:is(h1,h2,h3,h4){max-width:32ch}
-  body.doc-page .doc-main :is(cad-cantilever,cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss){max-width:1200px}
+  body.doc-page .doc-main :is(cad-cantilever,cad-fourbar,cad-fan-curve,cad-torsion-snap,cad-printed-boss,cad-hole-clearance){max-width:1200px}
   body.doc-page:not([data-doc-outline]) .doc-layout{grid-template-columns:260px minmax(0,1fr)}}
 /* A page with no outline has no "On this page" column: the article keeps its width, not an empty column beside it. */
 @media(min-width:1500px){body:not([data-doc-outline]) .doc-layout{grid-template-columns:260px minmax(0,1fr)}}

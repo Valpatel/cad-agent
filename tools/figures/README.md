@@ -19,6 +19,7 @@ Run from the repository root with its dependencies available. For example, `PYTH
 | Script | Output under docs/img/ | Existing checks |
 |---|---|---|
 | [bearing_figures.py](bearing_figures.py) | bearings: life, ratings and example margins | [bearing tests](../../tests/formulas/test_bearings.py) |
+| [hole_clearance.py](hole_clearance.py) | none: the hole-clearance demo's [dimensions](../../software/cadagent/webkit/calculators/hole-clearance-data.js) and the real check's [rows](../../tests/fixtures/hole-clearance.json) | [holes](../../tests/mechanical/test_holes.py) |
 | [insert_figures.py](insert_figures.py) | inserts: clamp paths, capacity and fixes | [insert figures](../../tests/mechanical/test_insert_figures.py) |
 | [linkage_figures.py](linkage_figures.py) | linkages: five-bar stride and workspace | [linkages](../../tests/mechanical/test_linkages.py) |
 | [motion_figures.py](motion_figures.py) | motion: gate and geometry fixtures | [motion figures](../../tests/mechanical/test_motion_figures.py) |

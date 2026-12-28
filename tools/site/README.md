@@ -69,7 +69,10 @@ full history. The Pages settings transition is tracked and reviewed separately i
 [#362](https://github.com/Valpatel/cad-agent/issues/362); moving these files does not change a live setting.
 
 Local `--worktree` drafts include staged additions and read tracked files on disk. Ordinary and release builds
-select and read only committed files; untracked work never enters either output.
+read content from the selected commit. Even with `--root`, the compiler runs from the checkout that started
+the build. If its tools differ from the selected commit, an ordinary build adds `+ local build tools` to the
+footer and `--release` stops. Include new compiler modules in `TOOLS` in [build-site.mjs](build-site.mjs).
+[The release test](../../tests/site/website-checks.test.mjs) checks that the guard reports each compiler.
 
 [Tools](../README.md) · [Site tests](../../tests/site/README.md)
 

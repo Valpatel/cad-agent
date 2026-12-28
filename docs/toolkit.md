@@ -348,16 +348,6 @@ Studio before slicing. It does not certify GUI compatibility, supports, adhesion
 
 `export-3mf` writes Bambu Studio files. For PrusaSlicer, a build script calls `cadagent.manufacturing.prusa3mf`:
 
-```python
-from cadagent.manufacturing.prusa3mf import write_project, write_plates
-# one object, two volumes: the body on tool 1, the inlay on tool 3, at the bed centre + (0, 40) mm
-write_project("exports/lid.3mf", [("lid", [(body, "body", 1), (inlay, "inlay", 3)], (0, 40))],
-              bed=(360, 360, 360), wipe_tower=(20, 20))
-# every part at its quantity, packed by the tools it uses, one 3MF per plate: exports/plates/plate-01-t1-t3.3mf, ...
-write_plates("exports/plates", {"lid": [(body, "body", 1), (inlay, "inlay", 3)], "pin": [(pin, "pin", 2)]},
-             bed=(360, 360, 360), quantities={"pin": 4})
-```
-
 ```mermaid
 flowchart TD
     V["parts as volumes<br/>mesh, name, tool"] --> WP["write_project<br/>volumes on their tools"]
@@ -371,6 +361,16 @@ flowchart TD
     class WP,PL here
     class V near
     class F,RB out
+```
+
+```python
+from cadagent.manufacturing.prusa3mf import write_project, write_plates
+# one object, two volumes: the body on tool 1, the inlay on tool 3, at the bed centre + (0, 40) mm
+write_project("exports/lid.3mf", [("lid", [(body, "body", 1), (inlay, "inlay", 3)], (0, 40))],
+              bed=(360, 360, 360), wipe_tower=(20, 20))
+# every part at its quantity, packed by the tools it uses, one 3MF per plate: exports/plates/plate-01-t1-t3.3mf, ...
+write_plates("exports/plates", {"lid": [(body, "body", 1), (inlay, "inlay", 3)], "pin": [(pin, "pin", 2)]},
+             bed=(360, 360, 360), quantities={"pin": 4})
 ```
 
 **Limits.** No printer, print or filament settings are written: load them in PrusaSlicer or pass them to its
@@ -625,6 +625,8 @@ flowchart TD
 
 *What `cad-agent all` runs, in order (`cmd_all` in `software/cadagent/cli.py`): a failed build step or 3MF export stops it;
 after that every step runs, and the exit code says whether anything failed.*
+
+See each command run on an example, with what it printed: [Commands, run for real](command-runs.md).
 
 | Command | Does | Exit code |
 |---------|------|-----------|

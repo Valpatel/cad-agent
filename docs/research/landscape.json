@@ -388,7 +388,7 @@
   {
    "name": "ahujasid/mcp-for-blender",
    "url": "https://github.com/ahujasid/mcp-for-blender",
-   "license_spdx": "MIT",
+   "license_spdx": "GPL-3.0-or-later",
    "stars": 32261,
    "last_push": "2026-10-24",
    "clients": [
@@ -405,7 +405,7 @@
    "drawings": "no",
    "vendor_integration": "Poly Haven, Sketchfab, paid generators",
    "evals": "none",
-   "notes": "execute_blender_code; telemetry with disable tool"
+   "notes": "execute_blender_code; telemetry with disable tool. GPL-3.0-or-later from version 2.4.0; releases up to 2.3.4 stay MIT (licence read 2026-12-21). The PyPI metadata of 2.4.0 still says MIT, so treat that version as GPL."
   },
   {
    "name": "mixelpixx/KiCAD-MCP-Server",
@@ -473,7 +473,7 @@
    "drawings": "no",
    "vendor_integration": "JLCPCB default; Nexar/DigiKey/Mouser with keys",
    "evals": "evals/ and benchmarks/ dirs",
-   "notes": "The surveyed 4.4.0 snapshot at f03b478f597d is MIT and retained for source reference only. Four published advisories affect it. Do not run it or enable upstream's unpinned MCP client configuration. Fixed upstream releases are AGPL-3.0-only."
+   "notes": "The surveyed 4.4.0 snapshot at f03b478f597d is MIT and retained for source reference only. The ranges of fourteen published advisories covered it on 2026-12-21. Do not run it or enable upstream's unpinned MCP client configuration. The first release outside all of them, 4.33.1, is AGPL-3.0-only."
   },
   {
    "name": "Seeed-Studio/kicad-mcp-server",
@@ -644,7 +644,7 @@
    "license_spdx": "AGPL-3.0",
    "stars": 16253,
    "last_push": "2026-10-31",
-   "notes": "2.5 beta: experimental Design (CAD) tab, off by default, with an MCP control socket for that tab (Unix, ORCA_CAD_MCP set, GUI running); a general MCP server, slicing included, is in development on the feature/mcp branch (no release yet)",
+   "notes": "2.5 beta: experimental Design (CAD) tab, off by default, with an MCP control socket for that tab (Unix, ORCA_CAD_MCP set, GUI running); a general MCP server, slicing included, is on main but in no release (checked 2026-12-21 against v2.5.0)",
    "source": "docs/research/agent-workflow/agent-toolkits-2026-10.md (verified 2026-10-31 with gh api)"
   },
   {
@@ -653,7 +653,7 @@
    "license_spdx": "AGPL-3.0",
    "stars": 2,
    "last_push": "2026-10-29",
-   "notes": "official Claude Code / Codex skills for the MCP server on OrcaSlicer's feature/mcp branch (General > AI features > MCP server; off by default, loopback only); no release ships it yet; no code",
+   "notes": "official Claude Code / Codex skills for the MCP server on OrcaSlicer's main branch (General > AI features > MCP server; off by default, loopback only); no release ships it yet; no code",
    "source": "docs/research/agent-workflow/agent-toolkits-2026-10.md (verified 2026-10-31 with gh api)"
   },
   {
@@ -703,7 +703,7 @@
   },
   {
    "name": "pzfreo/specify-core",
-   "url": "https://github.com/pzfreo/specify-core",
+   "url": "https://github.com/pzfreo/specify-pmi",
    "license_spdx": "Apache-2.0",
    "stars": 7,
    "last_push": "2026-10-31",
@@ -712,11 +712,11 @@
   },
   {
    "name": "heartland-eng/bd_hardware",
-   "url": "https://github.com/heartland-eng/bd_hardware",
+   "url": "https://cad-agent.valpatel.com/research/agent-toolkits-2026-10",
    "license_spdx": "none",
    "stars": 0,
    "last_push": "2026-10-28",
-   "notes": "claims a build123d snap-fit feature library; no code yet",
+   "notes": "claimed a build123d snap-fit feature library, with no code; the repository was gone when checked 2026-12-21",
    "source": "docs/research/agent-workflow/agent-toolkits-2026-10.md (verified 2026-10-31 with gh api)"
   },
   {
@@ -804,6 +804,7 @@
  "libraries": [
   {
    "name": "gumyr/build123d",
+   "url": "https://github.com/build123d/build123d",
    "what": "Python B-rep CAD library on Open Cascade with builder and algebra-style APIs for 2D and 3D parts",
    "areas": [
     "cad-modelling"
@@ -828,6 +829,7 @@
   },
   {
    "name": "gumyr/bd_warehouse",
+   "url": "https://github.com/build123d/bd_warehouse",
    "what": "Parametric part collection for build123d: fasteners, threads, bearings, gears, sprockets, pipes, flanges",
    "areas": [
     "fasteners-and-hardware",
@@ -888,6 +890,7 @@
   },
   {
    "name": "rjwalters/kicad-tools",
+   "url": "https://github.com/2AMLogic/kicad-tools",
    "what": "Python tools and a CLI that let agents parse, check, place and route KiCad schematics and boards",
    "areas": [
     "circuit-boards"

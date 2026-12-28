@@ -57,6 +57,66 @@ def test_profile_and_copper_side_are_independent(observe):
         assert observe("eurocircuits", "copper-to-edge", side + "-v-cut") == D("0.450")
 
 
+def centre_only_accepts(centre_inside):
+    """The faulty check: it never looks at the copper."""
+    return centre_inside > 0
+
+
+def copper_gap(centre_inside, width):
+    """Copper edge to board edge; negative when the copper crosses the edge."""
+    return centre_inside - width / 2
+
+
+def edge_example():
+    """The worked example's text, with line wraps removed."""
+    text = " ".join((ROOT / "docs/pcb.md").read_text().split())
+    found = re.findall(r"<summary>Worked example: a pad centre inside.*?</details>", text)
+    assert len(found) == 1
+    return found[0]
+
+
+def documented(pattern):
+    found = re.search(pattern, edge_example())
+    assert found, pattern
+    return tuple(D(value) for value in found.groups())
+
+
+def test_documented_edge_example_is_computed(observe):
+    mm = r"(\d+\.\d{3})"
+    width, = documented(mm + " mm wide")
+    centre, = documented(f"centre {mm} mm inside that edge")
+    assert (centre, width) == (D("0.177"), D("0.800"))
+
+    overhang = -copper_gap(centre, width)
+    assert documented(f"{mm} - {mm} = {mm} mm") == (width / 2, centre, overhang)
+
+    limit = observe("eurocircuits", "copper-to-edge", "outer-routed")
+    assert documented(f"Half the width is {mm} mm") == (width / 2,)
+    assert documented(f"Moving the pad {mm} mm inward only brings") == (overhang,)
+    assert documented(f"The {mm} mm outer routed row") == (limit,)
+    assert documented(f"needs a further {mm} mm") == (limit,)
+    shift = limit - copper_gap(centre, width)
+    assert documented(rf"{mm} \+ {mm} = {mm} mm inward") == (overhang, limit, shift)
+    assert documented(f"centre is then {mm} mm") == (centre + shift,)
+    assert copper_gap(centre + shift, width) == limit
+
+
+def test_centre_only_check_accepts_the_bad_pad(observe):
+    width, centre = D("0.800"), D("0.177")
+    limit = observe("eurocircuits", "copper-to-edge", "outer-routed")
+    assert centre_only_accepts(centre)  # planted faulty check passes the pad
+    assert copper_gap(centre, width) == D("-0.223")  # its copper is off the board
+    # Clearing the outline alone, or applying the limit to the centre, still fails.
+    assert copper_gap(centre + D("0.223"), width) == 0 < limit
+    assert copper_gap(limit, width) < 0
+
+
+def test_edge_example_checks_copper_before_process_clearance():
+    text = edge_example()
+    assert text.index("Copper boundary first") < text.index("Then the process clearance")
+    assert "run DRC on the real board outline" in text
+
+
 @pytest.mark.parametrize("args", [
     ("pcbway", "width-space", "normal-outer-35um-before-compensation"),
     ("pcbway", "width-space", "normal-outer-70mm-before-compensation"),

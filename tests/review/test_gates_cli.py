@@ -27,8 +27,8 @@ from cadagent.cli import main
 from cadagent.review.gates import run as gr
 from cadagent.project import load_project
 
-from . import test_dossier_registry as reg_fixture
-from .test_dossier_lint import base_geometry, make_project
+from .dossier import test_dossier_registry as reg_fixture
+from .dossier.test_dossier_lint import base_geometry, make_project
 
 
 def bind_verdicts(root: Path, gates: Optional[Iterable[str]] = None, failing: Iterable[str] = ()) -> None:
@@ -544,7 +544,7 @@ def test_the_dossier_seed_fails_the_lint_through_the_cli(clean_bench, tmp_path, 
     assert {r["status"] for r in rows.values()} == {"pass"}    # the geometric verdicts are still current
 
 # ------------------------------------------------------------------- components declared not drawn (#722)
-# What `not_drawn()` puts in the record (tests/review/test_dossier_registry.py) is stated in every verdict, the
+# What `not_drawn()` puts in the record (tests/review/dossier/test_dossier_registry.py) is stated in every verdict, the
 # summary and the lint. Kernel-free except the last test, which runs the real gates.
 
 from cadagent.review.dossier import join, load_dossier  # noqa: E402

@@ -62,6 +62,7 @@ const FIELDS = {
 
 const fmtN = (n) => (Math.abs(n) >= 1000 ? `${(n / 1000).toFixed(2)} kN` : `${n.toFixed(0)} N`);
 const fmt = (v, d = 2) => (v == null || !isFinite(v) ? '—' : Number(v).toFixed(d));
+const fmtMpa = (v) => (v > 0 && v < 1 ? Number(v).toPrecision(2) : fmt(v, 1));      // 0.0036, not 0.0
 
 const CSS = `
 .fea-status{left:16px;top:16px;font:11px/1.55 var(--font-mono);color:var(--text-dim);max-width:min(440px,calc(100% - 32px))}
@@ -452,10 +453,11 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
   }
 
   // --- panel
-  const info = readouts(section(panel, 'Result', { note: String(data.name ?? '') }));
+  const rsec = section(panel, 'Result', { note: String(data.name ?? '') });
+  const info = readouts(rsec);
   const vol = F.overstressed_volume || {};
   const rows = [['material', String(mat.name ?? '')], ['strength', `${fmt(S, 1)} MPa`], ['modulus E', `${fmt(num(mat.E_mpa), 0)} MPa${mat.direction ? ` (${String(mat.direction)})` : ''}`],
-    ['design stress', `${fmt(vmDesign, 1)} MPa`], ['safety factor', fmt(res.safety_factor), res.safety_factor < 1 ? 'fail' : res.safety_factor < 1.5 ? 'warn' : 'ok'],
+    ['design stress', `${fmtMpa(vmDesign)} MPa`], ['safety factor', fmt(res.safety_factor), res.safety_factor < 1 ? 'fail' : res.safety_factor < 1.5 ? 'warn' : 'ok'],
     ['max displacement', `${fmt(dmax, 3)} mm`]];
   if (res.stiffness_n_per_mm) rows.push(['stiffness', `${fmt(res.stiffness_n_per_mm, 1)} N/mm`]);
   if (res.torsional_stiffness_nm_per_deg) rows.push(['torsional stiffness', `${fmt(res.torsional_stiffness_nm_per_deg, 2)} N·m/°`]);
@@ -465,7 +467,33 @@ function renderCase(element, data, opts, inspector, signal, dispose) {
     rows.push(['support patches (not checked)', `${fmtShare(ex)} % of the surface`, ex > 0.4 ? 'warn' : '']);
   }
   if (res.mesh) rows.push(['mesh', `${fmt(res.mesh.tets, 0)} P2 tets, ${fmt(res.mesh.size_mm, 1)} mm`]);
+  // the design peak can sit where no checked triangle or no checked vertex shows it; the triangles of cases exported
+  // before #963 also miss peaks in elements that touch the surface with only a corner or an edge
+  let vertexMax = 0, vertices = 0;
+  for (let i = 0; i < nv; i++) if (!(FL[i] & 4)) { vertexMax = Math.max(vertexMax, VM[i]); vertices++; }
+  let shownMax = 0, checked = 0;
+  for (let t = 0; t < nt; t++) if (!(TFL[t] & 1)) { shownMax = Math.max(shownMax, VMT[t]); checked++; }
+  // The export says so itself. An older case does not, and it rounds the design stress to 0.001 MPa and the triangles to
+  // 32 bits: there, a gap that small is no hidden peak.
+  const missed = (shown) => vmDesign - shown > Math.max(1e-4 * vmDesign, 5.1e-4);
+  const said = Array.isArray(F.reads_low) ? F.reads_low : null;
+  const coloursLow = said ? said.includes('colours') : missed(vertexMax);
+  const elementsLow = said ? said.includes('elements') : missed(shownMax);
+  if (elementsLow) rows.push(['highest element value on the surface', checked ? `${fmtMpa(shownMax)} MPa` : 'none checked', 'warn']);
   info.set(rows);
+  if (coloursLow || elementsLow) {
+    const low = document.createElement('p');
+    low.className = 'fea-note fea-reads-low';
+    const unchecked = 'and the element values are not checked: every surface element touches a support patch.';
+    const what = !checked && !vertices ? `The colours, the black mark ${unchecked}`
+      : !checked ? `The black mark ${unchecked}${coloursLow ? ' The colours read low: the design stress is inside the material.' : ''}`
+      : !elementsLow ? 'The colours read low: the design stress is inside the material. The black mark and the element values show it.'
+      : coloursLow ? 'The colours, the black mark and the element values read low: the design stress is inside the material.'
+        : 'The black mark and the element values read low: the design stress is beside a support patch'
+          + (said ? '.' : ', or an older cad-agent exported this case.');
+    low.textContent = `${what} Use the design stress${spotsData.length ? ' and the hot spots' : ''}.`;
+    rsec.appendChild(low);
+  }
 
   const lsec = section(panel, 'Load', { note: 'linear: everything scales' });
   const loadSlider = slider(lsec, { label: 'Load factor', min: 0, max: lamMax, step: 0.01, value: 1, fmt: (v) => `×${v.toFixed(2)}`,

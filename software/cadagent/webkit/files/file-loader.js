@@ -7,11 +7,13 @@ export function fileURL(value,base=location.href){
   if(!format)throw new Error('This viewer opens original STL, STEP and 3MF files.');
   url.hash='';return{url,format,name:decodeURIComponent(url.pathname.split('/').pop())};
 }
-/** Download and parse an original file. Cancellation terminates active CPU parsing. */
-export async function loadFileGeometry(value,{signal,onProgress=()=>{},unit='millimeter',timeoutMs=30000,parseTimeoutMs=120000}={}){
+/** Download and parse an original file. Cancellation terminates active CPU parsing.
+ * `evidence: true` returns the STEP worker's record of what it consumed and produced as `evidence`; a failed STEP
+ * parse carries it as `error.evidence` either way (docs/practice/file-viewer.md). */
+export async function loadFileGeometry(value,{signal,onProgress=()=>{},unit='millimeter',timeoutMs=30000,parseTimeoutMs=120000,evidence=false}={}){
   const source=fileURL(value),controller=new AbortController();
   const abort=()=>controller.abort(signal?.reason);signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();
-  let worker=null,timer,timedOut=false;
+  let worker=null,timer,timedOut=false,phase=null,record;
   const deadline=ms=>{clearTimeout(timer);timer=setTimeout(()=>{timedOut=true;controller.abort();},ms);};
   try{
     if(!UNITS_MM[unit])throw new Error('Choose a supported STL unit.');
@@ -35,15 +37,18 @@ export async function loadFileGeometry(value,{signal,onProgress=()=>{},unit='mil
       const stop=()=>reject(new DOMException('Cancelled','AbortError'));
       controller.signal.addEventListener('abort',stop,{once:true});
       const finish=(fn,value)=>{controller.signal.removeEventListener('abort',stop);fn(value);};
-      worker.onmessage=({data})=>{if(data.phase)onProgress(data.phase);else if(data.error)finish(reject,new Error(data.error));else if(data.model)finish(resolve,data.model);};
+      worker.onmessage=({data})=>{if(data.phase){phase=data.phase;onProgress(phase);}else if(data.error||data.model){record=data.evidence??{schema:'cad-agent.step-evidence/1',unavailable:'the reader worker answered without a record'};if(data.error)finish(reject,new Error(data.error));else finish(resolve,data.model);}};
       worker.onerror=()=>finish(reject,new Error('The model reader could not start or stopped unexpectedly. Please retry.'));
-      worker.postMessage({buffer,format:source.format,name:source.name,unit},[buffer]);
+      worker.postMessage({buffer,format:source.format,name:source.name,unit,evidence},[buffer]);
       if(controller.signal.aborted)stop();
     });
-    return{...validateModel(result),sourceURL:source.url.href,sourceName:source.name,sourceBytes};
+    return{...validateModel(result),...(evidence&&source.format==='step'?{evidence:record}:{}),sourceURL:source.url.href,sourceName:source.name,sourceBytes};
   }catch(error){
-    if(timedOut)throw new Error('The model download or reader timed out. Retry, or download the original for a desktop CAD tool.');
+    // A worker that crashed or was stopped by the deadline sent no record; say how far it got.
+    const report=worker&&source.format==='step'?record??{schema:'cad-agent.step-evidence/1',unavailable:'the reader worker stopped before it reported',phase}:undefined;
+    if(timedOut)throw Object.assign(new Error('The model download or reader timed out. Retry, or download the original for a desktop CAD tool.'),{evidence:report});
     if(controller.signal.aborted)throw new DOMException('Cancelled','AbortError');
+    if(report&&error instanceof Error)error.evidence=report;
     throw error;
   }finally{clearTimeout(timer);controller.abort();signal?.removeEventListener('abort',abort);worker?.terminate();}
 }

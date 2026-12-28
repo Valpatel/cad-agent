@@ -32,6 +32,11 @@
 #   datum      optional: where a distance is measured from, when the source says (or "not stated")
 #   source     a source id in docs/research/references.yaml, or dataset:<id> for numbers kept on another research page
 #              (see `datasets`)
+#   confidence how far to trust this rule (#143): {level, estimate, sources, tests}. level is high, medium, low or
+#              unknown (not assessed); sources are the rule's own source, then any record that states the same number;
+#              tests reproduce it. `python -m cadagent.review.confidence --write` derives level and estimate from the
+#              registry's evidence; only the extra sources and the tests are kept by hand. Formulas and shop tables
+#              carry it too
 #   as_printed optional: the value in the source's own units when it was converted (1 in = 25.4 mm)
 #   shop       optional: the id of a shop in `shops` when the rule is that shop's own process limit, not a generic
 #              design rule. cadagent.manufacturing.process leaves shop rules out unless a caller names the shop, so the
@@ -145,6 +150,7 @@ formulas:
     gives: bend allowance, the arc length of the neutral sheet (mm)
     variables: {R: inside bend radius (mm), K: K-factor, T: thickness (mm), A: bend angle (deg)}
     source: solidworks-k-factor
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     verified: 2026-10-31
 
 rules:
@@ -162,6 +168,7 @@ rules:
     units: ratio
     applies: 100 % infill tensile bars; the per-material rows are in compliant-mechanisms.md §5
     source: dataset:fdm-anisotropy-tds
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-orientation-z-strain-ratio-tds
@@ -173,6 +180,7 @@ rules:
     units: ratio
     applies: 100 % infill tensile bars; strain falls much more than strength, so flexing features lie in XY
     source: dataset:fdm-anisotropy-tds
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -185,6 +193,7 @@ rules:
     units: deg
     applies: most materials; above it, add support and expect marks on the supported face
     source: hubs-fdm-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-overhang-max-prusa
@@ -197,6 +206,7 @@ rules:
     units: deg
     applies: 0.4 mm nozzle, depending on settings; smaller nozzles (0.25 mm) may manage less than 45°
     source: prusa-modeling-for-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-overhang-max-prusa-360-cooling
@@ -208,6 +218,7 @@ rules:
     units: deg
     applies: Prusa printers with the Nextruder and 360° part cooling (MK4S, CORE One family), per Prusa
     source: prusa-modeling-for-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-overhang-max-xometry-eu
@@ -219,6 +230,7 @@ rules:
     units: deg
     applies: Xometry Europe's FDM service; chamfer or round the edge so it prints
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -231,6 +243,7 @@ rules:
     units: mm
     applies: horizontal bridges and roofs; longer ones sag or need support, or split the part
     source: hubs-fdm-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-bridge-max-xometry-eu
@@ -242,6 +255,7 @@ rules:
     units: mm
     applies: Xometry Europe's FDM service
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -254,6 +268,7 @@ rules:
     units: mm
     applies: any FDM printer in the Protolabs Network
     source: hubs-3dp-geometry-limits
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-wall-min-prusa
@@ -267,6 +282,7 @@ rules:
     applies: 0.4 mm nozzle in PrusaSlicer (0.45 mm extrusion width); walls come in whole perimeters (2 = 0.9 mm,
       3 = 1.35 mm, 4 = 1.8 mm), and a wall thinner than one perimeter does not print
     source: prusa-modeling-for-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-wall-min-xometry-eu
@@ -280,6 +296,7 @@ rules:
     units: mm
     applies: Xometry Europe; 0.75 mm where the wall is supported, 1.0 mm unsupported; or three nozzle diameters
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-wall-min-nozzle-xometry-eu
@@ -290,6 +307,7 @@ rules:
     units: mm
     applies: Xometry Europe's alternative to the absolute 0.75–1.0 mm
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-wall-min-xometry-us
@@ -304,6 +322,7 @@ rules:
     applies: Xometry (US) FDM service, industrial printers; the guide gives 0.047–0.06 in
     as_printed: 0.047–0.06 in
     source: xometry-fdm-mini-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -318,6 +337,7 @@ rules:
       drilled after printing
     as_printed: 0.04 in
     source: xometry-fdm-mini-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-hole-undersize-cnckitchen
@@ -329,6 +349,8 @@ rules:
     applies: one measurement (Prusa CORE One L, PolySonic PLA, M3 insert holes); every printer and material differs,
       so print a test coupon. Protolabs Network also says vertical holes print undersize and to drill critical ones
     source: cnckitchen-heat-set-hole-size
+    confidence: {level: medium, estimate: 0.7, sources: [cnckitchen-heat-set-hole-size],
+                 tests: [tests/mechanical/test_mechanical_inserts.py::test_printed_hole_with_no_inputs_is_cnc_kitchen_s_4_2_mm]}
     status: read
     verified: 2026-10-31
     applied_by: [cadagent.mechanical.inserts.printed_hole, cadagent.manufacturing.fit_coupons]
@@ -347,6 +369,7 @@ rules:
     units: mm
     applies: 0.4 mm nozzle in PrusaSlicer; on by default in Prusa's own profiles
     source: prusa-elephant-foot
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-elephant-foot-chamfer-hubs
@@ -358,6 +381,7 @@ rules:
     applies: any FDM part whose bottom edges must assemble; also eases removal from the plate. Prusa prefers a chamfer
       to a fillet on edges facing the bed
     source: hubs-fdm-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -369,6 +393,7 @@ rules:
     units: mm
     applies: corners in the layer plane are never sharp
     source: hubs-fdm-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -381,6 +406,7 @@ rules:
     units: mm
     applies: smaller pins need a fillet at the base, or a hole and a bought pin
     source: hubs-fdm-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-pin-min-xometry-eu
@@ -392,6 +418,7 @@ rules:
     units: mm
     applies: Xometry Europe; columns 2–3 mm minimum
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -404,6 +431,7 @@ rules:
     units: mm
     applies: Protolabs Network FDM
     source: hubs-snapfit-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     cards: [snap-clip]
@@ -416,6 +444,7 @@ rules:
     units: mm
     applies: Original Prusa printers, which Prusa says are accurate to at least 0.2 mm; test-print and adjust
     source: prusa-modeling-for-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-clearance-sliding-xometry-eu
@@ -429,6 +458,7 @@ rules:
     applies: Xometry Europe; print mating faces vertical. The same page gives 0.5 mm "for an interference fit", which
       reads as a slip in the source (a clearance cannot make an interference fit), so it is not used here
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -441,6 +471,7 @@ rules:
     units: mm
     applies: desktop (prototyping) FDM; ±0.5 % with a lower limit of ±0.5 mm
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-tolerance-industrial-hubs
@@ -452,6 +483,7 @@ rules:
     units: mm
     applies: industrial FDM; ±0.15 % with a lower limit of ±0.2 mm
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-tolerance-xometry-eu
@@ -466,6 +498,7 @@ rules:
       table prints ±0.5 % (±0.5 mm), read here as 0.5 % with a 0.5 mm floor. The page states no floor and no
       "whichever is greater"; the floor is this file's reading
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.5% (±0.5 mm)
     status: read
     verified: 2026-10-31
@@ -479,6 +512,7 @@ rules:
     applies: Xometry (US) industrial FDM; ±0.005 in, with no size dependence stated
     as_printed: ±0.005 in
     source: xometry-fdm-mini-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-shrinkage-hubs
@@ -490,6 +524,7 @@ rules:
     units: percent
     applies: depends on the material; high-temperature materials warp more (add a bottom radius or a brim)
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -502,6 +537,7 @@ rules:
     applies: printed threads in FDM; below M5 use an insert, a tapped hole or a self-tapping screw
     as_printed: M5
     source: hubs-3dp-threaded-fasteners
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     when: a thread printed in FDM
@@ -518,6 +554,7 @@ rules:
     units: mm
     applies: rule of thumb, D is the fastener's nominal diameter (an M5 needs 5 mm of wall)
     source: hubs-3dp-threaded-fasteners
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     when: the wall round a threaded hole or an insert in a print
@@ -533,6 +570,7 @@ rules:
     units: mm
     applies: a starting point; more for nuts above M12; iterate for the printer
     source: hubs-3dp-threaded-fasteners
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     when: a nut embedded in a printed pocket, for a loose fit
@@ -549,6 +587,7 @@ rules:
     units: percent
     applies: when the screw maker gives no pilot size; not for parts taken apart often
     source: hubs-3dp-threaded-fasteners
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     when: a self-tapping screw whose maker gives no pilot size; one-off assembly
@@ -567,6 +606,8 @@ rules:
     applies: the hole as it comes out; drilled holes at 4.0 mm gave easy fitting and full strength, and pull-out
       falls sharply above 4.1–4.2 mm
     source: cnckitchen-heat-set-hole-size
+    confidence: {level: medium, estimate: 0.7, sources: [cnckitchen-heat-set-hole-size],
+                 tests: [tests/mechanical/test_mechanical_inserts.py::test_printed_hole_with_no_inputs_is_cnc_kitchen_s_4_2_mm]}
     status: read
     verified: 2026-10-31
     cards: [insert-hole]
@@ -586,6 +627,8 @@ rules:
     applies: small inserts; size so the insert pre-seats with slight resistance (M3 in PLA on one printer, 4.2 mm in
       CAD kept about 90 % of the highest pull-out force)
     source: cnckitchen-heat-set-hole-size
+    confidence: {level: medium, estimate: 0.7, sources: [cnckitchen-heat-set-hole-size],
+                 tests: [tests/mechanical/test_mechanical_inserts.py::test_printed_hole_with_no_inputs_is_cnc_kitchen_s_4_2_mm]}
     status: read
     verified: 2026-10-31
     applied_by: [cadagent.mechanical.inserts.printed_hole, cadagent.manufacturing.fit_coupons]
@@ -605,6 +648,7 @@ rules:
     applies: blind holes; through holes need be no longer than the insert. Holes straight, not tapered; normally no
       chamfer
     source: cnckitchen-heat-set-tips
+    confidence: {level: medium, estimate: 0.7, sources: [cnckitchen-heat-set-tips, ruthex], tests: []}
     status: read
     verified: 2026-10-31
     cards: [insert-hole]
@@ -623,6 +667,7 @@ rules:
     units: degC
     applies: melt in about 90 % of the way, press the rest flush with a tool; resin parts glue the insert instead
     source: cnckitchen-heat-set-tips
+    confidence: {level: low, estimate: 0.4, sources: [cnckitchen-heat-set-tips], tests: []}
     status: read
     verified: 2026-10-31
     cards: [insert-install]
@@ -641,6 +686,8 @@ rules:
     applies: one measurement (an Original Prusa, Prusament, strips of 4-5 mm holes in 0.1 mm steps gauged with drill
       bits); STL triangulation and the filament's shrinkage are among the causes
     source: cnck-2019
+    confidence: {level: medium, estimate: 0.7, sources: [cnck-2019],
+                 tests: [tests/mechanical/test_mechanical_inserts.py::test_printed_hole_with_no_inputs_is_cnc_kitchen_s_4_2_mm]}
     status: read
     verified: 2026-11-04
     note: CNC Kitchen measured 0.1 mm in 2019 and 0.25 mm in 2026 (fdm-hole-undersize-cnckitchen) on two printers and
@@ -665,6 +712,8 @@ rules:
       between, none under 15 %. Written for moulded plastics; a fibre-filled filament takes it by extension, and its
       coupon governs
     source: spirol-how-to-design-the-proper-hole-for-heat-ultrasonic
+    confidence: {level: medium, estimate: 0.7, sources: [spirol-how-to-design-the-proper-hole-for-heat-ultrasonic],
+                 tests: [tests/mechanical/test_mechanical_inserts.py::test_filler_increase_is_spirol_s_two_steps_interpolated]}
     status: read
     verified: 2026-11-04
     applied_by: [cadagent.mechanical.inserts.printed_hole, cadagent.mechanical.inserts.filler_increase]
@@ -683,6 +732,7 @@ rules:
     units: count
     applies: LulzBot; more perimeters hold more
     source: lulzbot-tips-and-tricks-heat-set-inserts
+    confidence: {level: low, estimate: 0.4, sources: [lulzbot-tips-and-tricks-heat-set-inserts], tests: []}
     status: read
     verified: 2026-11-04
     note: Sources differ on the count. LulzBot asks two or more, SPIROL at least the metric size (M3 three, M6 six,
@@ -705,6 +755,7 @@ rules:
     units: count
     applies: Stratasys FDM, as PADT reports it; GrabCAD Print sizes the hole and sets the contours itself
     source: padt-adding-inserts-to-3d-printed-parts-hardware-tips
+    confidence: {level: low, estimate: 0.4, sources: [padt-adding-inserts-to-3d-printed-parts-hardware-tips], tests: []}
     status: read
     verified: 2026-11-04
     applied_by: [cadagent.mechanical.inserts.perimeter_counts]
@@ -725,6 +776,8 @@ rules:
     applies: the RepRap arc balance (a track bent round a hole, pi r t = pi (r^2 - R^2)) solved for the drawn hole. A
       floor; Nophead found real tracks shrink a hole more, so it binds only for a wide track in a small hole
     source: reprap-arc-compensation
+    confidence: {level: medium, estimate: 0.7, sources: [reprap-arc-compensation],
+                 tests: [tests/formulas/test_inserts_formulas.py::test_arc_path_radius_reproduces_the_wiki_s_table]}
     status: read
     verified: 2026-11-04
     applied_by: [cadagent.mechanical.inserts.printed_hole]
@@ -743,6 +796,8 @@ rules:
     applies: any meshed hole (STL export, OpenSCAD $fn); the flats sit D (1 - cos(pi/n)) inside the circle, 5 % at 10
       sides and 1 % at 22. Nophead's polyhole, max(round(2 D), 3) sides, is reported beside it, untested with inserts
     source: nophead-polyholes
+    confidence: {level: medium, estimate: 0.7, sources: [nophead-polyholes],
+                 tests: [tests/formulas/test_inserts_formulas.py::test_facet_diameter_reproduces_nophead_s_faceting_error]}
     status: read
     verified: 2026-11-04
     applied_by: [cadagent.mechanical.inserts.printed_hole]
@@ -761,6 +816,7 @@ rules:
     applies: SPIROL's printed pull-out tests against wall loops (Figures 8 and 9, M3 and M6). It governs LulzBot's two
       or more and Stratasys's four to six, which have no tests behind them
     source: spirol-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-04
     applied_by: [cadagent.mechanical.inserts.perimeter_counts]
@@ -779,6 +835,7 @@ rules:
     applies: SPIROL's FDM tests; performance rises linearly with infill, and its figures were tested at 55 % infill
       and 5 wall loops
     source: spirol-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-05
     cards: [insert-boss]
@@ -796,6 +853,7 @@ rules:
     units: mm
     applies: Xometry Europe; text on top faces reads best
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-engrave-text-xometry-eu
@@ -806,6 +864,7 @@ rules:
     units: mm
     applies: Xometry Europe
     source: xometry-eu-fdm-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: fdm-rib-min-xometry-us
@@ -817,6 +876,7 @@ rules:
     applies: Xometry (US); several extrusions inside each rib
     as_printed: 0.06 in
     source: xometry-fdm-mini-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -832,6 +892,7 @@ rules:
     units: mm
     applies: Protolabs Network SLA
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-unsupported-min-hubs
@@ -844,6 +905,7 @@ rules:
     units: mm
     applies: Protolabs Network SLA
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-hubs-table
@@ -856,6 +918,7 @@ rules:
     units: mm
     applies: SLA/DLP in the cross-process table
     source: hubs-3dp-geometry-limits
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-unsupported-hubs
@@ -866,6 +929,7 @@ rules:
     units: mm
     applies: only when printing without supports, which Protolabs Network advises against
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hole-min-hubs
@@ -878,6 +942,7 @@ rules:
     units: mm
     applies: the page's summary table says 0.5 mm; its text says holes under 0.8 mm may close. Use 0.8 mm to be safe
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hollow-wall-min-hubs
@@ -888,6 +953,7 @@ rules:
     units: mm
     applies: non-functional hollowed models
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-min-hubs
@@ -899,6 +965,7 @@ rules:
     units: mm
     applies: hollow SLA parts; trapped resin causes cupping and cracks
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-moving-hubs
@@ -910,6 +977,7 @@ rules:
     units: mm
     applies: Protolabs Network SLA; 0.2 mm for assembly connections, 0.1 mm for a push or snug fit
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-snap-hubs
@@ -921,6 +989,7 @@ rules:
     units: mm
     applies: Protolabs Network SLA
     source: hubs-snapfit-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     cards: [snap-clip]
@@ -932,6 +1001,7 @@ rules:
     units: mm
     applies: Protolabs Network SLA; engraved detail at least 0.4 mm wide and 0.4 mm deep
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-bridge-wide-max-hubs
@@ -942,6 +1012,7 @@ rules:
     units: mm
     applies: wide bridges peel harder than thin ones, so keep them shorter
     source: hubs-sla-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-desktop-hubs
@@ -953,6 +1024,7 @@ rules:
     units: mm
     applies: desktop SLA; ±0.5 % with a lower limit of ±0.10 mm
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-industrial-hubs
@@ -964,6 +1036,7 @@ rules:
     units: mm
     applies: industrial SLA; ±0.15 % with a lower limit of ±0.01 mm
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-formlabs-form2
@@ -976,6 +1049,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-angle-formlabs-form2
@@ -988,6 +1062,7 @@ rules:
     units: deg
     applies: Form 2 (laser), Clear resin at 100 µm; 35 × 10 × 3 mm test bar
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-length-formlabs-form2
@@ -1000,6 +1075,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-bridge-formlabs-form2
@@ -1012,6 +1088,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm; beam 5 mm wide and 3 mm thick, wider beams shorter
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-emboss-formlabs-form2
@@ -1024,6 +1101,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-engrave-formlabs-form2
@@ -1036,6 +1114,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-formlabs-form2
@@ -1048,6 +1127,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hole-min-formlabs-form2
@@ -1060,6 +1140,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-formlabs-form2
@@ -1072,6 +1153,7 @@ rules:
     units: mm
     applies: Form 2 (laser), Clear resin at 100 µm; without it the cavity can cup and blow out
     source: formlabs-form2-design-specs
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form2-design-specs], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-formlabs-form3
@@ -1084,6 +1166,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-angle-formlabs-form3
@@ -1096,6 +1179,7 @@ rules:
     units: deg
     applies: Form 3 / 3B (laser), Clear resin at 100 µm; 35 × 10 × 3 mm test bar
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-length-formlabs-form3
@@ -1108,6 +1192,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-bridge-formlabs-form3
@@ -1120,6 +1205,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm; beam 5 mm wide and 3 mm thick, wider beams shorter
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-emboss-formlabs-form3
@@ -1132,6 +1218,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-engrave-formlabs-form3
@@ -1144,6 +1231,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-formlabs-form3
@@ -1156,6 +1244,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hole-min-formlabs-form3
@@ -1168,6 +1257,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-formlabs-form3
@@ -1180,6 +1270,7 @@ rules:
     units: mm
     applies: Form 3 / 3B (laser), Clear resin at 100 µm; without it the cavity can cup and blow out
     source: formlabs-form3-design-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-formlabs-form4
@@ -1192,6 +1283,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-angle-formlabs-form4
@@ -1204,6 +1296,7 @@ rules:
     units: deg
     applies: Form 4 (MSLA), Grey resin at 50 µm; 35 × 10 × 3 mm test bar
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-length-formlabs-form4
@@ -1216,6 +1309,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-bridge-formlabs-form4
@@ -1228,6 +1322,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm; beam 5 mm wide and 3 mm thick, wider beams shorter
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-emboss-formlabs-form4
@@ -1240,6 +1335,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-engrave-formlabs-form4
@@ -1252,6 +1348,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-formlabs-form4
@@ -1264,6 +1361,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hole-min-formlabs-form4
@@ -1276,6 +1374,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-formlabs-form4
@@ -1288,6 +1387,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA), Grey resin at 50 µm; without it the cavity can cup and blow out
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-formlabs-form4-1-30
@@ -1300,6 +1400,7 @@ rules:
     units: mm
     applies: Form 4 generation, Grey resin at 100 µm, measured on three printers
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     as_printed: ±0.15 % (lower limit ±0.02 mm)
     status: read
     verified: 2026-10-31
@@ -1313,6 +1414,7 @@ rules:
     units: mm
     applies: Form 4 generation, Grey resin at 100 µm, measured on three printers
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     as_printed: ±0.2 % (lower limit ±0.06 mm)
     status: read
     verified: 2026-10-31
@@ -1326,6 +1428,7 @@ rules:
     units: mm
     applies: Form 4 generation, Grey resin at 100 µm, measured on three printers
     source: formlabs-form4-design-guide
+    confidence: {level: low, estimate: 0.4, sources: [formlabs-form4-design-guide], tests: []}
     as_printed: ±0.3 % (lower limit ±0.15 mm)
     status: read
     verified: 2026-10-31
@@ -1337,6 +1440,7 @@ rules:
     units: mm
     applies: Form 4 (MSLA); the Form 3 family is laser SLA
     source: formlabs-form4-technology
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 50 µm
     status: read
     verified: 2026-10-31
@@ -1349,6 +1453,7 @@ rules:
     units: count
     applies: hollowing in PreForm or Meshmixer; more where the part cups
     source: formlabs-hollowing-blog
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-protolabs
@@ -1361,6 +1466,7 @@ rules:
     units: mm
     applies: Protolabs normal resolution; 0.1016 mm high, 0.0635 mm micro
     source: protolabs-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.010 in
     status: read
     verified: 2026-10-31
@@ -1374,6 +1480,7 @@ rules:
     units: mm
     applies: Protolabs normal resolution; 0.508 mm high, 0.381 mm micro
     source: protolabs-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.025 in
     status: read
     verified: 2026-10-31
@@ -1385,6 +1492,7 @@ rules:
     units: mm
     applies: Protolabs normal resolution
     source: protolabs-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.010 in
     status: read
     verified: 2026-10-31
@@ -1397,6 +1505,7 @@ rules:
     units: mm
     applies: Protolabs; Z is ±0.127 mm plus 0.1 %
     source: protolabs-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.002 in for the first inch + 0.1 %
     status: read
     verified: 2026-10-31
@@ -1410,6 +1519,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-unsupported-xometry
@@ -1422,6 +1532,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-pin-min-xometry
@@ -1433,6 +1544,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-slot-min-xometry
@@ -1443,6 +1555,7 @@ rules:
     units: mm
     applies: Xometry; features down to 0.2 mm
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-xometry
@@ -1454,6 +1567,7 @@ rules:
     units: mm
     applies: Xometry; a push or snug fit about 0.1 mm
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hollow-wall-xometry
@@ -1465,6 +1579,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-xometry
@@ -1476,6 +1591,7 @@ rules:
     units: mm
     applies: Xometry; at least one per hollow section
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-corner-radius-xometry
@@ -1486,6 +1602,7 @@ rules:
     units: mm
     applies: Xometry; inner radius at least half the wall, outer 1.5 × the wall
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-length-xometry
@@ -1497,6 +1614,7 @@ rules:
     units: mm
     applies: Xometry; and at least 30° from horizontal
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-angle-xometry
@@ -1508,6 +1626,7 @@ rules:
     units: deg
     applies: Xometry
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-emboss-xometry
@@ -1519,6 +1638,7 @@ rules:
     units: mm
     applies: Xometry; engraved 0.5 × 0.5 mm; text at least 1 mm tall, 2 mm better
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-xometry
@@ -1530,6 +1650,7 @@ rules:
     units: mm
     applies: Xometry; the table prints ±0.5 % (±0.2 mm), read here as 0.5 % with a 0.2 mm floor; industrial grade ±0.15 mm
     source: xometry-sla-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.5% (±0.2 mm)
     status: read
     verified: 2026-10-31
@@ -1543,6 +1664,7 @@ rules:
     units: mm
     applies: Materialise Taurus SLA, parts whose x + y + z is under 200 mm
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-materialise-medium
@@ -1555,6 +1677,7 @@ rules:
     units: mm
     applies: Materialise Taurus SLA, x + y + z from 200 to 400 mm
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-wall-min-materialise-large
@@ -1567,6 +1690,7 @@ rules:
     units: mm
     applies: Materialise Taurus SLA, larger parts
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-overhang-angle-materialise
@@ -1578,6 +1702,7 @@ rules:
     units: deg
     applies: Materialise Taurus, inside and outside surfaces
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-ledge-materialise
@@ -1589,6 +1714,7 @@ rules:
     units: mm
     applies: Materialise Taurus
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-support-hole-materialise
@@ -1601,6 +1727,7 @@ rules:
     units: mm
     applies: Materialise Taurus; several holes on large parts
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-text-materialise
@@ -1612,6 +1739,7 @@ rules:
     units: mm
     applies: Materialise Taurus
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-materialise
@@ -1623,6 +1751,7 @@ rules:
     units: mm
     applies: Materialise Taurus
     source: materialise-taurus-sla-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.2% (lower limit ±0.2 mm)
     status: read
     verified: 2026-10-31
@@ -1637,6 +1766,7 @@ rules:
     units: mm
     applies: JLC3DP resin; 0.5, 0.8, 1.0, 1.5 and 2.0 mm for 5, 10, 50, 100 and 200 mm squares
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-clearance-jlc3dp
@@ -1648,6 +1778,7 @@ rules:
     units: mm
     applies: JLC3DP resin; 0.2 mm for assembled parts
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-escape-hole-jlc3dp
@@ -1659,6 +1790,7 @@ rules:
     units: mm
     applies: JLC3DP, every process; two holes when under 3 mm
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-emboss-jlc3dp
@@ -1670,6 +1802,7 @@ rules:
     units: mm
     applies: JLC3DP resin
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-tolerance-jlc3dp
@@ -1681,6 +1814,7 @@ rules:
     units: mm
     applies: JLC3DP resin; dimensions drift a further 0.15–0.2 mm (or %) in the week after printing
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.2 mm within 100 mm, ±0.3% above
     status: read
     verified: 2026-10-31
@@ -1693,6 +1827,7 @@ rules:
     units: mm
     applies: PrusaSlicer for the SL1 and SL1S (MSLA); the tool's lower bound
     source: prusa-hollowing-kb
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-count-prusa
@@ -1704,6 +1839,7 @@ rules:
     units: count
     applies: Prusa SL1 and SL1S
     source: prusa-hollowing-kb
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-hollow-wall-elegoo
@@ -1716,6 +1852,7 @@ rules:
     units: mm
     applies: ELEGOO SatelLite slicer (MSLA)
     source: elegoo-satellite-hollowing
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sla-drain-hole-elegoo
@@ -1728,6 +1865,7 @@ rules:
     units: mm
     applies: ELEGOO; at least two holes, at the lowest point of the hollow
     source: elegoo-satellite-hollowing
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: radius 1–3 mm
     status: read
     verified: 2026-10-31
@@ -1740,6 +1878,7 @@ rules:
     units: mm
     applies: Lychee Slicer; 1.5–2 mm for miniatures, 3–4 mm for strong parts
     source: lychee-voxels-hollowing
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -1756,6 +1895,7 @@ rules:
     units: mm
     applies: 0.8 mm for PA 12, up to 2.0 mm for carbon-filled polyamide
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-wall-min-hubs-table
@@ -1768,6 +1908,7 @@ rules:
     units: mm
     applies: SLS in the cross-process table (differs from the SLS guide's 0.8 mm for PA 12)
     source: hubs-3dp-geometry-limits
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hole-min-hubs
@@ -1779,6 +1920,7 @@ rules:
     units: mm
     applies: Protolabs Network SLS
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-escape-hole-min-hubs
@@ -1790,6 +1932,7 @@ rules:
     units: mm
     applies: hollow SLS parts and enclosed running clearances
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-hubs
@@ -1802,6 +1945,7 @@ rules:
     applies: Protolabs Network SLS; 0.2 mm between a ball and its socket; 2 mm between a running axle and its
       clearance hole so the powder can be cleared
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-feature-min-hubs
@@ -1812,6 +1956,7 @@ rules:
     units: mm
     applies: Protolabs Network SLS
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-emboss-engrave-min-hubs
@@ -1822,6 +1967,7 @@ rules:
     units: mm
     applies: Protolabs Network SLS; text at least 2 mm high, sans serif
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-edge-radius-hubs
@@ -1832,6 +1978,7 @@ rules:
     units: mm
     applies: a smaller radius in CAD prints as 0.4 mm; use more than 2 mm where stress matters
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-living-hinge-hubs
@@ -1843,6 +1990,7 @@ rules:
     units: mm
     applies: SLS nylon, annealed (boiling water) and flexed after printing
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-scale-hubs
@@ -1854,6 +2002,7 @@ rules:
     units: percent
     applies: done by the service at pre-print; the design is not changed
     source: hubs-sls-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-tolerance-hubs
@@ -1866,6 +2015,7 @@ rules:
     applies: SLS and MJF; ±0.3 % with a lower limit of ±0.3 mm. The SLS guide's own table gives ±0.3 mm plus
       ±0.05 mm per 25 mm, which is 0.2 % rather than 0.3 %
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-pin-min-formlabs
@@ -1877,6 +2027,7 @@ rules:
     units: mm
     applies: Formlabs Fuse, Nylon 12
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hole-min-formlabs
@@ -1888,6 +2039,7 @@ rules:
     units: mm
     applies: Formlabs Fuse, Nylon 12; holes and pins most accurate with their axis along Z
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-wall-vertical-formlabs
@@ -1900,6 +2052,7 @@ rules:
     units: mm
     applies: Formlabs Fuse, Nylon 12
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-wall-horizontal-formlabs
@@ -1912,6 +2065,7 @@ rules:
     units: mm
     applies: Formlabs Fuse, Nylon 12
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-escape-hole-formlabs
@@ -1923,6 +2077,7 @@ rules:
     units: mm
     applies: Formlabs Fuse
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-emboss-formlabs
@@ -1934,6 +2089,7 @@ rules:
     units: mm
     applies: Formlabs Fuse; on vertical faces 0.35 × 0.4 mm
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-engrave-formlabs
@@ -1945,6 +2101,7 @@ rules:
     units: mm
     applies: Formlabs Fuse; on vertical faces 0.15 × 0.35 mm
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-assembly-formlabs
@@ -1957,6 +2114,7 @@ rules:
     units: mm
     applies: Formlabs Fuse; 0.2 mm for features under 20 mm², 0.4 mm above
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-integrated-formlabs
@@ -1969,6 +2127,7 @@ rules:
     units: mm
     applies: Formlabs Fuse; 0.3 mm under 20 mm², 0.6 mm above; at least 1 mm for Nylon 11 and TPU 90A
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-lattice-gap-formlabs
@@ -1979,6 +2138,7 @@ rules:
     units: mm
     applies: Formlabs Fuse with Fuse Sift; leave open faces
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-part-spacing-formlabs
@@ -1989,6 +2149,7 @@ rules:
     units: mm
     applies: Formlabs Fuse; tilt flat parts about 20°
     source: formlabs-fuse-sls-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-wall-min-protolabs
@@ -2000,6 +2161,7 @@ rules:
     units: mm
     applies: Protolabs SLS
     source: protolabs-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.030 in
     status: read
     verified: 2026-10-31
@@ -2011,6 +2173,7 @@ rules:
     units: mm
     applies: Protolabs, nylons; PP and TPU 1.01 mm
     source: protolabs-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.03 in
     status: read
     verified: 2026-10-31
@@ -2023,6 +2186,7 @@ rules:
     units: mm
     applies: Protolabs SLS
     source: protolabs-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.010 in + 0.1%
     status: read
     verified: 2026-10-31
@@ -2034,6 +2198,7 @@ rules:
     units: mm
     applies: Protolabs; parts over 177.8 mm (7 in) are most at risk
     source: protolabs-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.125 in
     status: read
     verified: 2026-10-31
@@ -2047,6 +2212,7 @@ rules:
     units: mm
     applies: Protolabs SLS and MJF; hollow a thick feature to a 2.54–3.175 mm shell
     source: protolabs-nylon-design-tip
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.030 in
     status: read
     verified: 2026-10-31
@@ -2061,6 +2227,7 @@ rules:
     units: mm
     applies: Xometry; 0.5 mm for PA 12 up to 2.0 mm by material; walls rarely need to exceed 5 mm
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-wall-preferred-xometry
@@ -2073,6 +2240,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-escape-hole-xometry
@@ -2084,6 +2252,7 @@ rules:
     units: mm
     applies: Xometry; several, near edges or on opposite sides
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hole-min-xometry
@@ -2095,6 +2264,7 @@ rules:
     units: mm
     applies: Xometry; orient holes vertically
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-mating-xometry
@@ -2107,6 +2277,7 @@ rules:
     units: mm
     applies: Xometry; 0.5 mm for press fits, 0.6 mm for articulated or linked parts
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-pin-min-xometry
@@ -2118,6 +2289,7 @@ rules:
     units: mm
     applies: Xometry; 1 mm or more preferred
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-emboss-xometry
@@ -2129,6 +2301,7 @@ rules:
     units: mm
     applies: Xometry; font at least 2 mm
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-shrinkage-xometry
@@ -2140,6 +2313,7 @@ rules:
     units: percent
     applies: Xometry
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-tolerance-xometry
@@ -2151,6 +2325,7 @@ rules:
     units: mm
     applies: Xometry Asia
     source: xometry-sls-design-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-tolerance-xometry-us
@@ -2163,6 +2338,7 @@ rules:
     units: mm
     applies: Xometry US, Nylon 12; Nylon 11 ±0.508 mm or 0.3 %
     source: xometry-sls-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.015 in or ±0.002 in/in
     status: read
     verified: 2026-10-31
@@ -2175,6 +2351,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (SLS)
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hinge-materialise
@@ -2185,6 +2362,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (SLS)
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-together-materialise
@@ -2198,6 +2376,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (SLS)
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-after-materialise
@@ -2210,6 +2389,7 @@ rules:
     units: mm
     applies: Materialise; 0.5 mm play under a lid
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hole-min-materialise
@@ -2221,6 +2401,7 @@ rules:
     units: mm
     applies: Materialise; internal channels at least 3 mm
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hollow-threshold-materialise
@@ -2231,6 +2412,7 @@ rules:
     units: mm
     applies: Materialise; hollowed by default above 20 mm
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-tolerance-materialise
@@ -2242,6 +2424,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (SLS)
     source: materialise-pa12-sls-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.3% (lower limit ±0.3 mm)
     status: read
     verified: 2026-10-31
@@ -2255,6 +2438,7 @@ rules:
     units: mm
     applies: EOS; the thinnest possible wall is 0.45 mm (Formiga P100) to 0.7 mm (P395, P760)
     source: eos-design-rules-overview-ls
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-pin-min-eos
@@ -2266,6 +2450,7 @@ rules:
     units: mm
     applies: EOS; 1.8 mm for reproducible properties
     source: eos-design-rules-overview-ls
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-hinge-gap-eos
@@ -2279,6 +2464,7 @@ rules:
     units: mm
     applies: EOS; in Z at least three layers
     source: eos-design-rules-overview-ls
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-loose-gap-eos
@@ -2291,6 +2477,7 @@ rules:
     units: mm
     applies: EOS; no gap gives a press fit
     source: eos-design-rules-overview-ls
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-flat-angle-eos
@@ -2301,6 +2488,7 @@ rules:
     units: deg
     applies: EOS; smaller angles depend on the layer thickness
     source: eos-design-rules-overview-ls
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   # EOS 2011 slides 10–11 show specimen labels and micrographs, not a usable
@@ -2317,6 +2505,7 @@ rules:
     units: mm
     applies: JLC3DP nylon SLS; 1.0, 1.2, 1.5, 2.0 and 2.0 mm for 5, 10, 50, 100 and 200 mm squares
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sls-clearance-jlc3dp
@@ -2329,6 +2518,7 @@ rules:
     units: mm
     applies: JLC3DP nylon SLS
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -2343,6 +2533,8 @@ rules:
     units: mm
     applies: HP MJF hollow parts; at least two holes on opposite faces
     source: hp-mjf-design-for-cleaning
+    confidence: {level: medium, estimate: 0.7, sources: [hp-mjf-design-for-cleaning],
+                 tests: [tests/manufacturing/test_cards.py::test_hp_cleaning_dimensions_reach_the_actual_rule_card]}
     status: read
     verified: 2026-11-07
     strictness: guideline
@@ -2359,6 +2551,8 @@ rules:
     units: mm
     applies: HP MJF lattices that must be emptied; partly open the lattice to provide access
     source: hp-mjf-design-for-cleaning
+    confidence: {level: medium, estimate: 0.7, sources: [hp-mjf-design-for-cleaning],
+                 tests: [tests/manufacturing/test_cards.py::test_hp_cleaning_dimensions_reach_the_actual_rule_card]}
     status: read
     verified: 2026-11-07
     strictness: guideline
@@ -2377,6 +2571,7 @@ rules:
     units: mm
     applies: MJF in the cross-process table
     source: hubs-3dp-geometry-limits
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-snap-root-min-hubs
@@ -2387,6 +2582,7 @@ rules:
     units: mm
     applies: MJF snap fits; clip width at least 5 mm
     source: hubs-snapfit-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     cards: [snap-clip]
@@ -2399,6 +2595,7 @@ rules:
     units: mm
     applies: Protolabs Network MJF
     source: hubs-snapfit-3dp
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
     cards: [snap-clip]
@@ -2411,6 +2608,7 @@ rules:
     units: mm
     applies: SLS and MJF share this row; ±0.3 % with a lower limit of ±0.3 mm
     source: hubs-3dp-dimensional-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-orientation-z-strain-hp
@@ -2423,6 +2621,7 @@ rules:
     applies: strength is the same in XY and Z, strain is not (PA 12 9/17 %, PA 11 25/40 %, PP 14/20 %); also in
       compliant-mechanisms.md §5
     source: hp-mjf-5200-properties
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-hole-min-hp
@@ -2434,6 +2633,7 @@ rules:
     units: mm
     applies: HP, X, Y and Z; a 10 mm tall shaft also 0.5 mm
     source: hp-mjf-handbook-design-for-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-clearance-hp
@@ -2446,6 +2646,7 @@ rules:
     units: mm
     applies: HP
     source: hp-mjf-handbook-design-for-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-detail-min-hp
@@ -2456,6 +2657,7 @@ rules:
     units: mm
     applies: HP; letters at least 6 pt
     source: hp-mjf-handbook-design-for-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-emboss-hp
@@ -2467,6 +2669,7 @@ rules:
     units: mm
     applies: HP, for the best result
     source: hp-mjf-handbook-design-for-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-flat-aspect-hp
@@ -2477,6 +2680,7 @@ rules:
     units: ratio
     applies: HP, to limit warpage
     source: hp-mjf-handbook-design-for-accuracy
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-wall-xy-hp
@@ -2489,6 +2693,7 @@ rules:
     units: mm
     applies: HP PA 12, PA 12 GB and PA 11
     source: hp-learning-design-3d-print-model
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-wall-z-hp
@@ -2501,6 +2706,7 @@ rules:
     units: mm
     applies: HP PA 12, PA 12 GB and PA 11
     source: hp-learning-design-3d-print-model
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-gap-mating-hp
@@ -2513,6 +2719,7 @@ rules:
     units: mm
     applies: HP's starting point, ±0.2 mm on each part
     source: hp-learning-design-3d-print-model
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-gap-in-place-hp
@@ -2525,6 +2732,7 @@ rules:
     units: mm
     applies: HP; walls under 3 mm can go to 0.3 mm, very thick walls need more
     source: hp-learning-design-3d-print-model
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-hollow-wall-hp
@@ -2536,6 +2744,7 @@ rules:
     units: mm
     applies: HP; thicker walls are stronger
     source: hp-learning-design-3d-print-model
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-thread-min-hp
@@ -2546,6 +2755,7 @@ rules:
     units: mm
     applies: HP; below M6 use self-tapping screws or inserts
     source: hp-learning-joint-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: M6
     status: read
     verified: 2026-10-31
@@ -2557,6 +2767,7 @@ rules:
     units: mm
     applies: HP
     source: hp-learning-joint-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-xy-pa11-hp
@@ -2569,6 +2780,7 @@ rules:
     units: mm
     applies: HP Jet Fusion 5200, PA 11, default settings; 0.36 mm to 50 mm, 0.44 mm to 80 mm
     source: hp-5200-dimensional-capability
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-z-pa11-hp
@@ -2581,6 +2793,7 @@ rules:
     units: mm
     applies: HP Jet Fusion 5200, PA 11; 0.62 mm to 50 mm, 1.18 mm to 80 mm
     source: hp-5200-dimensional-capability
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-wall-min-protolabs
@@ -2592,6 +2805,7 @@ rules:
     units: mm
     applies: Protolabs MJF; minimum feature also 0.5 mm
     source: protolabs-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -2604,6 +2818,7 @@ rules:
     units: mm
     applies: Protolabs MJF
     source: protolabs-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.012 in + 0.1%
     status: read
     verified: 2026-10-31
@@ -2616,6 +2831,7 @@ rules:
     units: mm
     applies: Protolabs
     source: protolabs-mjf-design-tip
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.1–0.5 in
     status: read
     verified: 2026-10-31
@@ -2627,6 +2843,7 @@ rules:
     units: mm
     applies: Protolabs MJF; channel gaps 0.762 mm
     source: protolabs-nylon-design-tip
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -2640,6 +2857,7 @@ rules:
     units: mm
     applies: Xometry; 0.4 mm in Z
     source: xometry-mjf-design-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-clearance-in-place-xometry
@@ -2652,6 +2870,7 @@ rules:
     units: mm
     applies: Xometry; more when walls are over 50 mm thick
     source: xometry-mjf-design-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-clearance-after-xometry
@@ -2664,6 +2883,7 @@ rules:
     units: mm
     applies: Xometry; 0.2 mm on each part
     source: xometry-mjf-design-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-drain-hole-xometry
@@ -2675,6 +2895,7 @@ rules:
     units: mm
     applies: Xometry; lattice gaps at least 1 mm
     source: xometry-mjf-design-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-xometry
@@ -2686,6 +2907,7 @@ rules:
     units: mm
     applies: Xometry, after sand-blasting
     source: xometry-mjf-design-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.2 mm up to 100 mm, 0.2% above
     status: read
     verified: 2026-10-31
@@ -2697,6 +2919,7 @@ rules:
     units: mm
     applies: Xometry US; 1.016 mm (0.040 in) recommended
     source: xometry-mjf-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -2710,6 +2933,7 @@ rules:
     units: mm
     applies: Xometry US, HP 5200 Balanced mode, rigid materials; Z ±0.42 mm; ±0.70 mm without review
     source: xometry-mjf-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-wall-min-materialise
@@ -2721,6 +2945,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (MJF); large parts need more
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-hinge-materialise
@@ -2731,6 +2956,7 @@ rules:
     units: mm
     applies: Materialise; at most 10 mm long if held at one end, 25 mm if held at both
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-escape-hole-materialise
@@ -2742,6 +2968,7 @@ rules:
     units: mm
     applies: Materialise; hollow when walls pass 20 mm, to a 2–3 mm wall
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-hole-min-materialise
@@ -2753,6 +2980,7 @@ rules:
     units: mm
     applies: Materialise; 2 mm recommended, internal channels at least 3 mm
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-clearance-together-materialise
@@ -2765,6 +2993,7 @@ rules:
     units: mm
     applies: Materialise; lattice gaps at least 1 mm
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-clearance-after-materialise
@@ -2777,6 +3006,7 @@ rules:
     units: mm
     applies: Materialise; more for large surfaces
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-text-materialise
@@ -2788,6 +3018,7 @@ rules:
     units: mm
     applies: Materialise; surface texture at least 0.25 mm
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-materialise
@@ -2799,6 +3030,7 @@ rules:
     units: mm
     applies: Materialise PA 12 (MJF)
     source: materialise-pa12-mjf-guidelines
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.3% (lower limit ±0.3 mm)
     status: read
     verified: 2026-10-31
@@ -2813,6 +3045,7 @@ rules:
     units: mm
     applies: Stratasys Direct; at most 3.0 mm to limit sink and warp
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.02–0.12 in
     status: read
     verified: 2026-10-31
@@ -2824,6 +3057,7 @@ rules:
     units: mm
     applies: Stratasys Direct; the page prints 0.015 in (0.381 mm) as 0.4 mm
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.015 in
     status: read
     verified: 2026-10-31
@@ -2835,6 +3069,7 @@ rules:
     units: mm
     applies: Stratasys Direct
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -2846,6 +3081,7 @@ rules:
     units: mm
     applies: Stratasys Direct; anneal for more than a few cycles
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -2858,6 +3094,7 @@ rules:
     units: mm
     applies: Stratasys Direct
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-boss-insert-stratasys
@@ -2869,6 +3106,7 @@ rules:
     units: mm
     applies: Stratasys Direct; D is the insert diameter; heat staking preferred
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-stratasys
@@ -2880,6 +3118,7 @@ rules:
     units: mm
     applies: Stratasys Direct
     source: stratasys-direct-mjf-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.010 in or ±0.001 in/in
     status: read
     verified: 2026-10-31
@@ -2894,6 +3133,7 @@ rules:
     units: mm
     applies: JLC3DP nylon MJF; 1.0, 1.2, 1.5, 2.0 and 2.0 mm for 5, 10, 50, 100 and 200 mm squares
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: mjf-tolerance-jlc3dp
@@ -2905,6 +3145,7 @@ rules:
     units: mm
     applies: JLC3DP nylon (MJF and SLS)
     source: jlc3dp-design-guideline
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.3 mm within 100 mm, ±0.4% above
     status: read
     verified: 2026-10-31
@@ -2921,6 +3162,7 @@ rules:
     units: mm
     applies: generic default
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-radius-min-paulsen
@@ -2932,6 +3174,7 @@ rules:
     units: mm
     applies: generic; keep one radius for every bend
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-radius-min-dfma
@@ -2943,6 +3186,7 @@ rules:
     units: mm
     applies: generic
     source: dfma-dfm-checklist
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-radius-min-davis-mild
@@ -2955,6 +3199,7 @@ rules:
     applies: mild steel 0.02–0.13 in thick; soft aluminium (3003, 5052) about the same. Coining can reach nearly
       zero; air bending gives 1–2 T, set by the V-die
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-radius-min-davis-hard-al
@@ -2967,6 +3212,7 @@ rules:
     units: mm
     applies: 6061 and 2024; aluminium cracks most when bent parallel to the grain
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-radius-air-davis
@@ -2978,6 +3224,7 @@ rules:
     units: mm
     applies: mild steel on a press brake; the V-die opening sets it, and it may change from batch to batch
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -2991,6 +3238,7 @@ rules:
     applies: generic; the guide calls 0.4468 the average. It prints the range "in mm", but K has no unit. Make 3–5
       test bends for a real value
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-factor-range-sendcutsend
@@ -3003,6 +3251,7 @@ rules:
     units: ratio
     applies: SendCutSend air bending; the per-SKU value is in its specs JSON (shop_tables)
     source: sendcutsend-ordering-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-soft-r-le-t-hubs
@@ -3013,6 +3262,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-soft-r-t-3t-hubs
@@ -3023,6 +3273,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-medium-r-le-t-hubs
@@ -3033,6 +3284,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-medium-r-t-3t-hubs
@@ -3043,6 +3295,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-hard-r-le-t-hubs
@@ -3053,6 +3306,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-hard-r-t-3t-hubs
@@ -3063,6 +3317,7 @@ rules:
     units: ratio
     applies: generic table
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-k-air-r-gt-3t-hubs
@@ -3073,6 +3328,7 @@ rules:
     units: ratio
     applies: generic table; bottoming and coining rows are in the guide
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3086,6 +3342,7 @@ rules:
     applies: Protolabs press brake
     datum: not stated
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-flange-min-davis
@@ -3098,6 +3355,7 @@ rules:
     applies: shorter flanges get tool marks, need a backup strip, or must be milled after forming
     datum: not stated
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-flange-min-century
@@ -3110,6 +3368,7 @@ rules:
     applies: Century Tywood's shop rule
     datum: not stated
     source: century-tywood-sheet-metal-reference
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-flange-min-hubs
@@ -3122,6 +3381,7 @@ rules:
     applies: generic; short bend heights are hard to position in the brake
     datum: not stated
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3135,6 +3395,7 @@ rules:
     applies: generic
     datum: from the start of the bend radius (tangent line)
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-bend-min-davis
@@ -3147,6 +3408,7 @@ rules:
     applies: punched features near a bend can turn into an unintended relief
     datum: hole edge to the start of the bend radius
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-bend-min-dfma
@@ -3159,6 +3421,7 @@ rules:
     applies: generic
     datum: not stated
     source: dfma-dfm-checklist
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-bend-min-paulsen
@@ -3171,6 +3434,7 @@ rules:
     applies: holes; slots need 4T + R
     datum: "\"away from any bends\"; not defined further"
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-slot-to-bend-min-paulsen
@@ -3182,6 +3446,7 @@ rules:
     applies: slots
     datum: not stated
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-bend-min-century
@@ -3194,6 +3459,7 @@ rules:
     applies: punched holes; closer ones distort and may crack some materials
     datum: inside face of the bend to the hole edge
     source: century-tywood-sheet-metal-reference
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-feature-to-bend-protolabs
@@ -3206,6 +3472,7 @@ rules:
     applies: Protolabs; closer features need relief cuts, a different radius, or forming after cutting
     datum: "\"of the bend\"; not defined further"
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3219,6 +3486,7 @@ rules:
     applies: generic; cut it with curves, not sharp corners, so cracks do not start there
     datum: not stated
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-depth-min-century
@@ -3231,6 +3499,7 @@ rules:
     applies: flanges that run along only part of an edge
     datum: not stated
     source: century-tywood-sheet-metal-reference
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-depth-min-sendcutsend
@@ -3245,6 +3514,7 @@ rules:
     datum: from the bend line
     as_printed: T + R + 0.02 in
     source: sendcutsend-bend-relief
+    confidence: {level: low, estimate: 0.4, sources: [sendcutsend-bend-relief], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-depth-min-paulsen
@@ -3257,6 +3527,7 @@ rules:
     applies: generic
     datum: not stated
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-width-min-sendcutsend
@@ -3269,6 +3540,7 @@ rules:
     units: mm
     applies: SendCutSend
     source: sendcutsend-bend-relief
+    confidence: {level: low, estimate: 0.4, sources: [sendcutsend-bend-relief], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-width-min-hubs
@@ -3280,6 +3552,7 @@ rules:
     units: mm
     applies: generic
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-relief-width-min-paulsen
@@ -3291,6 +3564,7 @@ rules:
     units: mm
     applies: generic
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-corner-relief-gap-sendcutsend
@@ -3303,6 +3577,7 @@ rules:
     applies: SendCutSend corner reliefs; the article prints .015 in (0.4 mm), and 0.015 in is 0.381 mm. The printed 0.4 mm is kept
     as_printed: 0.015 in
     source: sendcutsend-bend-relief
+    confidence: {level: low, estimate: 0.4, sources: [sendcutsend-bend-relief], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3315,6 +3590,7 @@ rules:
     units: mm
     applies: Protolabs
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-min-davis
@@ -3326,6 +3602,7 @@ rules:
     units: mm
     applies: punching (the punch tip bends or breaks below it); smaller holes are laser-cut
     source: davis-2001-fabricator-design-tips
+    confidence: {level: low, estimate: 0.4, sources: [davis-2001-fabricator-design-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-edge-protolabs
@@ -3338,6 +3615,7 @@ rules:
     applies: Protolabs; inserts follow the hardware maker's spacing
     as_printed: 0.062 in for T ≤ 0.036 in, else 0.125 in
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-edge-dfma
@@ -3349,6 +3627,7 @@ rules:
     units: mm
     applies: generic
     source: dfma-dfm-checklist
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-edge-hubs
@@ -3360,6 +3639,7 @@ rules:
     units: mm
     applies: generic
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-to-edge-century
@@ -3372,6 +3652,7 @@ rules:
     applies: Century Tywood; 1/16 in for stock up to 1/32 in, else 2T but not under 1/8 in
     as_printed: 1/16 in for T ≤ 1/32 in, else max(2T, 1/8 in)
     source: century-tywood-sheet-metal-reference
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-spacing-hubs
@@ -3383,6 +3664,7 @@ rules:
     units: mm
     applies: generic (Century Tywood gives the same for punched holes)
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hole-spacing-paulsen
@@ -3394,6 +3676,7 @@ rules:
     units: mm
     applies: generic
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3406,6 +3689,7 @@ rules:
     units: mm
     applies: Protolabs, open and closed hems
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-hem-return-paulsen
@@ -3417,6 +3701,7 @@ rules:
     units: mm
     applies: open and tear-drop hems (tear-drop opening at least T/4); flat hems risk cracking
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-tab-width-protolabs
@@ -3428,6 +3713,7 @@ rules:
     applies: Protolabs; notches at least max(T, 1.016 mm) wide, also no longer than 5 times their width
     as_printed: max(2T, 0.126 in)
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-countersink-to-bend-paulsen
@@ -3438,6 +3724,7 @@ rules:
     units: mm
     applies: generic
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-curl-radius-paulsen
@@ -3448,6 +3735,7 @@ rules:
     units: mm
     applies: holes at least the curl radius plus T away from the curl
     source: paulsen-2017-machine-design-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3460,6 +3748,7 @@ rules:
     units: deg
     applies: Protolabs, all bends
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-angle-tolerance-sendcutsend
@@ -3472,6 +3761,7 @@ rules:
     units: deg
     applies: parts up to 24 in (610 mm); ±2° above that. Bends at most 120–130°, so no 180° hems
     source: sendcutsend-ordering-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-bend-to-hole-tolerance-protolabs
@@ -3483,6 +3773,7 @@ rules:
     applies: Protolabs; across two bends the same values, across three or more 0.76 / 1.016 mm
     as_printed: 0.015 in under 0.13 in stock, 0.025 in above
     source: protolabs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: sm-kerf-laser-hubs
@@ -3493,6 +3784,7 @@ rules:
     units: mm
     applies: average; for parts that fit together add half the kerf to the inner part and take half from the outer
     source: hubs-sheet-metal
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
 
@@ -3511,6 +3803,7 @@ rules:
     units: mm
     applies: SendCutSend fibre laser (metals); waterjet 1.778 mm (0.070 in), CNC routing 3.175 mm (0.125 in). The specs JSON gives a smaller min_hole_size per stock (shop_tables)
     source: sendcutsend-sheet-cutting
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-cut-tolerance-sendcutsend
@@ -3523,6 +3816,7 @@ rules:
     applies: SendCutSend fibre laser; waterjet ±0.229 mm (0.009 in). Cut taper adds 0.025–0.051 mm under 6.35 mm stock
     as_printed: ±0.005 in
     source: sendcutsend-sheet-cutting
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-bend-to-edge-tolerance-sendcutsend
@@ -3535,6 +3829,7 @@ rules:
     applies: SendCutSend; each further bend between the two features adds at least 0.381 mm (0.015 in)
     as_printed: ±0.015 in
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-bend-angle-max-sendcutsend
@@ -3546,6 +3841,7 @@ rules:
     units: deg
     applies: SendCutSend air bending; no hems, curls, coining or bends under 5°. No hardware on parts with acute bends
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-bend-angle-min-sendcutsend
@@ -3557,6 +3853,7 @@ rules:
     units: deg
     applies: SendCutSend air bending; it does not form bends under 5°
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-bend-angle-max-hardware-sendcutsend
@@ -3568,6 +3865,7 @@ rules:
     units: deg
     applies: SendCutSend puts no hardware on parts with acute bends; an acute bend is taken as one past 90° from flat (an included angle under 90°)
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-feature-to-bend-die-sendcutsend
@@ -3581,6 +3879,7 @@ rules:
     applies: SendCutSend; die is the V-die opening for the stock (die_width in its specs JSON, 12–40 mm). Closer features distort as the die pulls the sheet
     datum: bend centre line to the feature's nearest edge
     source: sendcutsend-bend-deformation
+    confidence: {level: low, estimate: 0.4, sources: [sendcutsend-bend-deformation], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-to-bend-sendcutsend
@@ -3594,6 +3893,7 @@ rules:
     applies: SendCutSend; E is the part's catalogue N (minimum hole centreline to the edge of the bend-allowance area), BA the bend allowance. Its specs JSON also lists a min_hole_cl_to_bend_line per stock (shop_tables)
     datum: bend centre line to hole centre
     source: sendcutsend-hardware-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-box-flange-max-hardware-sendcutsend
@@ -3608,6 +3908,7 @@ rules:
     applies: SendCutSend boxes (all bends 90° the same way); hardware is pressed after bending, so the flanges must clear the press
     as_printed: 3.00 in
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-box-flange-max-sendcutsend
@@ -3622,6 +3923,7 @@ rules:
     applies: SendCutSend; flanges 88.9–127 mm (3.5–5 in) long must be at least 27.94 mm (1.1 in) wide. Boxes that close in on themselves cannot be formed
     as_printed: 5 in
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-channel-base-sendcutsend
@@ -3633,6 +3935,7 @@ rules:
     units: ratio
     applies: SendCutSend sheet metal (3 for polycarbonate)
     source: sendcutsend-bending-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-tap-thickness-min-sendcutsend
@@ -3645,6 +3948,7 @@ rules:
     applies: SendCutSend; a tapped hole's centre at least half its tap hole plus the stock's min tap hole-to-edge from any other cut; tapped holes half the die width from a bend
     as_printed: 0.059 in
     source: sendcutsend-tapping
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-countersink-depth-max-sendcutsend
@@ -3656,6 +3960,7 @@ rules:
     units: percent
     applies: SendCutSend, aluminium and plastics 3.175 mm (0.125 in) and thicker only; no countersinks in steel or stainless. 82° inch, 90° metric
     source: sendcutsend-countersinking-service
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-powder-buildup-sendcutsend
@@ -3671,6 +3976,7 @@ rules:
     applies: SendCutSend powder coat; holes under 1.016 mm (0.040 in) may fill; installed hardware is capped, tapped holes are not
     as_printed: 0.002–0.005 in per side
     source: sendcutsend-finish-thickness
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-anodise-buildup-sendcutsend
@@ -3686,6 +3992,7 @@ rules:
     applies: SendCutSend Type II anodise (5052, 6061, 7075); zinc plate about 0.008 mm and nickel 0.005 mm per side
     as_printed: 0.0002–0.0009 in per side
     source: sendcutsend-finish-thickness
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
 
@@ -3702,6 +4009,7 @@ rules:
     units: hrb
     applies: any self-clinching fastener; the sheet must be ductile and softer than the fastener
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-sheet-hardness-aluminium-pem
@@ -3714,6 +4022,7 @@ rules:
     units: hrb
     applies: PEM aluminium fasteners; printed as HB 89 in the handbook and HB 82 in the bulletins (5052 is HRB 15–30, 6061-T6 HRB 50–55)
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-sheet-hardness-300ss-pem
@@ -3726,6 +4035,7 @@ rules:
     units: hrb
     applies: PEM 300-series stainless fasteners (HB 125); never into stainless sheet
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-sheet-hardness-steel-pem
@@ -3738,6 +4048,7 @@ rules:
     units: hrb
     applies: PEM hardened steel fasteners (HB 150), for steel or aluminium sheet; cold-rolled steel is HRB 40–75
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-sheet-hardness-hardened-ss-pem
@@ -3751,6 +4062,7 @@ rules:
     units: hrb
     applies: PEM's stainless-sheet fasteners (SO4 and F4 HRB 88, SP HRB 90, FH4 and FHP HRB 92); 304 annealed is HRB 80 and up, and ASTM A240 allows 304 to HRB 92, so read the sheet's certified hardness
     source: pem-tech-sheet-stainless
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-hole-tolerance-pem
@@ -3762,6 +4074,7 @@ rules:
     applies: PEM self-clinching fasteners; punched or drilled, not chamfered, broken edges at most 0.127 mm (0.005 in), not deburred. SP nuts in stainless sheet hold +0.025 mm
     as_printed: +0.003 in
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-punch-side-pem
@@ -3773,6 +4086,7 @@ rules:
     applies: PEM; the die side of a punched hole is oversized and burred. Prefer the punch side at any thickness. A laser-cut hole has no punch side but may harden locally
     as_printed: 0.09 in
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-to-bend-pem
@@ -3785,6 +4099,7 @@ rules:
     applies: PEM; E is the part's minimum hole centreline-to-edge distance, which PEM measures from the outside of the bend radius (where the flat starts). On the flat pattern that point lies BA/2 from the bend centre line, so the rule is written on the same datum as SendCutSend's. The sheet must be flat under the fastener, the hole made after bending, and the tooling must reach. Edge distances hold for one edge only
     datum: bend centre line to hole centre (PEM's own datum, the outside of the bend radius, plus BA/2)
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-spacing-pem
@@ -3796,6 +4111,7 @@ rules:
     applies: PEM; E is the first part's minimum centreline-to-edge distance, hole the second part's mounting hole. SendCutSend's catalogue gives its own minimum (M) per part
     datum: hole centre to hole centre
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-sheet-min-pem
@@ -3808,6 +4124,7 @@ rules:
     applies: PEM; some types reach 0.2 mm (0.008 in), and each part's shank code sets its own minimum
     as_printed: 0.030 in or 0.040 in
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-clinch-pushout-share-pem
@@ -3819,6 +4136,7 @@ rules:
     units: percent
     applies: PEM self-clinching nuts; a rough cross-check of a quoted push-out, not a rating
     source: pem-handbook
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
 
@@ -3836,6 +4154,7 @@ rules:
     applies: POP blind rivets; may be less where the joint's strength does not matter
     datum: hole centre to edge
     source: pop-rivet-catalog
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
     note: p. 11
@@ -3850,6 +4169,7 @@ rules:
     applies: a single row of rivets (FAA AC 43.13-1B 4-57c, written for aircraft sheet; double and triple rows in Fig. 4-5)
     datum: hole centre to edge
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-edge-nasa
@@ -3863,6 +4183,7 @@ rules:
     applies: NASA RP-1228 p. 21, rivets and bolts
     datum: hole centre to edge
     source: nasa-1228
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-edge-min-nasa
@@ -3876,6 +4197,7 @@ rules:
     applies: NASA RP-1228 p. 21; the joint is weaker here than at 2D
     datum: hole centre to edge
     source: nasa-1228
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-edge-allowables-mil5j
@@ -3889,6 +4211,7 @@ rules:
     applies: MIL-HDBK-5J 8.1.3, blind fasteners within the maker's grip and hole tolerances
     datum: hole centre to edge (e/D at least 2.0)
     source: mil-hdbk-5j
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-pitch-faa
@@ -3902,6 +4225,7 @@ rules:
     applies: a single row (FAA AC 43.13-1B 4-57c)
     datum: hole centre to hole centre
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-pitch-double-faa
@@ -3915,6 +4239,7 @@ rules:
     applies: two rows (FAA AC 43.13-1B Fig. 4-5); the rows 4D apart too
     datum: hole centre to hole centre
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-pitch-nasa
@@ -3928,6 +4253,7 @@ rules:
     applies: NASA RP-1228 pp. 21 and 34; thin sheet can buckle between fasteners, so wider spacing suits thicker sheet
     datum: hole centre to hole centre
     source: nasa-1228
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-pitch-multiple-faa
@@ -3940,6 +4266,7 @@ rules:
     applies: three or more rows (FAA AC 43.13-1B Fig. 4-5 (B)); the outer rows at 6D, the inner rows at 3D with a rivet halfway between the outer rows' rivets, the rows 3D apart and in line. The figure gives the sheet 83 % of its strength through the outer row, (6D - D) / 6D
     datum: hole centre to hole centre
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-02
   - id: sm-rivet-row-spacing-faa
@@ -3953,6 +4280,7 @@ rules:
     applies: two rows (FAA AC 43.13-1B Fig. 4-5 (A))
     datum: row centre line to row centre line
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-02
   - id: sm-rivet-row-spacing-multiple-faa
@@ -3966,6 +4294,7 @@ rules:
     applies: three or more rows (FAA AC 43.13-1B Fig. 4-5 (B)), in line; the outer rows at a 6D pitch, the inner rows at 3D
     datum: row centre line to row centre line
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-02
   - id: sm-rivet-sheet-ratio-mil5j
@@ -3976,6 +4305,7 @@ rules:
     units: mm
     applies: MIL-HDBK-5J 8.1.2.1, written for solid rivets (t/D at least 0.18); its blind-rivet tables (8.1.3) also warn below t/D 0.25
     source: mil-hdbk-5j
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-sheet-min-pop
@@ -3987,6 +4317,7 @@ rules:
     applies: POP open-end aluminium rivets (p. 11); set the formed head against the thicker sheet where there is a choice
     as_printed: 0.020 in
     source: pop-rivet-catalog
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-size-faa
@@ -3997,6 +4328,7 @@ rules:
     units: mm
     applies: FAA AC 43.13-1B 4-57c rule of thumb for solid rivets, T the thicker sheet; a starting size, not a check
     source: faa-ac-43-13-1b
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
   - id: sm-rivet-length-gesipa
@@ -4007,6 +4339,7 @@ rules:
     units: mm
     applies: GESIPA's rule for its blind rivets (a 4 x 10 rivet for a 6 mm grip); the maker's grip range for the part governs
     source: gesipa-rivet-length
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-11-01
 
@@ -4021,6 +4354,7 @@ rules:
     units: deg
     applies: Protolabs, smooth faces; 2° in most situations
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-typical-protolabs
@@ -4033,6 +4367,7 @@ rules:
     units: deg
     applies: Protolabs
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-shutoff-min-protolabs
@@ -4043,6 +4378,7 @@ rules:
     units: deg
     applies: Protolabs
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-texture-t1-min-protolabs
@@ -4053,6 +4389,7 @@ rules:
     units: deg
     applies: Protolabs
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-texture-t2-min-protolabs
@@ -4063,6 +4400,7 @@ rules:
     units: deg
     applies: Protolabs; the table prints 5°+
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-pc-min-covestro
@@ -4075,6 +4413,7 @@ rules:
     units: deg
     applies: Covestro PC resins; 1° preferred
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-high-heat-covestro
@@ -4088,6 +4427,7 @@ rules:
     units: deg
     applies: Covestro
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-smooth-fictiv
@@ -4101,6 +4441,7 @@ rules:
     units: deg
     applies: Fictiv; light texture 3°, heavy texture 5° or more
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-delrin-shallow-dupont
@@ -4114,6 +4455,7 @@ rules:
     units: deg
     applies: DuPont Table 3.01; 0.5° for deeper draws; reinforced nylons 0.25–0.5° shallow, 0.5–1° deep
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-draft-texture-dupont
@@ -4124,6 +4466,7 @@ rules:
     units: deg
     applies: "DuPont: 1° per 0.001 in of texture depth"
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 1° per 0.001 in
     status: read
     verified: 2026-10-31
@@ -4135,6 +4478,7 @@ rules:
     units: deg
     applies: "Covestro: the standard 1° plus 1° per 0.001 in of texture depth"
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 1° + 1° per 0.001 in
     status: read
     verified: 2026-10-31
@@ -4146,6 +4490,7 @@ rules:
     units: deg
     applies: "Fictiv: 1.5° per 0.001 in (0.025 mm) of texture depth"
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 1.5° per 0.001 in
     status: read
     verified: 2026-10-31
@@ -4160,6 +4505,7 @@ rules:
     units: mm
     applies: ABS; Protolabs' table, adapted from manufacturingcenter.com
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.045–0.140 in
     status: read
     verified: 2026-10-31
@@ -4174,6 +4520,7 @@ rules:
     units: mm
     applies: polycarbonate; Protolabs' table, adapted from manufacturingcenter.com
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.040–0.150 in
     status: read
     verified: 2026-10-31
@@ -4188,6 +4535,7 @@ rules:
     units: mm
     applies: polypropylene; Protolabs' table, adapted from manufacturingcenter.com
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.035–0.150 in
     status: read
     verified: 2026-10-31
@@ -4202,6 +4550,7 @@ rules:
     units: mm
     applies: nylon; Protolabs' table, adapted from manufacturingcenter.com
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.030–0.115 in
     status: read
     verified: 2026-10-31
@@ -4216,6 +4565,7 @@ rules:
     units: mm
     applies: acetal; Protolabs' table, adapted from manufacturingcenter.com
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.030–0.120 in
     status: read
     verified: 2026-10-31
@@ -4230,6 +4580,7 @@ rules:
     units: mm
     applies: thermoplastics in general; small parts run at 1 mm, hand-sized parts about 2 mm
     source: protolabs-im-ribs-gussets
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-wall-sink-protolabs
@@ -4240,6 +4591,7 @@ rules:
     units: mm
     applies: above about 3 mm, watch for sink; at 3.8 mm consider another process or gas assist
     source: protolabs-im-ribs-gussets
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.150 in
     status: read
     verified: 2026-10-31
@@ -4251,6 +4603,7 @@ rules:
     units: mm
     applies: Covestro
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-wall-variation-covestro
@@ -4261,6 +4614,7 @@ rules:
     units: mm
     applies: low-shrinkage resins (most amorphous and filled grades); unfilled crystalline resins shrink more and tolerate less (the text continues on a page not read)
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-wall-critical-pc-covestro
@@ -4271,6 +4625,7 @@ rules:
     units: mm
     applies: medium-viscosity polycarbonate at room temperature; lower when colder
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 3/16 in
     status: read
     verified: 2026-10-31
@@ -4283,6 +4638,7 @@ rules:
     units: mm
     applies: to avoid sink where the rib meets the wall
     source: protolabs-im-ribs-gussets
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-thickness-dfma
@@ -4294,6 +4650,7 @@ rules:
     units: mm
     applies: to prevent sink
     source: dfma-dfm-checklist
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-thickness-fictiv
@@ -4306,6 +4663,7 @@ rules:
     units: mm
     applies: Fictiv
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-thickness-minimal-sink-covestro
@@ -4318,6 +4676,7 @@ rules:
     units: mm
     applies: unfilled PC, PC/ABS, PC/PET, TPU; 0.4 × wall on high-gloss faces; filled grades 0.55–0.6
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-thickness-slight-sink-covestro
@@ -4330,6 +4689,7 @@ rules:
     units: mm
     applies: unfilled grades; filled grades 0.70–0.75
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-thickness-dupont
@@ -4346,6 +4706,7 @@ rules:
       appearance" (¼–½° draft) and 0.6W "design for structure"; W, the wall, is this file's `wall`. The figure's third
       case, T = W "for foam-molding", is not used
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: T=0.4W (appearance), T=0.6W (structure)
     status: read
     verified: 2026-10-31
@@ -4358,6 +4719,7 @@ rules:
     units: mm
     applies: use several shorter ribs if a rib must be taller
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-height-covestro
@@ -4369,6 +4731,7 @@ rules:
     units: mm
     applies: rule of thumb; rib is the rib's base thickness
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-spacing-covestro
@@ -4379,6 +4742,7 @@ rules:
     units: mm
     applies: for mould cooling
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-draft-covestro
@@ -4389,6 +4753,7 @@ rules:
     units: deg
     applies: Covestro
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-fillet-dupont
@@ -4400,6 +4765,7 @@ rules:
     units: mm
     applies: rib is the rib thickness
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-fillet-covestro
@@ -4411,6 +4777,7 @@ rules:
     units: mm
     applies: Figure 2-10 (in the text layer)
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-rib-fillet-fictiv
@@ -4423,6 +4790,7 @@ rules:
     units: mm
     applies: Fictiv also says not to exceed 0.010 in (0.254 mm), which is below the range for any wall over 1 mm and below DuPont's 0.508 mm minimum corner radius
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-gusset-thickness-covestro
@@ -4436,6 +4804,7 @@ rules:
     units: mm
     applies: Covestro
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-wall-protolabs
@@ -4448,6 +4817,7 @@ rules:
     units: mm
     applies: wall is the wall the boss rises from; add gussets rather than thicken
     source: protolabs-im-bosses
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-im-bosses], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-wall-fictiv
@@ -4459,6 +4829,7 @@ rules:
     units: mm
     applies: to avoid sink
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-wall-dupont
@@ -4472,6 +4843,7 @@ rules:
       read from the rendered Figure 3.10 (PDF page 12), whose labels have no text layer; T, the wall, is this file's
       `wall`. The same figure shows OD = 2D and H = 2.5D
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: t = 0.6T for T < 1/8 in, t = 0.4T for T > 1/8 in
     status: read
     verified: 2026-10-31
@@ -4485,6 +4857,7 @@ rules:
     units: mm
     applies: D is the hole diameter
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-od-covestro
@@ -4497,6 +4870,7 @@ rules:
     units: mm
     applies: D is the screw or insert outside diameter
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-draft-protolabs
@@ -4508,6 +4882,7 @@ rules:
     units: deg
     applies: by boss height; or mould solid and drill
     source: protolabs-im-bosses
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-im-bosses], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-height-covestro
@@ -4518,6 +4893,7 @@ rules:
     units: mm
     applies: D is the boss outside diameter
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-boss-pilot-covestro
@@ -4528,6 +4904,7 @@ rules:
     units: mm
     applies: polycarbonate; D is the screw's outside diameter
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-insert-floor-dupont
@@ -4538,6 +4915,7 @@ rules:
     units: mm
     applies: D is the insert diameter, to limit sink
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-corner-fillet-dupont
@@ -4549,6 +4927,7 @@ rules:
     units: mm
     applies: general rule
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-corner-min-dupont
@@ -4559,6 +4938,7 @@ rules:
     units: mm
     applies: all corners
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -4571,6 +4951,7 @@ rules:
     units: mm
     applies: outside radius = inside radius + wall
     source: fictiv-im-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-corner-fillet-covestro
@@ -4582,6 +4963,7 @@ rules:
     units: mm
     applies: a compromise between strength and appearance for most parts; outside radius = inside radius + wall
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-hole-blind-depth-dupont
@@ -4593,6 +4975,7 @@ rules:
     units: mm
     applies: D is the core pin diameter
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-hole-blind-depth-covestro
@@ -4604,6 +4987,7 @@ rules:
     units: mm
     applies: up to 5 × D only with symmetric, slow filling
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-hole-core-both-ends-covestro
@@ -4614,6 +4998,7 @@ rules:
     units: mm
     applies: up to 10 × D with symmetric filling
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-hole-floor-dupont
@@ -4624,6 +5009,7 @@ rules:
     units: mm
     applies: to stop bulging
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-gate-thickness-covestro
@@ -4634,6 +5020,7 @@ rules:
     units: mm
     applies: unfilled resins; 2/3 of the wall for highly cosmetic parts; glass- or mineral-filled polyamides down to 1/3
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-gate-thin-wall-covestro
@@ -4644,6 +5031,7 @@ rules:
     units: mm
     applies: main walls under 1.5 mm
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-gate-fan-land-covestro
@@ -4654,6 +5042,7 @@ rules:
     units: mm
     applies: at the narrowest point
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.060 in
     status: read
     verified: 2026-10-31
@@ -4666,6 +5055,7 @@ rules:
     units: percent
     applies: Delrin acetal, bevelled and circular; Zytel nylon 6–10 %; glass-reinforced 1 % (2 % from a hot mould)
     source: dupont-design-module-1
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-undercut-strip-covestro
@@ -4677,6 +5067,7 @@ rules:
     units: percent
     applies: Apec high-heat PC and filled grades; TPU about 5 % (up to 10 %); avoid in stiff PC and PC/ABS
     source: covestro-part-mold-design
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: im-tolerance-protolabs
@@ -4688,6 +5079,7 @@ rules:
     units: mm
     applies: Protolabs aluminium tooling; ±0.003 in plus the resin's own
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: ±0.003 in + 0.002 in/in
     status: read
     verified: 2026-10-31
@@ -4699,6 +5091,7 @@ rules:
     units: mm
     applies: Protolabs; up to 203.2 mm if the parting line runs through the middle
     source: protolabs-injection-molding
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 4 in
     status: read
     verified: 2026-10-31
@@ -4713,6 +5106,7 @@ rules:
     units: mm
     applies: pockets; slightly larger than the tool (for example +1 mm) for a better finish; T-bone undercut if a sharp corner is needed
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-corner-radius-xometry
@@ -4724,6 +5118,7 @@ rules:
     units: mm
     applies: D is the end-mill diameter
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-corner-radius-add-xometry
@@ -4736,6 +5131,7 @@ rules:
     units: mm
     applies: to avoid the tool stopping and pivoting in the corner (chatter)
     source: xometry-cnc-corner-radii
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-corner-radii], tests: []}
     as_printed: tool radius + 0.02–0.05 in
     status: read
     verified: 2026-10-31
@@ -4748,6 +5144,7 @@ rules:
     units: mm
     applies: whenever possible; make it slightly larger than the tool
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-micro-hubs
@@ -4762,6 +5159,7 @@ rules:
       feasible; most shops work down to 2.5 mm. The same page says holes are feasible above 1 mm. The table prints
       "0.05 mm (0.005 inches)", which disagree: 0.005 in is 0.127 mm, 2.5 times the mm value. The mm value is kept
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     as_printed: 0.005 in
     status: read
     verified: 2026-10-31
@@ -4774,6 +5172,7 @@ rules:
     units: mm
     applies: 0, 0.5 or 1 mm (flat or bull-nose end mills); others with ball end mills
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cavity-depth-hubs
@@ -4785,6 +5184,7 @@ rules:
     units: mm
     applies: beyond that, vary the depth
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cavity-depth-xometry
@@ -4796,6 +5196,7 @@ rules:
     units: mm
     applies: the guide says 3 to 5 times the width; 3 is the conservative end
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cavity-depth-dfma
@@ -4807,6 +5208,7 @@ rules:
     units: mm
     applies: "under 4:1"
     source: dfma-dfm-checklist
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cavity-depth-tool-hubs
@@ -4818,6 +5220,7 @@ rules:
     units: mm
     applies: D is the tool diameter; 4 × D and more costs extra
     source: hubs-cnc-cost-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-reach-plastic-fictiv
@@ -4830,6 +5233,7 @@ rules:
     units: mm
     applies: plastics; D is the end-mill diameter
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-reach-aluminium-fictiv
@@ -4842,6 +5246,7 @@ rules:
     units: mm
     applies: aluminium
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-reach-steel-fictiv
@@ -4854,6 +5259,7 @@ rules:
     units: mm
     applies: steel
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-reach-deep-hubs
@@ -4866,6 +5272,7 @@ rules:
     units: mm
     applies: D is the tool diameter
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-reach-max-hubs
@@ -4878,6 +5285,7 @@ rules:
     units: mm
     applies: for example 350 mm with a 1 in end mill
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cutting-length-hubs
@@ -4889,6 +5297,7 @@ rules:
     units: mm
     applies: Protolabs Network
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-cutting-length-harvey
@@ -4899,6 +5308,7 @@ rules:
     units: mm
     applies: standard flute; the long-flute line is at least 5 × D
     source: harvey-tool-long-reach
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-depth-max-protolabs
@@ -4909,6 +5319,7 @@ rules:
     units: mm
     applies: Protolabs
     source: protolabs-cnc-milling
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-milling], tests: []}
     as_printed: 2 in
     status: read
     verified: 2026-10-31
@@ -4922,6 +5333,7 @@ rules:
     units: mm
     applies: metals; 0.5 mm feasible case by case
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-plastic-hubs
@@ -4934,6 +5346,7 @@ rules:
     units: mm
     applies: plastics (warp and soften); 1.0 mm feasible
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-metal-xometry
@@ -4946,6 +5359,7 @@ rules:
     units: mm
     applies: metals
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-plastic-xometry
@@ -4958,6 +5372,7 @@ rules:
     units: mm
     applies: plastics
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-metal-fictiv
@@ -4970,6 +5385,7 @@ rules:
     units: mm
     applies: milled metals
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-plastic-fictiv
@@ -4982,6 +5398,7 @@ rules:
     units: mm
     applies: milled plastics
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-wall-nominal-protolabs
@@ -4994,6 +5411,7 @@ rules:
     units: mm
     applies: Protolabs milling; features thicker than 0.51 mm
     source: protolabs-cnc-milling
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-milling], tests: []}
     as_printed: 0.040 in
     status: read
     verified: 2026-10-31
@@ -5005,6 +5423,7 @@ rules:
     units: mm
     applies: Protolabs turning
     source: protolabs-cnc-turning
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-turning], tests: []}
     as_printed: 0.020 in
     status: read
     verified: 2026-10-31
@@ -5016,6 +5435,7 @@ rules:
     units: mm
     applies: "width to height below 4:1"
     source: hubs-cnc-cost-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-min-hubs
@@ -5027,6 +5447,7 @@ rules:
     units: mm
     applies: Protolabs Network
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tool-min-xometry
@@ -5038,6 +5459,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-diameter-min-turned-protolabs
@@ -5048,6 +5470,7 @@ rules:
     units: mm
     applies: conical points steeper than 30°
     source: protolabs-cnc-turning
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-turning], tests: []}
     as_printed: 0.030 in
     status: read
     verified: 2026-10-31
@@ -5059,6 +5482,7 @@ rules:
     units: mm
     applies: feasible; standard drill sizes recommended
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-depth-hubs
@@ -5070,6 +5494,7 @@ rules:
     units: mm
     applies: recommended; 10 × D typical, 40 × D feasible with special drills
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-depth-xometry
@@ -5081,6 +5506,7 @@ rules:
     units: mm
     applies: up to 10 × D at extra cost
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-depth-fictiv
@@ -5092,6 +5518,7 @@ rules:
     units: mm
     applies: D is the nearest drill diameter
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-blind-extra-fictiv
@@ -5102,6 +5529,7 @@ rules:
     units: mm
     applies: Fictiv
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-hole-min-turned-protolabs
@@ -5112,6 +5540,7 @@ rules:
     units: mm
     applies: radial holes 2 mm (1 mm in aluminium and brass)
     source: protolabs-cnc-turning
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-turning], tests: []}
     as_printed: 0.04 in
     status: read
     verified: 2026-10-31
@@ -5125,6 +5554,7 @@ rules:
     units: mm
     applies: 3 × D is recommended; more adds little
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-thread-length-xometry
@@ -5136,6 +5566,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-thread-engagement-fictiv
@@ -5148,6 +5579,7 @@ rules:
     units: mm
     applies: a tap deeper than 3 × D counts as deep and should be avoided
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-thread-runout-hubs
@@ -5159,6 +5591,7 @@ rules:
     units: mm
     applies: threads cut with taps (below M6); larger threads cut with a threading tool need none
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-thread-runout-xometry
@@ -5170,6 +5603,7 @@ rules:
     units: mm
     applies: Xometry
     source: xometry-cnc-10-tips
+    confidence: {level: low, estimate: 0.4, sources: [xometry-cnc-10-tips], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-thread-size-hubs
@@ -5180,6 +5614,7 @@ rules:
     units: mm
     applies: M6 or larger; M1 possible; taps reach M2
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     as_printed: M6
     status: read
     verified: 2026-10-31
@@ -5192,6 +5627,7 @@ rules:
     units: mm
     applies: "Protolabs' automated factory; UNC and UNF #2 to 1/2 in; do not model internal threads"
     source: protolabs-cnc-milling
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-milling], tests: []}
     as_printed: M2–M12
     status: read
     verified: 2026-10-31
@@ -5203,6 +5639,7 @@ rules:
     units: mm
     applies: depth is the undercut's depth; T-slot undercuts 3–40 mm wide
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tolerance-hubs
@@ -5214,6 +5651,7 @@ rules:
     units: mm
     applies: typical; ±0.02 mm feasible
     source: hubs-cnc-design
+    confidence: {level: low, estimate: 0.4, sources: [hubs-cnc-design], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tolerance-cost-hubs
@@ -5225,6 +5663,7 @@ rules:
     units: mm
     applies: or better
     source: hubs-cnc-cost-tips
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     status: read
     verified: 2026-10-31
   - id: cnc-tolerance-protolabs
@@ -5236,6 +5675,7 @@ rules:
     units: mm
     applies: Protolabs' automated milling, otherwise ISO 2768-1 medium or fine by material
     source: protolabs-cnc-milling
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-milling], tests: []}
     as_printed: ±0.005 in
     status: read
     verified: 2026-10-31
@@ -5247,6 +5687,7 @@ rules:
     units: mm
     applies: Fictiv
     source: fictiv-cnc-design-guide
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     as_printed: 0.002 in
     status: read
     verified: 2026-10-31
@@ -5258,6 +5699,7 @@ rules:
     units: mm
     applies: plastics and soft metals; hard metals wider
     source: protolabs-cnc-milling
+    confidence: {level: low, estimate: 0.4, sources: [protolabs-cnc-milling], tests: []}
     as_printed: 0.018 in
     status: read
     verified: 2026-10-31
@@ -5275,6 +5717,8 @@ rules:
     units: mm
     applies: PEM MSO4 M2 metric row, length codes 2 and 3; CE guide printed p.12
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5292,6 +5736,8 @@ rules:
     units: mm
     applies: PEM MSO4 M2 metric row, length codes 2 and 3; CE guide printed p.12
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5307,6 +5753,8 @@ rules:
     units: mm
     applies: PEM MSO4 M2 metric row, length codes 2 and 3; CE guide printed p.12
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5324,6 +5772,8 @@ rules:
     units: mm
     applies: PEM MSOFS M2 metric row, length codes 2 and 3; CE guide printed p.19
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5342,6 +5792,8 @@ rules:
     units: mm
     applies: PEM MSOFS M2 metric row, length codes 2 and 3; CE guide printed p.19
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5358,6 +5810,8 @@ rules:
     units: mm
     applies: PEM MSOFS M2 metric row, length codes 2 and 3; CE guide printed p.19
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_pem_micro_standoff_worked_shield_screen_and_tolerance_controls]}
     status: read
     verified: 2026-11-11
     when: Exact listed standard family and metric thread; geometry screening only
@@ -5382,6 +5836,8 @@ rules:
     units: mm
     applies: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_msia_msib_m2_300_source_bound_interval_screen]}
     status: read
     verified: '2026-11-11'
     when: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
@@ -5401,6 +5857,8 @@ rules:
     units: mm
     applies: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_msia_msib_m2_300_source_bound_interval_screen]}
     status: read
     verified: '2026-11-11'
     when: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
@@ -5420,6 +5878,8 @@ rules:
     units: mm
     applies: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_msia_msib_m2_300_source_bound_interval_screen]}
     status: read
     verified: '2026-11-11'
     when: MSIA/MSIB M2x0.4 length300; ABS/PC geometry only (CE p.18); post-mould screening, not process qualification
@@ -5438,6 +5898,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5458,6 +5920,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5476,6 +5940,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5492,6 +5958,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5510,6 +5978,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5526,6 +5996,7 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: low, estimate: 0.4, sources: [pem-consumer-electronics-design-guide-2021], tests: []}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5542,6 +6013,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5558,6 +6031,8 @@ rules:
     units: mm
     applies: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
     source: pem-consumer-electronics-design-guide-2021
+    confidence: {level: medium, estimate: 0.7, sources: [pem-consumer-electronics-design-guide-2021],
+                 tests: [tests/manufacturing/test_cards.py::test_tacksert_150_actual_length_and_entire_top_stack_govern_blind_hole]}
     status: read
     verified: '2026-11-11'
     when: TKA/TK4-10-150; machined mounting holes in solid plastic/metal-casting candidate (CE p.15)
@@ -5574,6 +6049,7 @@ rules:
     units: mm
     applies: Aluminium only; Type II planning estimate only; finisher agrees allowance; OMW pp.2–3
     source: omw-corp-understanding-and-specifying-anodizing
+    confidence: {level: low, estimate: 0.4, sources: [omw-corp-understanding-and-specifying-anodizing], tests: []}
     status: read
     verified: '2026-11-11'
     when: Aluminium only; Type II planning estimate only; finisher agrees allowance; OMW pp.2–3
@@ -5593,6 +6069,7 @@ rules:
     units: mm
     applies: Aluminium only; Type III planning estimate only; finisher agrees allowance; OMW pp.2–3
     source: omw-corp-understanding-and-specifying-anodizing
+    confidence: {level: low, estimate: 0.4, sources: [omw-corp-understanding-and-specifying-anodizing], tests: []}
     status: read
     verified: '2026-11-11'
     when: Aluminium only; Type III planning estimate only; finisher agrees allowance; OMW pp.2–3
@@ -5617,6 +6094,7 @@ rules:
     applies: 'Only General Bearing6203 worked case: solid steel shaft/steel housing, inner rotating, light load .00929C, stationary
       outer, non-split housing'
     source: skf-shaft-and-housing-fits-skf-catalog-excerpt
+    confidence: {level: low, estimate: 0.4, sources: [skf-shaft-and-housing-fits-skf-catalog-excerpt], tests: []}
     status: read
     verified: '2026-11-11'
     when: Exact 17/40 mm light-load source example (printed pp.32–34); steel only
@@ -5638,6 +6116,7 @@ rules:
     applies: 'Only General Bearing6203 worked case: solid steel shaft/steel housing, inner rotating, light load .00929C, stationary
       outer, non-split housing'
     source: skf-shaft-and-housing-fits-skf-catalog-excerpt
+    confidence: {level: low, estimate: 0.4, sources: [skf-shaft-and-housing-fits-skf-catalog-excerpt], tests: []}
     status: read
     verified: '2026-11-11'
     when: Exact 17/40 mm light-load source example (printed pp.32–34); steel only
@@ -5775,6 +6254,7 @@ shop_tables:
   - id: sendcutsend-5052-and-mild-steel
     shop: sendcutsend
     source: sendcutsend-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     verified: 2026-10-31
     columns: [sku, material, T, R, K, min_flange_after_bend, relief_depth]
     units: {T: mm, R: mm, K: ratio, min_flange_after_bend: mm, relief_depth: mm}
@@ -5803,6 +6283,7 @@ shop_tables:
   - id: sendcutsend-stainless-and-galvanised
     shop: sendcutsend
     source: sendcutsend-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     verified: 2026-11-01
     columns: [sku, material, T, R, K, min_flange_after_bend, relief_depth]
     units: {T: mm, R: mm, K: ratio, min_flange_after_bend: mm, relief_depth: mm}
@@ -5842,6 +6323,7 @@ shop_tables:
   - id: sendcutsend-cut-and-hardware-limits
     shop: sendcutsend
     source: sendcutsend-specs
+    confidence: {level: unknown, estimate: null, sources: [], tests: []}
     verified: 2026-11-01
     columns: [sku, material, T, T_tol_plus, T_tol_minus, min_hole, min_bridge, min_hole_to_edge, hw_cl_edge, hw_cl_bend, hw_cl_same, hb_min, hb_max, smallest_pem, largest_pem, services]
     units: {T: mm, T_tol_plus: mm, T_tol_minus: mm, min_hole: mm, min_bridge: mm, min_hole_to_edge: mm, hw_cl_edge: mm, hw_cl_bend: mm, hw_cl_same: mm, hb_min: hb, hb_max: hb}

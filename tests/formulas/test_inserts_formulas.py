@@ -6,6 +6,7 @@ import math
 import pytest
 
 from cadagent import formulas as fx
+from cadagent.manufacturing import process as pp
 
 MM = 1e-3
 
@@ -335,6 +336,9 @@ def test_facet_diameter_reproduces_nophead_s_faceting_error():
     # "You need 10 vertices to reduce the error to 5% and 22 for 1%"
     assert 1 - fx.facet_diameter(1.0, 10) == pytest.approx(0.0489, abs=1e-4)          # about 5 %
     assert 1 - fx.facet_diameter(1.0, 22) == pytest.approx(0.0102, abs=1e-4)          # about 1 %
+    rule = pp.profile("fdm").verified_rule("fdm-hole-facets-nophead")                 # the stored expression, too
+    for facets, error in ((10, 0.0489), (22, 0.0102)):
+        assert 1 - 4.0 / rule.limit(D=4.0, facets=facets).value == pytest.approx(error, abs=1e-4)
     assert fx.facet_diameter(4.2 * MM, 4) == pytest.approx(4.2 * MM * math.sqrt(0.5), rel=1e-12)   # a square's flats
     for bad in [(4 * MM, 2), (4 * MM, 3.0), (4 * MM, True), (0.0, 12)]:
         with pytest.raises(ValueError):
@@ -361,6 +365,9 @@ def test_planted_defect_polyhole_rounds_halves_up_as_openscad_does():
 def test_arc_path_radius_reproduces_the_wiki_s_table():
     for R, r in ARC_TABLE_T05:
         assert fx.arc_path_radius(R * MM, 0.5 * MM) / MM == pytest.approx(r, abs=0.005), R
+        # the stored rule gives the diameter to draw: the table's path, less half a track on each side
+        drawn = pp.profile("fdm").verified_rule("fdm-hole-arc-floor-reprap").limit(D=2 * R, track=0.5).min
+        assert drawn == pytest.approx(2 * r - 0.5, abs=0.01), R
 
 
 def test_planted_defect_the_straight_wall_offset_misses_the_table():

@@ -10,6 +10,7 @@ from pathlib import Path
 import pytest
 
 from cadagent import formulas as fx
+from cadagent.manufacturing import process as pp
 from cadagent.mechanical import inserts as I
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -852,6 +853,12 @@ def test_printed_hole_with_no_inputs_is_cnc_kitchen_s_4_2_mm():
     assert h["target_mm"] == pytest.approx(3.95) and h["undersize_mm"] == 0.25
     assert h["undersize_published_mm"] == [0.1, 0.25]                       # 2019 and 2026: the range is kept
     assert I.hole_design(I.insert(M3))["diameter_mm"] == 4.2 and "printed" not in I.hole_design(I.insert(M3))
+    # the page confirms the maker's 4.0 mm nominal hole for this M3 insert; 4.2 mm in CAD is that plus the offset
+    profile = pp.profile("fdm")
+    nominal = profile.verified_rule("fdm-insert-hole-m3-nominal-cnckitchen").limit().value
+    offset = profile.verified_rule("fdm-insert-hole-cad-offset-cnckitchen").limit()
+    assert nominal == 4.0 == I.insert(M3).hole_mm
+    assert [nominal + offset.min, nominal + offset.max] == pytest.approx(h["cad_band_mm"])
 
 
 def test_a_coupon_s_undersize_governs():

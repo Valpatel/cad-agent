@@ -177,7 +177,7 @@ sources:
   authors: []
   org: mangdangroboticsclub
   year: null
-  url: https://github.com/mangdangroboticsclub/mini_pupper
+  url: https://github.com/mangdangroboticsclub/minipupper
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -223,6 +223,8 @@ sources:
       from: readme
   used_for: []
   imported: 73c735388e26a184
+  mirrors:
+  - https://github.com/mangdangroboticsclub/mini_pupper
 - id: nate711-pupperv3-monorepo
   kind: project
   category: robots
@@ -947,7 +949,7 @@ sources:
   authors: []
   org: menloresearch
   year: null
-  url: https://github.com/menloresearch/asimov-1
+  url: https://github.com/asimovinc/asimov-1
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -993,6 +995,8 @@ sources:
       from: readme
   used_for: []
   imported: 700649e046a894ef
+  mirrors:
+  - https://github.com/menloresearch/asimov-1
 - id: menloresearch-asimov-v0
   kind: project
   category: robots
@@ -1000,7 +1004,7 @@ sources:
   authors: []
   org: menloresearch
   year: null
-  url: https://github.com/menloresearch/asimov-v0
+  url: https://github.com/asimovinc/asimov-v0
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1046,6 +1050,8 @@ sources:
       from: readme
   used_for: []
   imported: 54f9fe8b08e4adc4
+  mirrors:
+  - https://github.com/menloresearch/asimov-v0
 - id: hybridrobotics-berkeley-humanoid-description
   kind: project
   category: simulation-and-control
@@ -2967,7 +2973,7 @@ sources:
   authors: []
   org: Justin-Riekehof
   year: null
-  url: https://github.com/Justin-Riekehof/zeroth-01-build
+  url: https://github.com/Justin-Riekehof/Robot-Project-Pixel-DIY-Humanoid
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -3016,6 +3022,8 @@ sources:
       from: readme
   used_for: []
   imported: ea8450258fea3f7d
+  mirrors:
+  - https://github.com/Justin-Riekehof/zeroth-01-build
 - id: geez0x1-2025-cycloidal-drive-antibacklash
   kind: project
   category: simulation-and-control

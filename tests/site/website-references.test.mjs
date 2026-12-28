@@ -61,6 +61,25 @@ test('a shard record read at source is a source, and aliases of every entry reso
   assert.equal(r.aliases.has('a-guide'), false, 'an alias never shadows an id');
 });
 
+test('a record marked gone is shown without a link, in the page, the Markdown and the JSON', async () => {
+  const shard = gone => `schema: 2\nsources:\n  - {id: c-dead, title: C, url: "https://example.org/dead", areas: [fdm]${gone}}\n`;
+  const built = async gone => {
+    const m = referenceModel(await fake({ [CORE]: core, [`${DIR}g.yaml`]: shard(gone) }),
+      { domains: [{ slug: 'd', title: 'D', areas: [{ slug: 'fdm', title: 'FDM', scope: 's' }] }] });
+    const s = referenceSite(m, { ORIGIN, revision: 'x', built: 'x', feedbackBox: () => '' }), page = s.pages.find(p => p.url === '/references/fdm');
+    return { html: page.body, md: page.markdown, records: JSON.parse(s.files.find(([f]) => f.endsWith('/records.json'))[1]).records };
+  };
+  const live = await built(''), dead = await built(', gone: "2026-01-02: HTTP 404"');
+  assert.match(live.html, /href="https:\/\/example\.org\/dead"/, 'the control: an unmarked record is linked');
+  assert.match(live.md, /\(https:\/\/example\.org\/dead\)/);
+  assert.doesNotMatch(dead.html, /href="https:\/\/example\.org\/dead"/);
+  assert.match(dead.html, /Link gone:<\/b> 2026-01-02: HTTP 404/);
+  assert.doesNotMatch(dead.md, /example\.org\/dead/);
+  assert.match(dead.md, /link gone \(2026-01-02: HTTP 404\)/);
+  const r = dead.records.find(x => x.id === 'c-dead');
+  assert.deepEqual([r.url, r.gone], [null, '2026-01-02: HTTP 404']);
+});
+
 test('the loader refuses an extension of nothing and a second record with one id', async () => {
   await assert.rejects(fake({ [CORE]: core, [`${DIR}g.yaml`]: 'sources:\n  - {id: b-later, extends: true}\n' }), /extends no read source/);
   await assert.rejects(fake({ [CORE]: core, [`${DIR}g.yaml`]: 'sources:\n  - {id: a-guide, title: Again}\n' }), /also in docs\/research\/references\.yaml/);

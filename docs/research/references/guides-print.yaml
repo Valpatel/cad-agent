@@ -677,6 +677,7 @@ sources:
   org: Bambu Lab
   year: null
   url: https://wiki.bambulab.com/knowledge-sharing/pa-cf-printing-tips
+  gone: '2026-12-21: HTTP 404; no live copy found.'
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -1069,13 +1070,18 @@ sources:
   verified: '2026-11-04: opened the page (2017-04-17); read it whole: installation with a soldering iron at the printing temperature
     and the design tips.'
   claims:
-  - text: Set the wall round the insert to a whole multiple of the extrusion width so it prints as solid perimeters; two or
-      more perimeters
+  - text: Set the wall round the insert to a whole multiple of the extrusion width so it prints as solid perimeters
     status: encoded
-    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as fdm-insert-wall-perimeters-lulzbot,
-      boss_design''s solid outside and check_joint''s boss perimeters row'
+    evidence: '2026-11-04: read on the page. Prusa''s modelling guide agrees walls come in whole perimeters. Encoded as boss_design''s
+      solid outside'
     corroborated_by:
     - prusa-modeling-for-3dp
+  - text: Two or more perimeters round the insert
+    status: encoded
+    evidence: '2026-11-04: read on the page. Encoded as fdm-insert-wall-perimeters-lulzbot and check_joint''s boss perimeters
+      row. Prusa''s guide states no minimum (read 2026-12-22)'
+    rules:
+    - fdm-insert-wall-perimeters-lulzbot
   - text: A chamfered edge on the hole leaves room for the melt
     status: conflicting
     evidence: '2026-11-04: read on the page. CNC Kitchen asks no chamfer'
@@ -1611,6 +1617,9 @@ sources:
     evidence: '2026-11-04: read on the page. CNC Kitchen''s 2019 test measured 0.1 mm on an Original Prusa in Prusament. printed_hole
       keeps both as the published range, takes 0.25 mm (the measurement behind its pull-out tests) and lets a coupon govern;
       E-Z LOK also says hole sizes vary with material and tools'
+    rules:
+    - fdm-hole-undersize-cnckitchen
+    - fdm-insert-hole-cad-offset-cnckitchen
   summary: Tensile-tester pull-out tests of heat-set inserts at several hole diameters; compares printed to drilled holes.
   rules:
   - fdm-hole-undersize-cnckitchen
@@ -1653,12 +1662,18 @@ sources:
     estimate: 0.7
     sources: 2
   claims:
-  - text: A blind hole about 1 mm deeper than the insert is long; through holes no longer than the insert; straight, not tapered
+  - text: A blind hole about 1 mm deeper than the insert is long
     status: encoded
     evidence: '2026-11-04: read on the page. ruthex''s size table (L + 1 mm min.) agrees; SPIROL asks L + 2 pitches. hole_design
       takes the deepest (rule fdm-insert-blind-depth-cnckitchen)'
     corroborated_by:
     - ruthex
+    rules:
+    - fdm-insert-blind-depth-cnckitchen
+  - text: Through holes need be no longer than the insert; holes straight, not tapered
+    status: encoded
+    evidence: '2026-11-04: read on the page. ruthex draws a straight hole too, but gives L + 1 mm min. for blind and through
+      holes alike'
   - text: Normally no chamfer at the hole's edge
     status: conflicting
     evidence: '2026-11-04: read on the page. EPFL''s wiki asks a 0.3-0.5 mm chamfer, LulzBot a chamfered edge for the melt
@@ -1668,6 +1683,8 @@ sources:
     status: conflicting
     evidence: '2026-11-04: read on the page. EPFL and LulzBot set the iron to the printing temperature itself (EPFL: 230 degC
       for PETG)'
+    rules:
+    - fdm-insert-iron-temp-cnckitchen
   summary: 'Practical heat-set insert advice for printed parts: blind hole depth and chamfer.'
   rules:
   - fdm-insert-blind-depth-cnckitchen
@@ -1718,6 +1735,8 @@ sources:
     status: conflicting
     evidence: '2026-11-04: read on the page. CNC Kitchen''s 2026 test measured 0.25 mm on another printer and PLA: printed_hole
       keeps 0.1-0.25 mm as the range (rule fdm-hole-undersize-cnckitchen-2019)'
+    rules:
+    - fdm-hole-undersize-cnckitchen-2019
   summary: Pull-out and torque-out tests of M3 heat-set inserts in printed holes of several diameters; knurl pattern and hole
     size drive results.
   rules:

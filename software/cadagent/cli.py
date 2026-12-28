@@ -21,7 +21,7 @@ from cadagent.project import CadConfigError, CadProject, SourceDateEpochError, S
 SUBCOMMANDS = ("build", "export-3mf", "holes", "check", "report", "package", "serve", "site", "view", "slice", "prusa-view", "webkit", "pcb-check", "all",
                "mcmaster", "catalogue", "compare", "optimise", "dossier", "gates", "review-packet",
                "review-section", "agents", "update", "motion-trace", "release", "snapfit", "inserts", "bearings",
-               "overhangs", "library", "init", "rules", "choose", "bambu-status")
+               "overhangs", "library", "init", "rules", "choose", "pitfalls", "bambu-status")
 LOG_TAIL_LINES = 20
 # Usage reporting off. Explicit network operations, such as owned-printer observations, are separate from usage
 # reporting. `run_step` sets these in the environment of every project step it runs (and so of
@@ -530,6 +530,9 @@ def _packet_summary(manifest: Dict[str, Any], listed: bool) -> None:
          + (f"; stale verdicts: {', '.join(stale)}" if stale else "")
          + (f"; no verdict: {', '.join(m['missing_gates'])}" if m.get("missing_gates") else "")
          + " · renders are for diagnosis, not proof")
+    seen = manifest["pitfalls"]
+    _say(f"  common pitfalls: a gate here measured {len(seen['measured'])}, {len(seen['not_measured'])} not measured "
+         "(pitfalls in the manifest)")
 
 
 def cmd_gates(project: CadProject, args: argparse.Namespace) -> int:
@@ -1215,6 +1218,15 @@ def cmd_choose(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_pitfalls(args: argparse.Namespace) -> int:
+    """Print the pitfall catalogue's coverage (cadagent.review.pitfalls): what a check catches, what it catches in part,
+    what only a review catches, and the checks with no seeded-defect test."""
+    from cadagent.review import pitfalls
+    cat = pitfalls.load()
+    print(json.dumps(pitfalls.report(cat), indent=1, ensure_ascii=False) if args.json else pitfalls.text(cat))
+    return 0
+
+
 def _read_spec(path: str) -> Any:
     text = Path(path).read_text()
     if str(path).endswith((".yaml", ".yml")):
@@ -1248,9 +1260,13 @@ def cmd_bearings(args: argparse.Namespace) -> int:
 
 def cmd_motion_trace(args: argparse.Namespace) -> int:
     """Check captured rendered landmarks, or print the required capture poses; no project config needed."""
-    from cadagent.mechanical.motion_trace import required_poses, validate_motion_trace
+    from cadagent.mechanical.motion_trace import required_poses, validate_motion_trace, verify_contract_digest
     import json
     contract = json.loads(args.contract.read_text())
+    if args.expect_contract_sha256 is not None:
+        if len(args.expect_contract_sha256) != 1:
+            raise ValueError("supply --expect-contract-sha256 exactly once")
+        verify_contract_digest(contract, args.expect_contract_sha256[0])
     if args.poses_only:
         result = required_poses(contract)
         code = 0
@@ -1408,6 +1424,13 @@ def dispatch(args: argparse.Namespace) -> int:
         except (CardError, ProfileDataError, OSError) as exc:
             _err(f"{sub}: {exc}")
             return 2
+    if sub == "pitfalls":                                  # reads the kit's own catalogue only: no project needed
+        from cadagent.review.pitfalls import PitfallError
+        try:
+            return cmd_pitfalls(args)
+        except PitfallError as exc:
+            _err(f"pitfalls: {exc}")
+            return 2
     if sub == "library":                                   # works on files only: no project needed
         try:
             return cmd_library(args)
@@ -1551,6 +1574,8 @@ def build_parser() -> argparse.ArgumentParser:
     mt_p = sub.add_parser("motion-trace", help="Validate rendered joint pivots against independent CAD landmarks")
     mt_p.add_argument("contract", type=Path, help="Independent joint/component reference JSON")
     mt_p.add_argument("trace", type=Path, nargs="?", help="Actual renderer capture JSON")
+    mt_p.add_argument("--expect-contract-sha256", metavar="HEX", action="append",
+                      help="Require the selected report's contract_sha256 before emitting poses or checking a trace")
     mt_p.add_argument("--poses-only", action="store_true", help="Emit required capture angles instead of validating")
     mt_p.add_argument("--output", type=Path, help="Write JSON to a file (default: stdout)")
     mt_p.add_argument("--tolerance-mm", type=float, default=.01, help="Landmark error limit in mm (default: 0.01)")
@@ -1582,6 +1607,9 @@ def build_parser() -> argparse.ArgumentParser:
     ch_p.add_argument("--cycles", type=int, help="times the joint is assembled over its life (1: once)")
     ch_p.add_argument("--qty", type=int, help="parts made")
     ch_p.add_argument("--json", action="store_true", help="print the decision as JSON")
+    pf_p = sub.add_parser("pitfalls", help="List the common CAD pitfalls by coverage: caught by a check, caught in part, "
+                                           "review only, and the checks with no seeded-defect test")
+    pf_p.add_argument("--json", action="store_true", help="print the coverage as JSON")
     be_p = sub.add_parser("bearings", help="Check rolling bearings declared in a YAML/JSON file: life, static safety, "
                                            "axial load and speed, turning or oscillating (docs/mechanical/bearings.md)")
     be_p.add_argument("spec", help="file with a 'bearings' list")

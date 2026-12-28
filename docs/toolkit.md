@@ -648,6 +648,7 @@ after that every step runs, and the exit code says whether anything failed.*
 | `cad-agent review-section SECTION [--bundle-dir DIR] [--since REV]` | writes the reviewer's prompt bundle into `exports/review-bundle/<section>/` (`cad-agent.review-bundle/1`): the section YAML, the gate verdicts for its parts, the packet manifest and images, the checklist, the diff since the last sign-off and a record template ([dossier.md](practice/dossier.md#the-reviewer-pass)) | 1 while a sign-off would be refused (stale packet, section below `gated`, open decision, unknown builder); 2 on an unknown section or with no build |
 | `cad-agent review-section SECTION --submit RECORD` / `--check RECORD` | checks a filled-in reviewer record against the current build (hashes current, the reviewer, `CAD_AGENT_ACTOR`, is not the section's builder or author, every question, decision and requirement answered; for a sign-off: packet current, no open decision) and writes `dossier/reviews/<section>-<date>.json` (`--check` writes nothing) | 1 when the record is refused |
 | `cad-agent gates [--only G ...] [--skip G ...] [--jobs N] [--no-cache] [--build] [--dry-run]` | runs every integrity gate that applies to the dossier geometry, each in its own process, then the dossier lint; writes `exports/gates/<gate>.json` and `.md`, bound to their inputs (config `cad: gates:`, [gates.md](practice/gates.md#running-the-gates-cad-agent-gates)) | 1 if a gate (or its build) fails; 2 without a `dossier:`/`gates:` key, on a bad config, or with no geometry record and no build |
+| `cad-agent pitfalls [--json]` | lists the [common CAD mistakes](practice/common-issues.md) by coverage: caught by a check, caught in part, or found by review only; then what runs each check, and the checks with no test that plants the defect. It says what the toolkit can check, not what ran on a project; needs no project | 2 if the catalogue cannot be read |
 | `cad-agent all` | build, export-3mf, holes, gates and the dossier lint (when `cad: dossier:` or `cad: gates:` is set), check + report, package | 1 if anything failed |
 | `cad-agent catalogue [--json] [--errors-only]` | checks the part catalogue and every design against it (config `cad: explore:`, [explore.md](explore.md)) | 1 on an error |
 | `cad-agent compare [DESIGN ...] [--swaps] [--workers N] [--json] [--open]` | evaluates the designs with the project's evaluator, ranks them (Pareto fronts over the objectives) and writes `comparison.json`, `compare.html` and site design cards; `--swaps` tries every one-part swap | 1 if a design could not be evaluated |
@@ -1241,7 +1242,17 @@ change to any of them needs a `**Projects must change**` fragment in [`docs/chan
 Stresses are element corner peaks, never averaged. The P2 strain is linear in a tetrahedron, so its extremes sit at the
 corners; the safety factor, the hot spots and the per-vertex colours all use the highest corner stress there. The
 volume-weighted average is exported too and shown as "smoothed". Where it falls well below the peak (a hot spot says
-so), the mesh is coarse for that gradient. `overstressed_share(load_factor)` is the share of the volume in elements
+so), the mesh is coarse for that gradient.
+
+An element can touch the surface with only a corner or an edge, and the mesher decides which do. The pictures, the
+animation and the viewer then show its stress on the surface triangles round that corner, so a peak on the surface shows
+on any mesh. The cost is a picture that reads slightly hotter: on a beam, a filleted step, a plate with a hole and a
+stub, meshed at 3 to 5 mm with Gmsh 4.15.2 and 5.0.0, 29 to 67 % of the triangles rose, by a median of 0.3 to 4.7 %. A
+mesh too coarse for a small fillet rises more. A single triangle can rise far more, and the black region at 1.25 times first failure grew by up to 3.2 % of the surface.
+A peak inside the material, or beside a clamp or load patch, may have no checked triangle or vertex to show it. The
+viewer, the default picture title and the animation then say what reads low: use the design stress and the hot spots.
+
+`overstressed_share(load_factor)` is the share of the volume in elements
 whose peak is past the strength. It counts whole elements, so it is an upper bound on the overstressed volume.
 `animate()` and the viewer both report it.
 
@@ -1336,7 +1347,7 @@ Showing how it fails, for the report:
   regions past the strength turn black, and every frame gives the overstressed volume share (an upper bound).
 - `export_viewer(json)`: data for the interactive viewer in the web kit (`fea-viewer.js`, `fea.html`). The boundary
   surface only (a few MB at most at ~100k tets), with per-vertex displacement, peak and smoothed von Mises stress,
-  each triangle's element peak, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
+  each triangle's peak stress, held/loaded/support flags, the loads, the overstressed volume as an exact step curve
   over the load factor, and up to eight **hot spots**: the highest stresses away from the supports, at least 4 mesh
   sizes apart. Each has the load factor at which it reaches the strength, a plain hint from the CAD faces it lies on
   ("edge of a Ø5.5 hole", "R4 inside fillet", "flat face, 1.9 mm from an R4 inside fillet", "sharp inside corner"),
@@ -1998,4 +2009,5 @@ Limits:
 - A block from one side that covers half the hole or more over its full depth leaves too little wall to count as a
   hole; it reads as a slot end. Look at blocked holes in a section view.
 - Concentric openings under 30 mm that are not holes fail: a small fan guard's rings, or a recess around a post. List
-  them as exceptions. [common-issues.md](practice/common-issues.md) lists this check with the other recurring review findings.
+  them as exceptions. [common-issues.md](practice/common-issues.md#try-it-a-rib-beside-a-screw-hole) shows this check on a part you can
+  change, and lists it with the other recurring review findings.

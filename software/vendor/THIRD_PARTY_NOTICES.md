@@ -26,7 +26,7 @@ flowchart TD
 | kicad-mcp-pro | MIT | https://github.com/oaslananka/kicad-mcp-pro | `f03b478f597d` | 2026-10-24 |
 | build123d-mcp | Apache-2.0 | https://github.com/pzfreo/build123d-mcp | `59b256121886` | 2026-10-24 |
 | agentcad | Apache-2.0 | https://github.com/jdilla1277/agentcad | `52af472ddade` | 2026-10-24 |
-| bd_warehouse | Apache-2.0 | https://github.com/gumyr/bd_warehouse | `e6ae6e7bae74` | 2026-10-24 |
+| bd_warehouse | Apache-2.0 | https://github.com/build123d/bd_warehouse | `e6ae6e7bae74` | 2026-10-24 |
 
 ## Showcase on the site (Gyropup)
 
@@ -103,10 +103,10 @@ described wrongly here, please [tell us](https://github.com/Valpatel/cad-agent/i
 [kicad-mcp-pro](https://github.com/oaslananka/kicad-mcp-pro) by Osman Aslan (MIT),
 [build123d-mcp](https://github.com/pzfreo/build123d-mcp) by Paul Fremantle (Apache-2.0),
 [agentcad](https://github.com/jdilla1277/agentcad) by James Dillard (Apache-2.0) and
-[bd_warehouse](https://github.com/gumyr/bd_warehouse) by Roger Maitland (Apache-2.0).
+[bd_warehouse](https://github.com/build123d/bd_warehouse) by Roger Maitland (Apache-2.0).
 
 **Libraries and programs we run on:** [CadQuery](https://github.com/CadQuery/cadquery) on
-[Open CASCADE](https://occt3d.com/open-cascade-technology/) (shapes from [build123d](https://github.com/gumyr/build123d) work too),
+[Open CASCADE](https://occt3d.com/open-cascade-technology/) (shapes from [build123d](https://github.com/build123d/build123d) work too),
 [trimesh](https://github.com/mikedh/trimesh), [manifold3d](https://github.com/elalish/manifold),
 [gmsh](https://gmsh.info/), [scikit-fem](https://github.com/kinnala/scikit-fem),
 [pyMOTO](https://github.com/aatmdelissen/pyMOTO), [PyVista](https://github.com/pyvista/pyvista) and

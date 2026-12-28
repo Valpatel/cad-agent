@@ -44,7 +44,7 @@ const STATUS_ORDER = { implemented: 0, partly: 1, missing: 2 };
 const ROLE_ORDER = ['leader', 'reference', 'lessons', 'context'];
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+export const one = s => String(s ?? '').replace(/\s+/g, ' ').trim();
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 /** Credit only recorded people/organisations; organisation metadata must not hide named authors. */
 export function creatorText(record) {
@@ -72,7 +72,7 @@ export function originalUrl(value) {
 
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);      // code-unit order: the same on every machine
-const plural = (n, word, many = word + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? word : many}`;
+export const plural = (n, word, many = word + 's') => `${n.toLocaleString('en-US')} ${n === 1 ? word : many}`;
 /** A link only to http(s): a record's url comes from outside, and a page never links a `javascript:` one. */
 const httpUrl = originalUrl;
 
@@ -118,6 +118,8 @@ export async function loadReferences({ files, read }) {
       }
     }
   }
+  // A link the record marks `gone` is never offered as a link: the dead address moves to `former_url`.
+  for (const r of records.values()) if (r.gone) { r.former_url = r.url; r.url = null; }
   // Aliases of every entry, after every id (the registry's order): an alias never shadows an id.
   for (const e of [...records.values(), ...others.values()])
     for (const a of Array.isArray(e.aliases) ? e.aliases : [])
@@ -252,6 +254,7 @@ const FIELDS = {
   evidence_class: 'its rung on the evidence ladder, lowest first: ' + LADDER.join(', '),
   confidence: '#143: {level, estimate, sources}, derived from the evidence; `unknown` when the record has no evidence block',
   licence: '{spdx, class, read, note}: `read: false` means the licence text was not read, only stated by the survey',
+  gone: 'the link is dead: the day it was checked and the answer; `url` is then null and `former_url` the dead address',
   placed: 'the docs/areas.yaml areas the record is listed in (`unplaced` when its areas match none)',
   placed_note: 'its row on the site, which [ref:<id>] in any page links to, is /references/<first placed area>#<id>',
   vocab: `every coded value is explained in ${DIR}vocab.yaml`,
@@ -259,7 +262,7 @@ const FIELDS = {
 
 /** What each entry of index.json's `records` says (the area files carry every field of a record). */
 const RECORD_FIELDS = {
-  id: 'the record id, as [ref:<id>] cites it', title: 'as the source titles itself', url: 'where it is (https), or null; a book has `isbn`',
+  id: 'the record id, as [ref:<id>] cites it', title: 'as the source titles itself', url: 'where it is (https), or null; a book has `isbn`', gone: 'when the link is dead, the day it was checked and the answer; else null',
   status: FIELDS.status, kind: 'what the source is (vocab.yaml `kind`), `source` for a read source from before schema 2',
   licence: 'licence class (vocab.yaml `licence_class`), `unrecorded` when none is set', licence_read: 'false: the class is as the survey stated it, the licence text unread',
   evidence: 'its rung on the evidence ladder',
@@ -303,7 +306,7 @@ export function referenceJson(m, { ORIGIN, revision, built, health = null }) {
   // Every record in one fetch, for an offline mirror (val-ark), one per line in id order. Its own file, so the
   // index an agent reads first stays a few KB.
   const brief = [...m.refs.records.values()].sort((a, b) => byText(a.id, b.id)).map(r => '    ' + JSON.stringify({
-    id: r.id, title: r.title ?? null, url: httpUrl(r.url), ...(r.isbn ? { isbn: String(r.isbn) } : {}), status: r.status,
+    id: r.id, title: r.title ?? null, url: httpUrl(r.url), gone: r.gone ?? null, ...(r.isbn ? { isbn: String(r.isbn) } : {}), status: r.status,
     kind: kindOf(r), licence: licenceOf(r), licence_read: isObj(r.licence) ? r.licence.read ?? null : null,
     evidence: evidenceOf(r), areas: m.placed.get(r.id), ...(H?.has(r.id) ? { health: H.get(r.id).status } : {}) }));
   files.push(['catalog/references/records.json', JSON.stringify({ schema: SCHEMA, built, revision,
@@ -413,6 +416,7 @@ function recordRow(r, m, L) {
   return `<tr id="${esc(r.id)}" data-kind="${esc(kindOf(r))}" data-evidence="${esc(ev || '')}" data-confidence="${esc(conf.level)}" data-licence="${esc(lic)}" data-process="${esc(groups.join(' '))}" data-role="${esc(role || '')}" data-text="${esc(text)}">`
     + `<td class="refs-rec">${url ? `<a class="refs-title" href="${esc(url)}">${esc(r.title)} <span class="refs-note">Read original</span></a>` : `<span class="refs-title">${esc(r.title)}</span>${r.isbn ? ` <span class="refs-who">ISBN ${esc(r.isbn)}</span>` : ''}`}`
     + `${who || r.year ? `<span class="refs-who">${esc(who)}${who && r.year ? ' · ' : ''}${r.year ? esc(r.year) : ''}</span>` : ''}`
+    + `${r.gone ? `<p class="refs-sum"><b>Link gone:</b> ${esc(one(r.gone))}</p>` : ''}`
     + `${r.summary ? `<p class="refs-sum">${esc(one(r.summary))}</p>` : ''}`
     + `${read ? `<p class="refs-sum"><b>Read:</b> ${esc(read.length > 240 ? read.slice(0, 239) + '…' : read)}</p>` : ''}`
     + claims.map(c => `<p class="refs-claim">${badge(`cl-${esc(c.status)}`, L.claim(c.status), L.claimMeans(c.status))} ${esc(one(c.text))}</p>`).join('')
@@ -438,7 +442,7 @@ function coverageCards(rows, L) {
 }
 
 /** One area's page body (the frame, feedback box and crumbs are tools/site/build-site.mjs's). */
-function areaBody(slug, m, { feedback }) {
+function areaBody(slug, m, { feedback, confidence = '' }) {
   const L = labels(m.refs.vocab), a = m.area(slug), list = m.byArea.get(slug) || [], rows = m.coverageIn.get(slug) || [];
   const read = list.filter(r => r.status === 'source').length, cat = list.length - read;
   const opts = (key, pairs, label) => `<label><span>${esc(label)}</span><select data-key="${key}"><option value="">All</option>`
@@ -470,7 +474,7 @@ function areaBody(slug, m, { feedback }) {
     + `<p class="refs-lede">${list.length ? `${plural(list.length, 'record')}: ${plural(read, 'read source')} that cad-agent's rules and checks may cite, and ${plural(cat, 'record')} catalogued from the Reference Map, not yet read.` : 'No records yet, only the coverage below.'} ${esc(one(a.scope || ''))}</p>`
     + (cat ? `<p class="refs-caveat">Catalogued records are search snippets: their numbers are the authors' claims and their licences are as the map states them, unread. Cite one only after reading the source and promoting it (<a href="https://github.com/Valpatel/cad-agent/blob/dev/docs/research/references/README.md">how</a>).</p>` : '')
     + `<p class="refs-caveat">${esc(RESOURCE_ATTRIBUTION)}</p>`
-    + '</header>' + coverageCards(rows, L) + charts + table + feedback + '</div>';
+    + '</header>' + confidence + coverageCards(rows, L) + charts + table + feedback + '</div>';
 }
 
 function indexBody(m, { feedback }) {
@@ -495,10 +499,10 @@ function indexBody(m, { feedback }) {
 
 // ----------------------------------------------------------------------------- Markdown twins and llms.txt
 
-const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
+export const mdText = s => one(s).replace(/([\\|[\]*_`<>])/g, '\\$1');
 const mdUrl = u => u.replace(/[()\s|<>]/g, c => encodeURIComponent(c));
 
-function areaMd(slug, m, ORIGIN) {
+function areaMd(slug, m, ORIGIN, confidence = '') {
   const L = labels(m.refs.vocab), a = m.area(slug), list = m.byArea.get(slug) || [], rows = m.coverageIn.get(slug) || [];
   const read = list.filter(r => r.status === 'source').length;
   const out = [`# ${a.title}: references`, '',
@@ -506,6 +510,7 @@ function areaMd(slug, m, ORIGIN) {
     RESOURCE_ATTRIBUTION, '',
     'Catalogued records are search snippets: their numbers are the authors\' claims and their licences are as the map states them, unread. Cite one only after reading it.', '',
     `The same records as JSON: ${ORIGIN}/catalog/references/${slug}.json. All areas: [references](../references.md).`, ''];
+  if (confidence) out.push(confidence);
   if (rows.length) {
     out.push('## Coverage', '', 'What cad-agent checked when the map was made; each drafted issue was never posted.', '');
     for (const row of rows) out.push(`- **${mdText(row.topic)}** (${L.coverage(row.status)}): ${mdText(row.gap || '')}${isObj(row.draft_issue) ? ` Drafted issue, never posted: "${mdText(row.draft_issue.title)}".` : ''}`);
@@ -517,7 +522,7 @@ function areaMd(slug, m, ORIGIN) {
       const url = httpUrl(r.url), conf = confidenceOf(r), lic = isObj(r.licence) ? r.licence : {};
       const who = creatorText(r);
       const cells = [
-        `${url ? `[${mdText(r.title)} — Read original](${mdUrl(url)})` : mdText(r.title)}${who ? ` · ${mdText(who)}` : ''} · \`${r.id}\``,
+        `${url ? `[${mdText(r.title)} — Read original](${mdUrl(url)})` : mdText(r.title)}${who ? ` · ${mdText(who)}` : ''} · \`${r.id}\`${r.gone ? ` · link gone (${mdText(one(r.gone))})` : ''}`,
         mdText(L.kind(kindOf(r))),
         mdText(L.evidence(evidenceOf(r))) + (isObj(r.evidence) && r.evidence.numbers === 'claimed' ? ' (authors\' claim)' : ''),
         mdText(`${conf.level}${conf.estimate == null ? '' : ' ' + conf.estimate}`),
@@ -638,16 +643,17 @@ export function expertsMarkdown(m, { ORIGIN }) {
 // ----------------------------------------------------------------------------- the site build's entry point
 
 /** What tools/site/build-site.mjs writes: the pages (bodies for its frame), their twins, the JSON files, the llms.txt
- * section and the sitemap's URLs. `feedbackBox(title, url)` is the build's feedback box. */
-export function referenceSite(m, { ORIGIN, revision, built, feedbackBox, health = null }) {
+ * section and the sitemap's URLs. `feedbackBox(title, url)` is the build's feedback box; `confidence(slug)` gives an area's
+ * tools and rules as { html, md } (site-confidence.mjs). */
+export function referenceSite(m, { ORIGIN, revision, built, feedbackBox, health = null, confidence = () => ({ html: '', md: '' }) }) {
   const pages = [{ file: 'references.html', md: 'references.md', url: '/references', title: 'References',
     description: `The reference knowledge base: ${m.refs.records.size} sources and catalogued records by area of hardware design, with their evidence, confidence and licence.`,
     body: indexBody(m, { feedback: feedbackBox('References', '/references') }), markdown: indexMd(m, ORIGIN) }];
   for (const slug of m.pages) {
-    const a = m.area(slug), url = `/references/${slug}`;
+    const a = m.area(slug), url = `/references/${slug}`, conf = confidence(slug);
     pages.push({ file: `references/${slug}.html`, md: `references/${slug}.md`, url, title: `${a.title} references`,
       description: `${(m.byArea.get(slug) || []).length} references for ${a.title.toLowerCase()}: evidence, confidence, licence and process, with a table you can filter.`,
-      body: areaBody(slug, m, { feedback: feedbackBox(`${a.title} references`, url) }), markdown: areaMd(slug, m, ORIGIN) });
+      body: areaBody(slug, m, { feedback: feedbackBox(`${a.title} references`, url), confidence: conf.html }), markdown: areaMd(slug, m, ORIGIN, conf.md) });
   }
   return { pages, files: referenceJson(m, { ORIGIN, revision, built, health }), llms: llmsSection(m, ORIGIN), urls: pages.map(p => p.url) };
 }

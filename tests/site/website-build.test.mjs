@@ -388,12 +388,14 @@ test('the fan-curve explorer is on its pages with its still, and only those page
     assert.doesNotMatch(await readFile(path.join(out, `docs/${other}.html`), 'utf8'), /fan-curve\.(css|js)/);
 });
 
-test('the torsion-snap and screw-boss explorers are on their pages with their stills, and only there load their kit files', async () => {
+test('the torsion-snap, screw-boss and hole-clearance explorers are on their pages with their stills, and only there load their kit files', async () => {
   for (const [name, tag, attrs, still, height, file] of [
     ['compliant', 'cad-torsion-snap', 'material="pla-bambu-basic" bars="2" length="15" width="4" thickness="1.2" twist="8" lever="10"',
       'compliant/torsion-snap-explorer', 280, 'torsion-snap'],
     ['screw-bosses', 'cad-printed-boss', 'material="pla-bambu-basic" size="30" outside="6" engagement="6" torque="0.3" axis="upright"',
-      'fasteners/screw-boss-explorer', 300, 'printed-boss']]) {
+      'fasteners/screw-boss-explorer', 300, 'printed-boss'],
+    ['common-issues', 'cad-hole-clearance', 'order="before" seat="countersink" screw="M4" offset="3" overlap="1.5"',
+      'fasteners/hole-clearance-explorer', 300, 'hole-clearance']]) {
     const page = await readFile(path.join(out, `docs/${name}.html`), 'utf8');
     const demo = page.match(new RegExp(`<${tag} ${attrs}>([\\s\\S]*?)</${tag}>`));
     assert.ok(demo, `no <${tag}> on /docs/${name}`);

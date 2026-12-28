@@ -22,7 +22,8 @@ flowchart TD
 | `geometry.test.mjs` | URL boundaries, mesh normalisation and model/STL validation. |
 | `theme.test.mjs` | Scoped palette configuration and malformed updates. |
 | `corpus.mjs` | Optional bounded run over an already downloaded original-file manifest. |
-| `worker-node.mjs` | Runs the actual shipped parser workers in Node for corpus and vendor checks. |
+| `worker-node.mjs` | Runs the actual shipped parser workers in Node for corpus, vendor and [STEP reader record](step-evidence.test.mjs) checks. |
+| `step-evidence.test.mjs` | The STEP worker's record of the pump manifold's input, buffers, faces and memory, with planted wrong bytes and refused memory growth. |
 
 Run `npm --prefix tools/site run test:webkit-unit` for unit tests and `npm --prefix tools/site run test:file-viewer` for real browser checks. Set `PLAYWRIGHT_BROWSER=webkit` for the second engine; CI runs both. Browser screenshots and measured JSON go to `TEST_OUTPUT` (default `/tmp/cad-agent-file-viewer`). The [workflow guide](../../../docs/practice/file-viewer.md) documents the optional corpus run; those parser results do not replace visual checks.
 

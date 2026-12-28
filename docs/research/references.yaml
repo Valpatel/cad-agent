@@ -70,11 +70,20 @@ sources:
       - software/cadagent/formulas/beams.py
       - software/cadagent/formulas/torsion.py
       - software/cadagent/mechanical/printed_joints.py
+      - docs/catalog.yaml
+    evidence:
+      class: encoded
+      numbers: some
+      tested: unknown
+      authority: primary
+    checks: [snapfit.thickness_for, snapfit.deflection_force, snapfit.mating_force, snapfit.annular_snap]
     verified: >-
       2026-10-31: opened the Bayer-branded 26-page copy at this URL (pdftotext). Read the contents page, the
       root-radius rule (not less than 0.015 in), Table 2 heading and the 60 % frequent-use note, the 70 % of
       yield strain rule for amorphous resins, and Examples I and II. No year or authors are printed. The
       Covestro-branded edition cited in snapfit.py was not opened in this pass.
+      2026-12-21: reopened the same file (same sha256) and read the worked examples again: Example I (3.28 mm, 32.5 N,
+      58.5 N), Example II (c2 2.52 mm, 2.11 mm) and the annular lamp cover (0.5 %, 748 N, 1,346 N).
     archive:
       sha256: a7021e8782cb141e5f58f1be8b66df84d83e7ce2803c8e8126ff6862f17a28b0
       kind: pdf
@@ -116,7 +125,7 @@ sources:
     authors: [Chul Lee]
     org: BASF, published on UL Prospector Knowledge Center
     year: null
-    url: https://ulprospector.ul.com/1248/snapfit-3/
+    url: https://ulprospector.ul.com/1248/pe-snapfit-3/
     access: free
     terms: cited and summarised, never copied
     areas: [snap-fits, moulding]
@@ -1272,7 +1281,7 @@ sources:
     authors: [Franz-Josef Kerl]
     org: EOS GmbH
     year: 2011
-    url: https://www.3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
+    url: https://3dimpuls.com/sites/default/files/download/design_rules_overview_ls_-_formiga_p100-v1_1.pdf
     access: free
     terms: cited and summarised, never copied
     areas: [sls]
@@ -2029,7 +2038,7 @@ sources:
     authors: []
     org: PTC Onshape
     year: null
-    url: https://cad.onshape.com/help/Content/sheetmetal.htm
+    url: https://cad.onshape.com/help/Content/PartStudio/sheet_metal_model.htm
     access: free
     terms: cited; never copied
     areas: [sheet-metal, k-factor]
@@ -2455,7 +2464,7 @@ sources:
     authors: []
     org: SPIROL International Corporation
     year: 2021
-    url: https://www.spirol.com/library/main_catalogs/cmpl_us.pdf
+    url: https://www.spirol.com/assets/files/cmpl_us.pdf
     access: free
     terms: cited and summarised, never copied
     areas: [compression-limiters]
@@ -2663,7 +2672,7 @@ sources:
     authors: []
     org: SKF Group
     year: 2018
-    url: https://www.skf.com/binaries/pub12/Images/0901d196802809de-Rolling-bearings---17000_1-EN_tcm_12-121486.pdf
+    url: https://cdn.skfmediahub.skf.com/api/public/0901d196802809de/pdf_preview_medium/0901d196802809de_pdf_preview_medium.pdf
     access: free
     terms: cited by section, table and page; the catalogue is SKF's copyright and is never copied
     areas: [bearings]
@@ -2814,7 +2823,7 @@ sources:
     authors: []
     org: DIN (sold by DIN Media)
     year: 2011
-    url: https://dinmedia.de/en/standard/din-6935/144419944
+    url: https://www.dinmedia.de/en/standard/din-6935/144419944
     access: paid
     terms: cited by number and title only
     areas: [sheet-metal, k-factor]
@@ -3193,8 +3202,9 @@ sources:
     areas: [pcb]
     used_for: [software/vendor/kicad-mcp-pro]
     verified: >-
-      2026-10-31: read the MIT licence crediting Osman Aslan (2026). On 2026-11-28, verified that four advisories
-      in #498 cover 4.4.0 at f03b478f597d. The snapshot is for source reference only. Upstream 4.22.0 declares AGPL-3.0-only.
+      2026-10-31: read the MIT licence crediting Osman Aslan (2026). On 2026-12-21, the published ranges of
+      fourteen advisories (#498) cover 4.4.0 at f03b478f597d. The snapshot is for source reference only. The first
+      release outside all of them is 4.33.1. Upstream has declared AGPL-3.0-only since at least 4.22.0.
 
   - id: build123d-mcp
     title: build123d-mcp
@@ -3229,7 +3239,7 @@ sources:
     authors: [Roger Maitland]
     org: github.com/gumyr
     year: null
-    url: https://github.com/gumyr/bd_warehouse
+    url: https://github.com/build123d/bd_warehouse
     access: free
     terms: Apache-2.0; vendored with attribution
     areas: [cad, fasteners]
@@ -4247,7 +4257,7 @@ sources:
     authors: []
     org: Protolabs
     year: 2023
-    url: https://protolabs.com/media/roognect/sheet-metal-tolerances-one-pager-2.pdf
+    url: https://www.protolabs.com/media/roognect/sheet-metal-tolerances-one-pager-2.pdf
     access: free
     terms: cited and summarised, never copied
     areas: [sheet-metal, tolerances]
@@ -4272,13 +4282,14 @@ sources:
     year: null
     url: https://github.com/shaise/FreeCAD_FastenersWB
     access: free
-    terms: cited as a reference only (GPL-2.0-or-later); its code and tables are not copied into cad-agent
+    terms: cited as a reference only (LGPL-2.1-or-later since version 0.6.00, GPL before); its code and tables are not copied into cad-agent
     areas: [fasteners, pem-hardware]
     used_for: [docs/research/manufacturing/sheet-metal-guides.md]
     verified: >-
       2026-11-01: gh api (GPL-2.0, version 0.5.67, last commit 2026-09-10). Read FsData/PEMFasteners.csv and the
       generators: metric PEM press nuts M2–M12 (shank codes 00–2), SO and BSO standoffs M3–M5 and FH studs
-      M2.5–M8, geometry only, with no hole, sheet or edge rules and no source; no rivets.
+      M2.5–M8, geometry only, with no hole, sheet or edge rules and no source; no rivets. On 2026-12-21, read the
+      current LICENSE (LGPL-2.1) and package.xml (LGPL-2.1-or-later): the licence changed in 0.6.00, 2026-11-12.
 
   - id: open-mrp-dfm
     title: open-mrp/dfm, a deterministic DFM engine for laser cutting and bending
@@ -4369,7 +4380,7 @@ sources:
     authors: []
     org: Approved Sheet Metal
     year: 2026
-    url: https://www.approvedsheetmetal.com/resources/
+    url: https://www.approvedsheetmetal.com/sheet-metal-design
     access: free
     terms: cited and summarised, never copied
     areas: [sheet-metal, pem-hardware]
@@ -4866,7 +4877,7 @@ unverified:
   - id: protocase-sheet-metal-guide
     title: Sheet Metal Design Guide (31 pages)
     org: Protocase
-    url: https://www.protocase.com/resources/sheet-metal-design.php
+    url: https://www.protocase.com/resources/sheet-metal-design/
     why: Behind a form; not opened. Read Protocase's terms of use before taking anything for a second supplier profile.
 
   - id: cherry-process-manuals

@@ -126,6 +126,11 @@ test('the kit demo element survives with its own attributes only (no handlers, s
     '<cad-torsion-snap></cad-torsion-snap>', "the torsion snap's attributes only");
   assert.equal(sanitize('<cad-printed-boss onclick="alert(1)" style="x" twist="8" bars="2"><svg onload="alert(1)"></svg></cad-printed-boss>'),
     '<cad-printed-boss></cad-printed-boss>', "the boss's attributes only");
+  const rib = '<cad-hole-clearance order="after" seat="counterbore" screw="M5" offset="2" overlap="1" theme="dark">' +
+    '<img src="img/x.svg" alt="still" width="640" height="300"></cad-hole-clearance>';
+  assert.equal(sanitize(rib).replace(/ \/>/g, '>'), rib);
+  assert.equal(sanitize('<cad-hole-clearance onclick="alert(1)" style="x" src="x"><script>alert(1)</script></cad-hole-clearance>'),
+    '<cad-hole-clearance></cad-hole-clearance>', "the hole-clearance demo's attributes only");
 });
 
 test('image sizes come from the file, so pages keep the space before images load', () => {

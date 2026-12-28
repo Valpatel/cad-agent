@@ -90,6 +90,8 @@ def plan(health: Dict[str, Any], reg: refs.Registry, accepted: List[Dict[str, An
         ref = reg.entries.get(rid)
         if ref is None or e.get("url") != ref.get("url"):
             continue                                   # gone from the registry, or its link changed since
+        if ref.get("gone"):
+            continue                                   # a person settled this link; the audit says if it answers again
         streak = e.get("streak") or {}
         status = ra.effective_status(rid, e, accepted)
         runs, since = int(streak.get("runs") or 0), str(streak.get("since") or "")

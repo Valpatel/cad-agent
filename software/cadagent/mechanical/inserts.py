@@ -247,7 +247,7 @@ SRC = {
                       "plastic compressed under 5 % of its thickness, the seating force at most 75 % of the proof "
                       "load), p. 7 (the head or washer reaches over the limiter onto the plastic) and p. 14 "
                       "(standard lengths 3, 4, 5, 6 and 8 mm, L +0/-0.15): "
-                      "https://www.spirol.com/library/main_catalogs/cmpl_us.pdf",
+                      "https://www.spirol.com/assets/files/cmpl_us.pdf",
     "spirol-cl-2026": "SPIROL International, Compression Limiters Design Guide, edition 05/26 (Canada): p. 6 (boss "
                       "about 2 x the limiter diameter) and pp. 15-16 (CL6000 aluminium and CL8000 brass, M3-M10: "
                       "bore A, body B, knurl C, head H, hole; rated for 10.9 screws, p. 3 of the 04/21 edition): "

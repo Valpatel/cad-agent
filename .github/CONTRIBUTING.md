@@ -90,8 +90,9 @@ follow `cad-work-tracking`: an issue per change, an early draft PR with `Closes 
    a file into the canonical checkout (observed 2026-11-16, in the session that filed #772).
 3. **Commit and push** small, focused changes with tests (in `tests/<domain>/`: [where files go](#where-files-go)) as you go, not in one batch at the end. Keep the package generic: anything specific to one
    product stays in that product's repository. A new docs or research page, `cad-agent` command, skill, agent or
-   `docs/lessons/` folder also gets its line in [`docs/areas.yaml`](../docs/areas.yaml), the topic tree ([docs/vision.md](../docs/vision.md)):
-   `tests/repo/test_areas.py` fails until it does. When two open PRs cross, the one that merges second adds the line, after
+   `docs/lessons/` folder also gets its line in [`docs/areas.yaml`](../docs/areas.yaml), the topic tree ([docs/vision.md](../docs/vision.md)); a command
+   also gets its `confidence` (start at `unknown`) in [`docs/catalog.yaml`](../docs/catalog.yaml):
+   `tests/repo/test_areas.py` and `tests/review/test_confidence.py` fail until they are there. When two open PRs cross, the one that merges second adds the line, after
    merging `dev` and re-running CI (`dev` does not require branches to be up to date).
 4. **Open a PR into `dev`** early, as a draft if it is unfinished (`gh pr create --draft --base dev`), with `Closes #<issue>`; fill in the template, including what projects using
    cad-agent must change. Do not edit the description afterwards: an edit re-runs `ci.yml` and `gates.yml` (both

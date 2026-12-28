@@ -9,6 +9,7 @@ export function fillCatalogueDetails(host,item){
  const paragraph=text=>{const p=doc.createElement('p');p.textContent=text;body.append(p);return p;};
  const link=(label,url)=>{const href=detailURL(url);if(!href)return;const a=doc.createElement('a');a.textContent=label;a.href=href;const p=doc.createElement('p');p.append(a);body.append(p);};
  if(item.how){const copy=doc.createElement('cad-copy'),code=doc.createElement('code');copy.setAttribute('text',item.how);copy.setAttribute('label','Copy call');code.textContent=item.how;copy.append(code);body.append(copy);}
+ const c=item.confidence;if(c){paragraph('Confidence: '+c.level+(c.estimate==null?', not assessed yet.':' ('+c.estimate+'). '+(c.basis||'')));for(const id of c.sources||[])if(/^[a-z0-9][a-z0-9-]*$/.test(id))link('Source: '+id,'/explore#reference:'+id);if(c.tests?.length)paragraph('Tests: '+c.tests.join(', '));}
  if(item.notes)paragraph(item.notes);if(item.policy)paragraph('Licence policy: '+item.policy);
  if(item.audit){paragraph('Recorded observations, '+item.audit.as_of+'; not a current safety verdict.');for(const o of item.audit.observations||[])paragraph(o.title+' — '+o.evidence+(o.accepted?' Recorded disposition: '+o.accepted:''));link('Read the dated audit report',item.audit.report);}
  if(item.stars!=null)paragraph('GitHub stars: '+String(item.stars));if(item.last_push)paragraph('Last recorded push: '+item.last_push);

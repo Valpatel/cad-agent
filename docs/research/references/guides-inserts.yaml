@@ -777,10 +777,11 @@ sources:
   kind: guide
   category: manufacturing-guides
   licence:
-    spdx: GPL-2.0-or-later
+    spdx: LGPL-2.1-or-later
     class: share-alike
-    read: false
-    note: GPL-2.0-or-later, as docs/research/references.yaml states; text not read
+    read: true
+    note: LICENSE (LGPL-2.1) and package.xml (LGPL-2.1-or-later) read 2026-12-21. LGPL since version 0.6.00 of 2026-11-12,
+      GPL before; the README licence section still says GPLv2.
   reuse:
     text: cite-only
     geometry: none

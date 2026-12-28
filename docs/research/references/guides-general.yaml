@@ -288,6 +288,7 @@ sources:
   org: SSAB
   year: null
   url: https://www.ssab.com/-/media/90c540b6d47f4c05b256929d4d1821d6.ashx
+  gone: '2026-12-21: HTTP 404; no live copy found. The Internet Archive has a copy of 2025-10-12.'
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -329,6 +330,7 @@ sources:
   org: SAE International
   year: null
   url: https://saemobilus.sae.org/content/ET2150/
+  gone: '2026-12-21: HTTP 404; no live copy found.'
   access: free
   terms: cited and summarised, never copied
   licence:
@@ -411,6 +413,8 @@ sources:
   org: NSK
   year: null
   url: https://nsk.com/kr/services/technicalreport/03fitting.html
+  gone: '2026-12-21: HTTP 404. NSK still publishes a chapter on bearing fitting practice in Technical Report E728h, record
+    nsk-e728.'
   access: free
   terms: cited and summarised, never copied
   licence:

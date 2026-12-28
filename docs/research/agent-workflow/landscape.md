@@ -78,7 +78,7 @@ Clients: **CC** = Claude Code plugin/skill, **MCP** = MCP server, **Cx** = Codex
 | [jhacksman/OpenSCAD-MCP-Server](https://github.com/jhacksman/OpenSCAD-MCP-Server) | MIT | 208 | 09-07 | MCP | OpenSCAD | FDM | No | No | Preview images | No | none | none |
 | [altendky/onshape-mcp](https://github.com/altendky/onshape-mcp) | Apache-2.0 | 20 | 10-24 | MCP | Onshape (closed SaaS) | general | No | No | (u) | (u) | none | none |
 | [faust-machines/fusion360-mcp-server](https://github.com/faust-machines/fusion360-mcp-server) | MIT | 131 | 10-06 | MCP (CC, Cu, Cx docs) | Fusion (closed) | general | No | No | (u) | (u) | none | none |
-| [ahujasid/mcp-for-blender](https://github.com/ahujasid/mcp-for-blender) | MIT | 32,261 | 10-24 | MCP, Cx plugin | Blender (mesh, not B-rep) | visual only | No | No | Yes | No | Poly Haven, Sketchfab, paid generators | none |
+| [ahujasid/mcp-for-blender](https://github.com/ahujasid/mcp-for-blender) | GPL-3.0-or-later from 2.4.0; MIT to 2.3.4 | 32,261 | 10-24 | MCP, Cx plugin | Blender (mesh, not B-rep) | visual only | No | No | Yes | No | Poly Haven, Sketchfab, paid generators | none |
 | [mixelpixx/KiCAD-MCP-Server](https://github.com/mixelpixx/KiCAD-MCP-Server) | MIT | 2,933 | 10-26 | MCP | KiCad 9+ (kicad-python + SWIG `pcbnew`) | PCB | KiCad DRC | JLCPCB parts + prices | Snapshots | No | JLCPCB, DigiKey, Freerouting | none |
 | [mixelpixx/Konnect](https://github.com/mixelpixx/Konnect) (archived again at the 2026-11-07 readback after the 2026-11-01 unarchived observation; remains rejected; [obhox/kicad-mcp](https://github.com/obhox/kicad-mcp) is a fork) | **AGPL-3.0** | 1,399 | 10-26 | KiCad plugin + MCP, CC skills | KiCad 10 IPC (Rust) | PCB | design-review audits (u) | (u) | (u) | No | Freerouting | none |
 | [oaslananka/kicad-mcp-pro](https://github.com/oaslananka/kicad-mcp-pro) (4.4.0 snapshot, reference only) | MIT at import, AGPL-3.0-only upstream | 149 | 10-25 | MCP, CC plugin skills, Cx/VS Code config | KiCad 10.0.x (kicad-cli/IPC; no SWIG) | PCB | 8 fab profiles with source URLs | Fab pricing coefficients | 3D render PNG | No | JLCPCB; Nexar/DigiKey/Mouser with keys | `evals/`, `benchmarks/` dirs |
@@ -90,13 +90,13 @@ Clients: **CC** = Claude Code plugin/skill, **MCP** = MCP server, **Cx** = Codex
 | [copperheadhq/copperhead](https://github.com/copperheadhq/copperhead) | Apache-2.0 | 627 | 10-24 | CLI, agent-install prompt | KiCad s-expr + kicad-cli | PCB | ERC/DRC | parts (u) | (u) | No | none | none |
 | [punkfab/circuit-skills](https://github.com/punkfab/circuit-skills) | **No licence** | 10 | 10-06 | CC skills, Cx plugin | kipy, build123d, ngspice | PCB + `pcb-enclosure-fit` | No | No | Blender renders | No | Freerouting | PCBWorld harness |
 
-Building blocks: [gumyr/build123d](https://github.com/gumyr/build123d) (Apache-2.0, 3,519),
+Building blocks: [build123d/build123d](https://github.com/build123d/build123d) (Apache-2.0, 3,519),
 [CadQuery](https://github.com/CadQuery/cadquery) (Apache-2.0 in LICENSE file; GitHub shows NOASSERTION, 5,990),
-[gumyr/bd_warehouse](https://github.com/gumyr/bd_warehouse) (Apache-2.0, ISO fasteners and threads),
+[build123d/bd_warehouse](https://github.com/build123d/bd_warehouse) (Apache-2.0, ISO fasteners and threads),
 [partcad/partcad](https://github.com/partcad/partcad) (Apache-2.0, 509),
 [sargo-devel/Cables](https://github.com/sargo-devel/Cables) (LGPL-3.0 FreeCAD cable-routing workbench),
 [wireviz/WireViz](https://github.com/wireviz/WireViz) (GPL-3.0, 2D harness documents).
-[rjwalters/kicad-tools](https://github.com/rjwalters/kicad-tools) (MIT) keeps a long, licence-annotated survey of KiCad and agent tools in its README.
+[2AMLogic/kicad-tools](https://github.com/2AMLogic/kicad-tools) (MIT) keeps a long, licence-annotated survey of KiCad and agent tools in its README.
 
 ## 2. Deep dive: earthtojake/text-to-cad (v0.7.26, 2026-10-20)
 
@@ -180,10 +180,11 @@ export and print-handoff engine; cad-agent's checks, simulation and calculations
 | Hygiene | CodeQL, OpenSSF Scorecard, gitleaks, SECURITY.md; one maintainer (1,029 commits), repo created 2026-05-31 | active; still maintained under MIT (Konnect, its successor, was archived 2026-10-26) | no LICENSE file | plugin.json declares no hooks |
 | Deps of note | — | pymupdf (AGPL) at runtime | fastmcp | — |
 
-**Stop using KiCad MCP Pro 4.4.0.** Four published advisories cover the MIT snapshot at `f03b478f597d`.
+**Stop using KiCad MCP Pro 4.4.0.** On 2026-12-21, the affected ranges of fourteen published advisories
+(six high, eight moderate) covered the MIT snapshot at `f03b478f597d`.
 Disable any agent configuration that starts the server. The snapshot is retained for source reference only.
-Upstream releases with fixes for all four advisories are AGPL-3.0-only. Any future integration would require
-review as an external program. [Upstream advisories](https://github.com/oaslananka/kicad-mcp-pro/security/advisories) · [Tracking issue #498](https://github.com/Valpatel/cad-agent/issues/498)
+Version 4.33.1 is the first release outside all fourteen ranges, and it is AGPL-3.0-only. Still to decide: keep the
+affected MIT snapshot as reference, or remove it. A fixed release could only run as an external program after review. [Upstream advisories](https://github.com/oaslananka/kicad-mcp-pro/security/advisories) · [Tracking issue #498](https://github.com/Valpatel/cad-agent/issues/498)
 
 Use **kicad-happy** for review and KiCad's own CLI for board exports. Use mixelpixx only if KiCad 9 is required. Treat Seeed as all-rights-reserved until it commits a LICENSE file. obhox/kicad-mcp is
 AGPL: run it only as an external program.
@@ -276,6 +277,6 @@ and CAM.
   bd_warehouse, agentcad, build123d-mcp, MAC, kicad-happy, KiStack, kicad-python, PCBWorld, CADGenBench.
 - Never copy code from: flowful-ai/cad-skill (PolyForm Noncommercial), Svetlana cad-agent (custom licence),
   circuit-skills and Seeed (no LICENSE file), or Text2CAD and CAD-Recode data (NC).
-- External programs only: CADAM (GPL-3.0); Konnect (archived) and obhox/kicad-mcp (AGPL-3.0); kicadStepUp, OrcaSlicer
+- External programs only: CADAM and MCP for Blender from 2.4.0 (GPL-3.0); Konnect (archived) and obhox/kicad-mcp (AGPL-3.0); kicadStepUp, OrcaSlicer
   and pymupdf (AGPL); FreeCAD and Cables (LGPL); WireViz and freerouting (GPL); KiCad (GPL).
 - Vendor data (SendCutSend JSON, fab capability pages) is fetched and cited at run time, not redistributed.

@@ -20,6 +20,7 @@ flowchart TD
 | [catalog-art.mjs](catalog-art.mjs) | Select catalogue covers and visual summaries. |
 | [repo-map.json](repo-map.json) | Explicit exceptional parent-ownership contracts. |
 | [site-catalog.mjs](site-catalog.mjs) | Build catalogue/index/agent metadata. |
+| [site-confidence.mjs](site-confidence.mjs) | Show the stored confidence of each tool and rule in the catalogue and on the area pages. |
 | [site-toolkit.mjs](site-toolkit.mjs) | Project owned examples into Toolkit cards; validate SCADA metadata and publish equipment/state, simulation and model-review pages. |
 | [site-explore-shell.mjs](site-explore-shell.mjs) | Shared topic placement, reading navigation and Pacific timestamp formatting. |
 | [site-discovery.mjs](site-discovery.mjs) | Derive shared search links while retaining catalogue/reference identities. |

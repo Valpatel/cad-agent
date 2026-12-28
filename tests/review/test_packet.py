@@ -385,6 +385,16 @@ def test_checklist_is_instantiated_per_view(tmp_path):
     assert "joint-bearing:I-arm" in arm
 
 
+def test_packet_lists_the_pitfalls_its_gates_did_not_measure(tmp_path):
+    found = plan(tmp_path)["pitfalls"]
+    measured, rest = ({e["id"]: e for e in found[k]} for k in ("measured", "not_measured"))
+    assert measured["contents-through-wall"]["gates"] == {"containment": "fail"}
+    assert rest["screw-length"]["why"] == "the fasteners verdict is stale"               # the fixture never bound it
+    assert rest["part-floats"]["why"] == "no connectivity verdict"
+    assert rest["thin-walls"]["why"] == "the wall verdict checks no part of this section"    # it measured the arm, in S2
+    assert "thin-walls" in {e["id"] for e in plan(tmp_path, "S2")["pitfalls"]["measured"]}
+
+
 def test_generic_checklist_is_well_formed():
     ids = [i["id"] for i in pk.CHECKLIST]
     assert len(ids) == len(set(ids))

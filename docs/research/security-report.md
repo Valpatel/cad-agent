@@ -118,7 +118,7 @@ What cad-agent depends on, vendors and links to, checked on 2026-11-07 at revisi
 
 ### Python dependencies
 
-| Extra | Direct | With transitive (deps.dev, newest releases) |
+| Extra | Direct | With transitive (deps.dev, newest allowed releases) |
 |---|---|---|
 | required | 3 | 3 |
 | cad | 6 | 44 |
@@ -131,7 +131,7 @@ What cad-agent depends on, vendors and links to, checked on 2026-11-07 at revisi
 
 66 transitive packages (at the versions deps.dev resolves) were also checked against OSV; findings on them name the direct dependency they come through.
 
-| Package | Extras | Range | Newest | Released | Licence | Lowest allowed | Advisories (newest / lowest) |
+| Package | Extras | Range | Newest allowed | Last release | Licence | Lowest allowed | Advisories (newest allowed / lowest) |
 |---|---|---|---|---|---|---|---|
 | `cadquery` | cad | >=2.8 | 2.8.0 | 2026-06-21 | Apache Public License 2.0 | 2.8.0 | 0 / 0 |
 | `gmsh` | fea | >=4.11 | 4.15.2 | 2026-03-24 | GPLv2+ | 4.11.0 | 0 / 0 |

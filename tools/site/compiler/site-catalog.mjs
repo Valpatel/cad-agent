@@ -11,6 +11,7 @@
  * adds the kind tabs, the area tree, filters, sorting and the URL state (kit/ui/gallery.js).
  */
 import { GLYPHS, DOMAIN_GLYPH, TINT, STATUS_STYLE, FAMILIES, glyphSprite, outsideCover, pageCover, toolCover, chartCover, familyFor, shortNumber, stillFrame, isAnimated } from './catalog-art.mjs';
+import { stored, tally, rulesByArea } from './site-confidence.mjs';
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -179,7 +180,7 @@ function sectionsOf(md) {
 /**
  * Build everything. ctx: { ORIGIN, REPO, revision, built, commands [{name, help}], cli (cli.py source), upstreams,
  * landscape, pages [{file, section, title, summary, body, html, updated}], areas (docs/areas.yaml), data
- * (docs/catalog.yaml), tracked (paths), read (async path → Buffer), pageURL, safeUrl, snap ({svg, css}) }.
+ * (docs/catalog.yaml), profiles (docs/research/process-profiles.yaml), tracked (paths), read (async path → Buffer), pageURL, safeUrl, snap ({svg, css}) }.
  * Returns { catalog, files: Map(path → string), body (the page's HTML), counts (schema-1 type → count) }.
  */
 /** What each file's fields mean: written into the files, so an agent can code against them (llms.txt points here). */
@@ -195,6 +196,7 @@ const CATALOG_FIELDS = {
   maturity: 'the most mature of its areas: idea, surveyed, tooling, validated or proven (index.json maturity says what each means)',
   what: 'one plain line saying what it is',
   notes: 'our assessment (outside entries), or null',
+  confidence: 'tools: how far to trust its answer inside its stated limits (#143): level (high, medium, low, or unknown: not assessed), estimate (the level\'s round number, not a measured rate; null for unknown), sources (ids of catalog/references), tests (that reproduce a source\'s example or a planted defect), and once assessed basis (why this level), assessed (the date) and measured (the record of a physical result, needed for high)',
   doc: 'tools: the page that documents the command, with its anchor (markdown is that page\'s twin)',
   cover: 'our own picture: a figure from docs/img, or one the build draws from this entry\'s data; never an outside image',
   cover_animated: 'demos and figures that move: the moving version (cover is its still frame)',
@@ -210,13 +212,14 @@ const CATALOG_FIELDS = {
 const INDEX_FIELDS = {
   count: 'entries in catalog.json', kinds: 'the page\'s tabs: tab, the kinds it holds, label, count, page',
   maturity: 'the maturity levels, lowest first, and what each means',
-  domains: 'slug, title, scope, maturity, count, json (its file), page; areas: the same per area plus priority (demo: a good demo), projects (keys of areas_source projects: real projects that used it), kinds (count per kind), issues',
+  domains: 'slug, title, scope, maturity, count, json (its file), page; areas: the same per area plus priority (demo: a good demo), projects (keys of areas_source projects: real projects that used it), kinds (count per kind), confidence (as in the area files), issues',
   buckets: 'entries outside the areas: cross-cutting (about the whole project) and unplaced (outside entries without areas yet; 0 when all are placed)',
 };
 const AREA_FIELDS = {
   level: 'domain, area or bucket', domain: 'areas: the domain it belongs to', priority: 'demo (a good demo)', projects: 'areas: keys of the projects in docs/areas.yaml (areas_source) that used it',
   issues: 'GitHub issues for work in this area', topics: 'areas: its topics, with scope, maturity and issues', areas: 'domains: its areas',
   count: 'entries here', kinds: 'count per kind',
+  confidence: 'how many tools here have each level, and how many manufacturing rules (docs/research/process-profiles.yaml) where the area has some',
   items: 'every entry placed here (a domain holds its areas\' entries): the fields of catalog.json without summary and related',
 };
 
@@ -432,6 +435,8 @@ export async function buildCatalog(ctx) {
         return flag.startsWith('-') ? flag + (meta ? ` ${meta}` : /action="store_true"/.test(m[3]) ? '' : ' …') : `<${flag}>`; });
   };
   const toolData = ctx.data.tools || {};
+  const strayTools = Object.keys(toolData).filter(n => !ctx.commands.some(c => c.name === n));
+  if (strayTools.length) throw new Error(`docs/catalog.yaml: tools ${strayTools.join(', ')}: no such cad-agent command`);
   // Each figure is a cover once on the page: the demos have theirs, then the tools, then the pages in featured order.
   // Figures listed under `dense` (a whole report page, say) are never covers: they read as a grey box at card size.
   const dense = new Set(ctx.data.dense || []);
@@ -459,6 +464,7 @@ export async function buildCatalog(ctx) {
     // Schema 1's url (the toolkit page) is kept; `doc` is the page that documents this command, `markdown` its twin.
     const it = { type: 'tool', status: 'ours', name: `cad-agent ${c.name}`, summary: c.help, url: `${ORIGIN}/docs/toolkit`, how: `cad-agent ${c.name} --help`,
       id: `tool-${c.name}`, kind: 'tool', ...where, what: oneLine(c.help), notes: null, license: 'MIT', updated: cliChanged, command: c.name,
+      confidence: stored(t.confidence, `docs/catalog.yaml: tools.${c.name}`),
       href, doc: ORIGIN + href, markdown: pageItems.has(docFile) ? `${ORIGIN}/${publicPath(docFile)}` : undefined };
     const chart = t.chart && await chartData(t.chart, `docs/catalog.yaml tools.${c.name}.chart`);
     if (chart) it.cover = generated(it.id, chartCover({ ...chart, tint: TINT[tone(it)] || TINT.unplaced, name: it.name }), true);
@@ -591,6 +597,7 @@ export async function buildCatalog(ctx) {
     // Schema-1 fields as schema 1 wrote them: a null stays null, an absent one stays absent.
     for (const k of ['summary', 'how', 'policy', 'license', 'stars', 'last_push', 'markdown', 'source']) if (it[k] !== undefined) o[k] = it[k];
     if (it.doc) o.doc = it.doc;
+    if (it.confidence) o.confidence = it.confidence;
     Object.assign(o, { id: it.id, kind: it.kind, areas: it.areas, maturity: it.maturity, what: it.what || null, notes: it.notes || null,
       cover: abs(it.cover.src), demo: it.demo || null, related: it.related, licence_family: it.family, updated: it.updated || null });
     if (it.mode) o.mode = it.mode;
@@ -611,11 +618,17 @@ export async function buildCatalog(ctx) {
   const countKinds = list => list.reduce((a, it) => (a[it.kind] = (a[it.kind] || 0) + 1, a), {});
   const brief = it => { const o = asJson(it); delete o.summary; delete o.related; return o; };
   const nodeUrl = slug => `${ORIGIN}/catalog?area=${slug}`, nodeJson = slug => `${ORIGIN}/catalog/${slug}.json`;
+  const areaRules = rulesByArea(ctx.profiles, new Set([...nodes.values()].filter(n => n.level === 'area').map(n => n.slug)));
+  /** Counts by level: a domain counts the rules of its areas. */
+  const confidenceIn = slug => {
+    const rules = [...areaRules].filter(([a]) => a === slug || nodes.get(a).domain === slug).flatMap(([, list]) => list);
+    return { tools: tally(inNode(slug).filter(it => it.kind === 'tool')), ...(rules.length ? { rules: tally(rules) } : {}) };
+  };
   const issueLinks = n => (n.issues || []).map(i => `${REPO}/issues/${i}`);
   const writeNode = (slug, extra) => {
     const list = inNode(slug);
     files.set(`catalog/${slug}.json`, JSON.stringify({ schema: 'cad-agent-catalog-area/1', origin: ORIGIN, revision: ctx.revision, fields: AREA_FIELDS, item_fields: `${ORIGIN}/catalog.json (fields)`, ...extra,
-      count: list.length, kinds: countKinds(list), page: nodeUrl(slug), index: `${ORIGIN}/catalog/index.json`, items: list.map(brief) }, null, 2) + '\n');
+      count: list.length, kinds: countKinds(list), confidence: confidenceIn(slug), page: nodeUrl(slug), index: `${ORIGIN}/catalog/index.json`, items: list.map(brief) }, null, 2) + '\n');
     return list.length;
   };
   const index = {
@@ -633,7 +646,7 @@ export async function buildCatalog(ctx) {
       areas: (d.areas || []).map(a => ({ slug: a.slug, title: a.title, scope: a.scope, maturity: a.maturity, priority: a.priority || [], projects: a.projects || [],
         count: writeNode(a.slug, { slug: a.slug, title: a.title, scope: a.scope, maturity: a.maturity, level: 'area', domain: d.slug,
           priority: a.priority || [], projects: a.projects || [], issues: issueLinks(a), topics: (a.topics || []).map(t => ({ slug: t.slug, title: t.title, scope: t.scope, maturity: t.maturity, issues: issueLinks(t) })) }),
-        kinds: countKinds(inNode(a.slug)), json: nodeJson(a.slug), page: nodeUrl(a.slug), issues: issueLinks(a) })),
+        kinds: countKinds(inNode(a.slug)), confidence: confidenceIn(a.slug), json: nodeJson(a.slug), page: nodeUrl(a.slug), issues: issueLinks(a) })),
     })),
     buckets: Object.entries(BUCKETS).map(([slug, b]) => ({ slug, ...b, count: writeNode(slug, { slug, ...b, level: 'bucket' }), json: nodeJson(slug), page: nodeUrl(slug) })),
   };

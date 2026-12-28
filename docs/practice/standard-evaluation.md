@@ -275,7 +275,7 @@ Requested output-token caps and seeds are recorded as unenforced/unknown where t
 
 For legacy CLI smoke trials, `runner.py collect --reasoning-effort low|medium|high` selects the requested effort;
 omitting it preserves `medium`. The adapters use Codex's
-[`model_reasoning_effort`](https://developers.openai.com/codex/config-reference) override and Claude's
+[`model_reasoning_effort`](https://learn.chatgpt.com/docs/config-file/config-reference) override and Claude's
 [`--effort`](https://code.claude.com/docs/en/cli-reference) flag. Their availability depends on the CLI and model;
 an unsupported request is a failed attempt, never a reason to silently substitute another level. The exact argv
 and `reasoning_effort_requested` are retained; `reasoning_effort_effective` stays null because the collector does

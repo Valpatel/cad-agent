@@ -558,7 +558,7 @@ leaderboard: ~/two-wheel/exports/explore/search/leaderboard.html
 `library` writes the parts a KiCad design uses. `pcb-check` reads what KiCad says about the finished board.
 
 ```mermaid
-flowchart LR
+flowchart TD
     L["library"] --> K["your board<br/>in KiCad"]
     K --> R["KiCad's<br/>reports"] --> P["pcb-check"]
     classDef here fill:#fffdf5,stroke:#173d3c,color:#173d3c

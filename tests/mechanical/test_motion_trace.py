@@ -177,6 +177,78 @@ def test_cli_poses_report_failure_and_schema_exit_codes(tmp_path, capsys):
     assert main(["motion-trace", str(cp)]) == 2
 
 
+def test_cli_pins_reviewed_loop_contract_before_pose_or_trace_io(tmp_path, capsys):
+    selected = leg_contract()
+    approved = validate_motion_trace(selected, leg_trace())["contract_sha256"]
+    cp, tp, out = (tmp_path / name for name in ("contract.json", "trace.json", "report.json"))
+    cp.write_text(json.dumps(selected, indent=4, sort_keys=True))
+    tp.write_text(json.dumps(leg_trace()))
+    command = ["motion-trace", str(cp)]
+    pin = ["--expect-contract-sha256", approved.upper()]
+    assert main(command + pin + ["--poses-only"]) == 0
+    assert json.loads(capsys.readouterr().out) == required_poses(selected)
+    assert main(command + [str(tp)] + pin) == 0
+    assert json.loads(capsys.readouterr().out)["contract_sha256"] == approved
+
+    # A different assembly can match its own recording perfectly.
+    retired = contract()
+    cp.write_text(json.dumps(retired))
+    tp.write_text(json.dumps(trace(retired)))
+    assert main(command + [str(tp)]) == 0
+    old = json.loads(capsys.readouterr().out)
+    assert old["status"] == "pass"
+    assert main(command + [str(tp)] + pin + ["--output", str(out)]) == 2
+    error = capsys.readouterr()
+    assert error.out == "" and "contract SHA-256 mismatch" in error.err
+    assert approved in error.err and old["contract_sha256"] in error.err
+    assert not out.exists()
+
+    tp.unlink()
+    out.write_text("earlier report")
+    for args in (["--poses-only"], [str(tp)]):
+        assert main(command + args + pin + ["--output", str(out)]) == 2
+        assert "contract SHA-256 mismatch" in capsys.readouterr().err
+        assert out.read_text() == "earlier report"
+
+
+@pytest.mark.parametrize("value", ["", "0" * 63, "A" * 65, "g" * 64, " " + "a" * 63, "0" * 64 + "\n"])
+def test_cli_rejects_malformed_expected_digest(tmp_path, capsys, value):
+    cp = tmp_path / "contract.json"
+    cp.write_text(json.dumps(contract()))
+    assert main(["motion-trace", str(cp), "--poses-only", "--expect-contract-sha256", value]) == 2
+    error = capsys.readouterr()
+    assert not error.out and "64 hexadecimal digits" in error.err
+
+
+def test_cli_expected_digest_requires_a_value(tmp_path, capsys):
+    with pytest.raises(SystemExit) as exc:
+        main(["motion-trace", str(tmp_path / "unused.json"), "--poses-only", "--expect-contract-sha256"])
+    assert exc.value.code == 2
+    assert "argument --expect-contract-sha256: expected one argument" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("first", ["bad", "0" * 64])
+def test_cli_rejects_repeated_pins_before_a_later_option_can_override_one(tmp_path, capsys, first):
+    c = contract()
+    approved = validate_motion_trace(c, trace(c))["contract_sha256"]
+    cp = tmp_path / "contract.json"
+    cp.write_text(json.dumps(c))
+    assert main(["motion-trace", str(cp), "--expect-contract-sha256", first,
+                 "--poses-only", "--expect-contract-sha256", approved]) == 2
+    error = capsys.readouterr()
+    assert not error.out and "exactly once" in error.err
+
+
+def test_reference_match_does_not_excuse_a_renderer_defect(tmp_path, capsys):
+    c = contract()
+    approved = validate_motion_trace(c, trace(c))["contract_sha256"]
+    cp, tp = tmp_path / "contract.json", tmp_path / "trace.json"
+    cp.write_text(json.dumps(c))
+    tp.write_text(json.dumps(trace(c, "offset-pivot")))
+    assert main(["motion-trace", str(cp), str(tp), "--expect-contract-sha256", approved]) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "fail"
+
+
 def test_multi_turn_range_cannot_alias_every_sample_to_home():
     c = contract()
     c["joints"]["spin"]["range_deg"] = [0, 1440]

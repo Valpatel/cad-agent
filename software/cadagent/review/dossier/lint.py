@@ -94,6 +94,7 @@ RULES: Dict[str, Tuple[str, str]] = {
     "review-stale": ("warning", "the latest review still matches the geometry (else its sign-off is void)"),
     "signoff-open-decision": ("error", "a section with an open decision is not signed off"),
     # inputs
+    "not-judged": ("warning", "every dossier file can be read, so what the dossier lacks can be told"),
     "geometry-missing": ("warning", "the build's geometry record exists, so cards can be joined to shapes"),
     "geometry-invalid": ("error", "the geometry record is readable JSON"),
     "verdict-invalid": ("error", "a gate verdict is readable JSON"),
@@ -426,6 +427,12 @@ def _show(path: Path, root: Path) -> str:
 
 
 # --------------------------------------------------------------------------------------------- the lint
+
+# A dossier file that could not be read takes its cards, interfaces and requirement references with it. These rules say
+# "the dossier does not mention X", which nobody can know then: they are the echo of the unread file, not findings.
+UNREAD = ("yaml", "duplicate-key", "bad-key", "missing-file", "empty-file")
+NEEDS_EVERY_FILE = ("shape-without-card", "joint-without-interface", "requirement-untraced", "requirement-unchecked")
+
 
 class _Linter:
     def __init__(self, d: Dossier, ev: Evidence, min_section_status: Optional[str],
@@ -839,11 +846,26 @@ class _Linter:
                                                                                       for a in dec.alternatives)),
                                   **({"section": dec.section} if dec.section else {}),
                                   **({"part": dec.part} if dec.part else {}), **_where_dict(dec.where)}
+        self._unread_files()                # after every status: an item never gains one from what is not said here
         res.findings = sorted(self.out, key=lambda f: (f.where.file if f.where else "", f.where.line if f.where else 0))
         for row in list(res.parts.values()) + list(res.sections.values()):
             row["findings"] = sum(1 for f in self.out if f.severity == "error" and
                                   (f.item == row["id"] or row["id"] in f.parts))
         return res
+
+    def _unread_files(self) -> None:
+        """With a file unread, replace the findings that only say something is not in the dossier with one line that
+        counts them. The unread file's own error stays, so the lint still fails."""
+        unread = [f for f in self.out if f.code in UNREAD and f.severity == "error"]
+        echo = [f for f in self.out if f.code in NEEDS_EVERY_FILE]
+        if not unread or not echo:
+            return
+        self.out = [f for f in self.out if f.code not in NEEDS_EVERY_FILE]
+        files = ", ".join(dict.fromkeys(f.where.file for f in unread if f.where and f.where.file)) or "a dossier file"
+        counts = ", ".join(f"{sum(1 for f in echo if f.code == c)} {c}" for c in NEEDS_EVERY_FILE
+                           if any(f.code == c for f in echo))
+        self.add("not-judged", f"{files} could not be read, so {len(echo)} finding(s) that something is missing from "
+                               f"the dossier are not judged ({counts}): fix it first, then lint again", unread[0].where)
 
     def _open_decisions(self) -> Dict[str, List[str]]:
         out: Dict[str, List[str]] = {}

@@ -25,6 +25,7 @@ None.
 - a joint's range is measured from the pose the model was built in (0 = as modelled); a joint's axis is in assembly coordinates at that pose, and a child joint's axis is carried by its parent
 - what moves with a joint is its moving part's body: the transitive closure over fixed joints and fastener clamps/into (relations.moving_bodies), or the assembly's own body labels
 - joints in one chain are sampled on a grid; independent joints one at a time with the others at home (0 clamped into the range) unless combined
+- a joint that follows another is not sampled: it takes multiplier × driver + offset in every pose. That ratio is the author's declaration of the linkage; loop closure is not solved, and only a declared closes point is measured, at the sampled poses
 - pairs that do not move relative to each other (static against static, parts of one body) are not queried; the relation table and connectivity gate cover them
 - exact B-rep relations within the relation tolerances; no tolerance stack, print shrink, deflection or backlash: a clear pose in the model does not prove the printed parts clear
 
@@ -41,3 +42,4 @@ None.
 - `refine_steps`: 8
 - `strict_contacts`: false
 - `combine`: []
+- `symmetry`: true

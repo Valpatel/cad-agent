@@ -100,6 +100,7 @@ flowchart TD
 | `linkages.py` | Four-bars and five-bars swept over their inputs: joint angles, locks, edges of reach, branch flips; the dyad solver for linkages measured from CAD |
 | `motion_trace.py` | Compares rendered landmarks with CAD joint intent, without a CAD kernel |
 | `clearance.py` | Range-of-motion collision check: placed parts related pairwise (the relation gate's `relate`) at each sampled pose, proven clear between poses given the travel, and revolved swept-volume cutters with slopes capped at 45° ([toolkit](../../../docs/toolkit.md#range-of-motion-clearance-cadagentmechanicalclearance)) |
+| `pose_screen.py` | Fast mesh screen of a whole assembly over its range of motion: rigid groups moved by 4 x 4 poses, each pair's worst gap as a lower bound; run it on the whole product, then confirm with `clearance.py` ([toolkit](../../../docs/toolkit.md#screen-the-whole-assembly-first)) |
 
 Related: [package map](../README.md) · [mcmaster-parts skill](../../../.agents/skills/mcmaster-parts/SKILL.md) ·
 [compliant mechanisms](../../../docs/mechanical/compliant.md) · [common issues](../../../docs/practice/common-issues.md) (the mistakes

@@ -42,7 +42,8 @@ softer, and then it deflects more, and pushes back less at a given travel (a cli
 than computed. ``layer_check()`` resolves the same isotropic stress against a print's layers, with the in-plane and
 across-layer allowables and an assumed interlayer shear strength (none is on a data sheet), under a combined or a
 maximum-stress bond criterion: it screens a print orientation, it does not qualify one. Contact, bolt preload and buckling are not modelled. No simulation proves that a
-part will fit or hold: check it against a printed coupon or the part itself.
+part will fit or hold: check it against a printed coupon or the part itself. ``move()`` pushes or turns faces as one rigid body, for something much stiffer bonded to them, and
+``reaction()`` gives the force that takes; cadagent.simulation.insert_fea builds the insert and clamp recipes on them.
 """
 from __future__ import annotations
 
@@ -868,6 +869,15 @@ class _Load:
     torque: Optional[tuple] = None   # (point, axis, N·mm)
 
 
+@dataclass
+class _Move:
+    faces: List[int]
+    by: np.ndarray                   # mm
+    point: np.ndarray
+    axis: np.ndarray                 # unit
+    turn: float                      # radians, small: u = by + turn * axis x (x - point)
+
+
 class Study:
     def __init__(self, shape, material: Material, mesh_mm: float = 3.0, name: str = 'part', refine=None,
                  slivers: str = 'warn'):
@@ -890,6 +900,7 @@ class Study:
         self._shape = shape                            # kept for converge(), which meshes it again, finer
         self.fixed: List[int] = []
         self.loads: List[_Load] = []
+        self.moves: List[_Move] = []
         self.probe_faces: List[int] = []
         # a shape goes to a STEP file that only the mesher reads: in a folder of its own, gone once it is meshed (or
         # the export or the mesh fails); a STEP path the caller passes is theirs and stays
@@ -1300,6 +1311,7 @@ class Study:
                                'carried over; build the finer Study and its loads by hand')
         fine.fixed, fine.probe_faces = list(self.fixed), list(self.probe_faces)
         fine.loads = [_Load(list(ld.faces), ld.force, ld.torque) for ld in self.loads]
+        fine.moves = [_Move(list(mv.faces), mv.by, mv.point, mv.axis, mv.turn) for mv in self.moves]
         import warnings
         with warnings.catch_warnings():
             warnings.simplefilter('ignore', MeshWarning)  # the finer peak's notes go into this check's own warning
@@ -1373,6 +1385,26 @@ class Study:
             self.probe_faces += tags
         return self
 
+    def move(self, selector: Selector, by_mm: Sequence[float] = (0.0, 0.0, 0.0), turn_rad: float = 0.0,
+             axis: Sequence[float] = (0, 0, 1), point: Sequence[float] = (0, 0, 0)):
+        """Move the selected faces as one rigid body: something much stiffer than the part is bonded to them (a metal
+        insert, a screw head that does not slide) and is pushed by ``by_mm`` and turned by ``turn_rad`` (radians, small)
+        about ``axis`` through ``point``. ``reaction()`` gives the force and moment that takes. The answer is linear, so
+        scale it to the load wanted. The edge of such a face is singular: its peak stress rises with every
+        refinement."""
+        tags = self.select(selector)
+        a = np.asarray(axis, float)
+        by, p = np.asarray(by_mm, float), np.asarray(point, float)
+        if by.shape != (3,) or p.shape != (3,) or a.shape != (3,) or not np.linalg.norm(a) > 0 or not (
+                np.all(np.isfinite(np.r_[by, p, a, turn_rad]))):
+            raise ValueError('move takes finite 3D by_mm, axis (not zero) and point, and a finite turn_rad')
+        self.moves.append(_Move(tags, by, p, a / np.linalg.norm(a), float(turn_rad)))
+        return self
+
+    def _held(self) -> List[int]:
+        """The faces whose displacement is set: fixed, or moved as a rigid body."""
+        return self.fixed + [t for mv in self.moves for t in mv.faces]
+
     # --- solve
     def solve(self) -> dict:
         from skfem import Basis, ElementTetP2, ElementVector, FacetBasis, Functional, LinearForm, MeshTet, asm, condense, solve
@@ -1399,6 +1431,19 @@ class Study:
         if not self.fixed:
             raise ValueError('nothing is fixed: call fix() first')
         D = ib.get_dofs(facets=facets_of(self.fixed)).all()
+        set_u = None                                   # the displacement set on the held faces, when some are moved
+        if self.moves:
+            set_u, comp, held = np.zeros(K.shape[0]), self._components(ib), np.zeros(K.shape[0], dtype=bool)
+            held[D] = True
+            for mv in self.moves:
+                d = ib.get_dofs(facets=facets_of(mv.faces)).all()
+                u = mv.by[:, None] + mv.turn * np.cross(mv.axis, ib.doflocs[:, d].T - mv.point).T
+                v = u[comp[d], np.arange(len(d))]
+                if np.any(held[d] & (np.abs(set_u[d] - v) > 1e-12)):
+                    raise ValueError(f'{self.name}: a moved face shares an edge with a fixed face, or one moved '
+                                     'differently: the part would tear there')
+                set_u[d], held[d] = v, True
+            D = np.flatnonzero(held)
         f = np.zeros(K.shape[0])
         applied = []
         centroids = {}                                 # torque loads: the axis point actually used (the faces' centroid)
@@ -1434,7 +1479,11 @@ class Study:
                 applied.append({'kind': 'torque', 'nm': t / 1000.0, 'axis': a.tolist(), 'point_mm': ld.torque[0].tolist(),
                                 'about_centroid_mm': [round(float(v), 3) for v in c], 'area_mm2': round(area, 1)})
 
-        u = self._solve(K, f, D, ib)
+        # a set displacement g: solve K v = f - K g with v zero on the held faces, and add g back
+        u = self._solve(K, f, D, ib) if set_u is None else set_u + self._solve(K, f - K @ set_u, D, ib)
+        self._held_force = np.zeros(K.shape[0])          # what holds or moves the faces pushes on the part with, N
+        self._held_force[D] = (K @ u - f)[D]
+        self._load = f                                   # the applied loads, N per degree of freedom
         self._m, self._ib, self._u = m, ib, u
         self._torque_centroids = centroids               # the viewer draws each torque about the axis actually used
 
@@ -1460,7 +1509,7 @@ class Study:
         probe = disp[:, probe_nodes].mean(axis=1) if probe_nodes is not None else None
         # the clamp and the load patches make artificial stress spikes, so the design stress is the peak over elements
         # that touch neither (the real peaks: fillets, holes, thin walls)
-        bc_nodes = np.unique(np.concatenate([self.face_tris[t].ravel() for t in self.fixed + [x for ld in self.loads for x in ld.faces]]))
+        bc_nodes = np.unique(np.concatenate([self.face_tris[t].ravel() for t in self._held() + [x for ld in self.loads for x in ld.faces]]))
         touches = np.isin(self.tets, bc_nodes).any(axis=1)
         self._touches_bc = touches
         vm_peak = float(self.vm_elem.max())
@@ -1479,6 +1528,10 @@ class Study:
             'assumptions': f'linear elastic, small deflection, isotropic{_isotropic_basis(mat)}; faces clamped where fixed; '
                            'no contact, preload or buckling',
         }
+        if self.moves:
+            res['moves'] = [{'by_mm': mv.by.tolist(), 'turn_rad': mv.turn, 'axis': mv.axis.tolist(),
+                             'point_mm': mv.point.tolist(),
+                             **self._reaction_of(mv.faces, mv.point)} for mv in self.moves]
         for ld in self.loads:                      # stiffness along each load
             if probe is None:
                 break
@@ -1499,6 +1552,80 @@ class Study:
         res['mesh'].update(self._mesh_record())          # the mesher, refine zones, slivers, the peak's resolution
         self.result = res
         return res
+
+    @staticmethod
+    def _components(ib) -> np.ndarray:
+        """0, 1 or 2 per degree of freedom: the displacement component it is."""
+        comp = np.zeros(ib.N, dtype=int)
+        for attr in ('nodal_dofs', 'edge_dofs', 'facet_dofs', 'interior_dofs'):
+            arr = getattr(ib, attr, None)
+            if arr is not None and arr.size:
+                for c in range(arr.shape[0]):
+                    comp[arr[c].ravel()] = c % 3
+        return comp
+
+    def _face_dofs(self, tags: Sequence[int]) -> np.ndarray:
+        lookup = {tuple(f): i for i, f in enumerate(np.sort(self._m.facets, axis=0).T.tolist())}
+        fac = np.unique([lookup[tuple(sorted(t))] for tg in tags for t in self.face_tris[tg].tolist()])
+        return self._ib.get_dofs(facets=fac).all()
+
+    def _reaction_of(self, tags: Sequence[int], about) -> dict:
+        d = self._face_dofs(tags)
+        F = np.zeros((len(d), 3))
+        F[np.arange(len(d)), self._components(self._ib)[d]] = self._held_force[d]
+        arm = self._ib.doflocs[:, d].T - np.asarray(about, float)
+        return {'force_n': F.sum(axis=0).tolist(), 'moment_nm': (np.cross(arm, F).sum(axis=0) / 1000.0).tolist()}
+
+    def reaction(self, selector: Selector, about: Sequence[float] = (0, 0, 0)) -> dict:
+        """The force (N) and moment about a point (N·m) that whatever holds or moves the selected faces puts on the
+        part: ``{'force_n', 'moment_nm'}``, from the solve's own residual (K u - f). Over every held face it balances
+        the loads, which checks that a load went on as meant. Zero on faces that are neither fixed nor moved; an edge
+        shared by two held faces counts for both, so select those together."""
+        if not hasattr(self, '_held_force'):
+            raise RuntimeError('solve() the study before reaction()')
+        return self._reaction_of(self.select(selector), about)
+
+    def face_forces(self, selector: Selector) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
+        """The selected faces node by node: where each node is (mm), how far it moved (mm) and the force on it from
+        outside (N), held, moved or loaded, each (n, 3). The forces add up to the load or the reaction, and force times
+        movement to the work done. One node's force is its share of the mesh, not a pressure."""
+        if not hasattr(self, '_held_force'):
+            raise RuntimeError('solve() the study before face_forces()')
+        d = self._face_dofs(self.select(selector))
+        comp = self._components(self._ib)[d]
+        d = np.stack([np.sort(d[comp == c]) for c in range(3)], axis=1)      # a node's three are numbered in the same order
+        return self._ib.doflocs[:, d[:, 0]].T, self._u[d], (self._held_force + self._load)[d]
+
+    def stress_at(self, points) -> np.ndarray:
+        """The Cauchy stress (n, 3, 3) in MPa at points (n, 3) inside the part, nan outside its mesh. The strain of a
+        P2 element is linear in it, so its four corner stresses give the stress at any point in it exactly; two
+        elements that meet at a point can still differ there, and one of them answers."""
+        if not hasattr(self, 'sig_corner'):
+            raise RuntimeError('solve() the study before stress_at()')
+        from scipy.spatial import cKDTree
+        x = np.atleast_2d(np.asarray(points, float))
+        P, T = self.points[self.tets], self.tets
+        inv = np.linalg.inv(np.transpose(P[:, 1:] - P[:, :1], (0, 2, 1)))     # barycentric: inv (x - corner 0)
+        cen = P.mean(axis=1)
+        reach = np.linalg.norm(P - cen[:, None], axis=2).max(axis=1)
+        out = np.full((len(x), 3, 3), np.nan)
+        todo, k = np.arange(len(x)), min(16, len(T))
+        tree = cKDTree(cen)
+        while len(todo):
+            dist, near = tree.query(x[todo], k=k)
+            dist, near = dist.reshape(len(todo), -1), near.reshape(len(todo), -1)
+            b = np.einsum('nkij,nkj->nki', inv[near], x[todo][:, None] - P[near, 0])
+            b = np.concatenate([1 - b.sum(axis=2, keepdims=True), b], axis=2)
+            best = np.argmax(b.min(axis=2), axis=1)
+            row = np.arange(len(todo))
+            hit = b[row, best].min(axis=1) >= -1e-9
+            e = near[row, best]
+            out[todo[hit]] = np.einsum('nk,nkij->nij', b[row, best][hit], self.sig_corner[e[hit]])
+            if k >= len(T):
+                break
+            todo = todo[~hit & (dist[:, -1] <= reach.max())]     # past the largest element's reach: outside the mesh
+            k = min(4 * k, len(T))
+        return out
 
     def _solve(self, K, f, D, ib):
         """PARDISO (pypardiso, multithreaded) when installed: about 20 times faster than SciPy's SuperLU on these
@@ -1521,12 +1648,7 @@ class Study:
     def _rigid_modes(ib):
         """The six rigid-body motions sampled at every degree of freedom (multigrid needs them for elasticity)."""
         n = ib.N
-        comp = np.zeros(n, dtype=int)
-        for attr in ('nodal_dofs', 'edge_dofs', 'facet_dofs', 'interior_dofs'):
-            arr = getattr(ib, attr, None)
-            if arr is not None and arr.size:
-                for c in range(arr.shape[0]):
-                    comp[arr[c].ravel()] = c % 3
+        comp = Study._components(ib)
         x = ib.doflocs                                  # (3, n)
         B = np.zeros((n, 6))
         for c in range(3):
@@ -1842,7 +1964,7 @@ class Study:
         ratio = np.where(support_tri, np.minimum(vm, self._design_stress()), vm) / strength
         vol = self._element_volumes()
         free = ~self._touches_bc
-        bc_nodes = set(np.unique(np.concatenate([self.face_tris[t].ravel() for t in self.fixed])).tolist()) if self.fixed else set()
+        bc_nodes = set(np.unique(np.concatenate([self.face_tris[t].ravel() for t in self._held()])).tolist()) if self.fixed else set()
         fixed_tri = np.array([all(int(n) in bc_nodes for n in t) for t in tris])
 
         cmap = plt.get_cmap('turbo')
@@ -2002,7 +2124,7 @@ class Study:
             low_note = colours_note and colours_note + ' The black mark and the element values show it.'
 
         nodes_of = lambda tags: np.unique(np.concatenate([self.face_tris[t].ravel() for t in tags])) if tags else np.zeros(0, int)
-        held = nodes_of(self.fixed)
+        held = nodes_of(self._held())
         loaded = nodes_of([x for ld in self.loads for x in ld.faces])
         flags = np.zeros(len(P), dtype=np.uint8)
         flags[held] |= 1

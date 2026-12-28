@@ -15,6 +15,9 @@ projection, while `/catalog.json` retains the shared discovery identities. The c
 
 Publication and compilers
 
+List each new compiler in `TOOLS` in [build-site.mjs](build-site.mjs).
+[The release test](../../tests/site/website-checks.test.mjs) checks that the guard reports every compiler.
+
 ```mermaid
 flowchart TD
     S["publication.mjs + source aliases"]
@@ -64,12 +67,11 @@ npm --prefix tools/site run build:site
 npm --prefix tools/site run preview:site
 ```
 
-The default result remains the repository's dist/ folder. Release builds still require a clean reviewed commit and
-full history. The Pages settings transition is tracked and reviewed separately in
-[#362](https://github.com/Valpatel/cad-agent/issues/362); moving these files does not change a live setting.
+Builds write to `dist/`. For Pages settings see [#362](https://github.com/Valpatel/cad-agent/issues/362).
+Drafts with `--worktree` read tracked files on disk, including staged additions. Other builds read committed content.
 
-Local `--worktree` drafts include staged additions and read tracked files on disk. Ordinary and release builds
-select and read only committed files; untracked work never enters either output.
+Even with `--root`, the compiler runs here. Different tools add `+ local build tools` to the footer.
+`--release` requires matching tools, full history and a clean, reviewed commit.
 
 [Tools](../README.md) · [Site tests](../../tests/site/README.md)
 

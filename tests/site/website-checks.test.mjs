@@ -82,6 +82,31 @@ test('the layer cake opens the section a block names where its page has one', ()
 const tmp = await mkdtemp(path.join(os.tmpdir(), 'cad-agent-website-checks-'));
 test.after(() => rm(tmp, { recursive: true, force: true }));
 
+test('the release guard names every site compiler that differs from the content commit (#987)', () => {
+  // A disposable local origin with one empty commit. Every tool differs, so exercise the real
+  // comparison in a single run, before the build can read any content or write the site.
+  const seed = path.join(tmp, 'empty');
+  const wt = path.join(tmp, 'content');
+  const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
+  git('init', '-q', '-b', 'dev', seed);
+  git('-C', seed, '-c', 'user.name=Site test', '-c', 'user.email=site@example.invalid',
+    'commit', '--no-gpg-sign', '--allow-empty', '-qm', 'Empty content fixture');
+  git('clone', '-q', seed, wt);
+  const modules = git('ls-files', '-z', '--', 'tools/site/compiler/*.mjs').toString().split('\0')
+    .filter(file => file && file !== 'tools/site/compiler/site-repo-map.mjs'); // standalone inventory command
+  assert.ok(modules.includes('tools/site/compiler/site-confidence.mjs'));
+  assert.throws(() => execFileSync(process.execPath,
+    ['tools/site/build-site.mjs', '--root', wt, '--release', '--out', path.join(tmp, 'blocked')],
+    { cwd: root, stdio: 'pipe' }), error => {
+    const changes = String(error.stderr).match(/^Error: --release needs the build tools .*these differ: (.+)$/m);
+    assert.ok(changes, String(error.stderr));
+    const reported = changes[1].split(', ');
+    for (const file of modules) assert.ok(reported.includes(file), file);
+    return true;
+  });
+});
+
+
 test('a layer-cake block naming a section its page lacks fails the build, and a draft warns and links the page (#804)', async () => {
   const wt = path.join(tmp, 'wt-section');
   execFileSync('git', ['worktree', 'add', '--detach', '--quiet', wt, 'HEAD'], { cwd: root });

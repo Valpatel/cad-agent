@@ -4,7 +4,7 @@ These repository scripts draw committed diagrams from the toolkit's equations, f
 
 ```mermaid
 flowchart TD
-    C["../../software/cadagent/<br/>model calculations"] --> G["tools/figures/<br/>ten generators"]
+    C["../../software/cadagent/<br/>model calculations"] --> G["tools/figures/<br/>twelve generators"]
     D["../../docs/research/<br/>process data + sources"] --> G
     G --> O["../../docs/img/<br/>committed SVGs"]
     O --> T["../../tests/<br/>parity + model checks"]

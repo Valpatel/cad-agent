@@ -340,17 +340,18 @@ async function runLinkChecks(){
     await landed(page,`${to} followed from ${id} at ${view.width}px`);
    }finally{await done();}
   }
-  // The cause itself: a page is as tall before its copy buttons as with them.
-  for(const route of ['/docs/command-runs','/docs/toolkit','/']){
-   const tall=[];
-   for(const block of ['/kit/documents/copy.js',null]){
-    const {page,done}=await open(route,{...view,block});try{
-     if(!block)await page.locator('cad-copy > .cad-copy-btn').first().waitFor();
-     tall.push(await page.evaluate(()=>document.fonts.ready.then(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(document.documentElement.scrollHeight)))))));
-    }finally{await done();}
-   }
-   if(Math.abs(tall[1]-tall[0])>2)fail('copy buttons',`${route} at ${view.width}px grows from ${tall[0]} to ${tall[1]} px when they load`);
+ }
+ // The cause itself: a page is as tall before its copy buttons as with them, also where a Mac's shorter label makes them narrower.
+ const mac=()=>Object.defineProperty(navigator,'platform',{get:()=>'MacIntel'});
+ for(const view of [{width:1366},{width:1280},{width:1024},{width:390,touch:true}])for(const route of ['/docs/command-runs','/docs/toolkit','/']){
+  const tall=[];
+  for(const how of [{block:'/kit/documents/copy.js'},{},{init:mac}]){
+   const {page,done}=await open(route,{...view,...how});try{
+    if(!how.block)await page.locator('cad-copy > .cad-copy-btn').first().waitFor();
+    tall.push(await page.evaluate(()=>document.fonts.ready.then(()=>new Promise(ok=>requestAnimationFrame(()=>requestAnimationFrame(()=>ok(document.documentElement.scrollHeight)))))));
+   }finally{await done();}
   }
+  for(const [n,label] of [[1,'here'],[2,'on a Mac']])if(Math.abs(tall[n]-tall[0])>2)fail('copy buttons',`${route} at ${view.width}px goes from ${tall[0]} to ${tall[n]} px when they load ${label}`);
  }
 }
 async function readerChecks(){
